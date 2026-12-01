@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Routes, Route, Link, useLocation } from 'react-router-dom'
-import HeroSection from './components/HeroSection'
+import RelationshipField from './components/RelationshipField/RelationshipField'
 import About from './components/About'
 import Projects from './components/Projects'
 import Resume from './components/Resume'
@@ -28,37 +28,41 @@ const HOME_TONE: Tone = 'brick'
 function App() {
   const [menuOpen, setMenuOpen] = useState(false)
   const { pathname } = useLocation()
+  // The field has its own header and nav, so "/" drops the site chrome.
+  const isHome = pathname === '/'
 
   return (
     <>
-      <header>
-        <div className="ornament ornament-paper" />
-        <nav>
-          <div className="nav-brand">
-            <Link to="/" className="nav-word" onClick={() => setMenuOpen(false)}>
-              Francisco
-            </Link>
-            {pathname === '/' && <span className={`nav-wedge tone-${HOME_TONE}`} />}
-          </div>
-          <ul className={menuOpen ? 'open' : ''}>
-            {NAV_ITEMS.map((item) => (
-              <li key={item.path}>
-                {pathname === item.path && (
-                  <span className={`nav-wedge tone-${item.tone}`} />
-                )}
-                <Link to={item.path} onClick={() => setMenuOpen(false)}>
-                  {item.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <button className="menu-toggle" onClick={() => setMenuOpen(!menuOpen)}>☰</button>
-        </nav>
-      </header>
+      {!isHome && (
+        <header>
+          <div className="ornament ornament-paper" />
+          <nav>
+            <div className="nav-brand">
+              <Link to="/" className="nav-word" onClick={() => setMenuOpen(false)}>
+                Francisco
+              </Link>
+              {pathname === '/' && <span className={`nav-wedge tone-${HOME_TONE}`} />}
+            </div>
+            <ul className={menuOpen ? 'open' : ''}>
+              {NAV_ITEMS.map((item) => (
+                <li key={item.path}>
+                  {pathname === item.path && (
+                    <span className={`nav-wedge tone-${item.tone}`} />
+                  )}
+                  <Link to={item.path} onClick={() => setMenuOpen(false)}>
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <button className="menu-toggle" onClick={() => setMenuOpen(!menuOpen)}>☰</button>
+          </nav>
+        </header>
+      )}
 
       <main>
         <Routes>
-          <Route path="/" element={<HeroSection />} />
+          <Route path="/" element={<RelationshipField />} />
           <Route path="/about" element={<About />} />
           <Route path="/projects" element={<Projects />} />
           <Route path="/resume" element={<Resume />} />
@@ -66,7 +70,7 @@ function App() {
         </Routes>
       </main>
 
-      <div className="ornament" />
+      {!isHome && <div className="ornament" />}
     </>
   )
 }
