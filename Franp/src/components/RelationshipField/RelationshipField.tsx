@@ -1,6 +1,48 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { mountField } from './field'
 import './RelationshipField.css'
+
+/** Fonts from Franp/fonts and src/assets/fonts (declared in RelationshipField.css).
+ *  Text fonts replace Inter/Arial, mono fonts replace the monospace labels. */
+const FONTS: { label: string; sans?: string; mono?: string }[] = [
+  { label: 'Original' },
+  { label: 'Archivo', sans: '"RF Archivo", Arial, sans-serif' },
+  { label: 'Jost', sans: '"RF Jost", Arial, sans-serif' },
+  { label: 'Poiret One', sans: '"RF Poiret One", Arial, sans-serif' },
+  { label: 'Solway', sans: '"RF Solway", Arial, sans-serif' },
+  { label: 'Roboto Mono', mono: '"RF Roboto Mono", monospace' },
+  { label: 'White Rabbit', mono: '"RF White Rabbit", monospace' },
+]
+
+/**
+ * Cycles the field through the fonts above (Shift+click goes back). It writes
+ * straight onto the root element and keeps its state to itself, so picking a
+ * font never re-renders RelationshipField or touches the running animation.
+ */
+function FontSwitch({ rootRef }: { rootRef: RefObject<HTMLDivElement | null> }) {
+  const [index, setIndex] = useState(0)
+  const font = FONTS[index]
+
+  useEffect(() => {
+    const root = rootRef.current
+    if (!root) return
+    root.toggleAttribute('data-sans', !!font.sans)
+    root.toggleAttribute('data-mono', !!font.mono)
+    root.style.setProperty('--rf-sans', font.sans ?? null)
+    root.style.setProperty('--rf-mono', font.mono ?? null)
+  }, [rootRef, font])
+
+  return (
+    <button
+      className="font-switch"
+      aria-label={`Preview font: ${font.label}. Click for the next font.`}
+      onClick={(e) => setIndex((i) => (i + (e.shiftKey ? FONTS.length - 1 : 1)) % FONTS.length)}
+    >
+      Aa · {font.label}
+      {font.sans ? ' · text' : font.mono ? ' · labels' : ''}
+    </button>
+  )
+}
 
 /**
  * Landing page: the relationship field. React renders only the static markup;
@@ -49,6 +91,7 @@ export default function RelationshipField() {
           </aside>
         </div>
       </section>
+      <FontSwitch rootRef={rootRef} />
       <div id="fly" aria-hidden="true"></div>
     </div>
   )

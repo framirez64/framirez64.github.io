@@ -76,3 +76,30 @@
 .relationship-field .fw{position:absolute;left:0;top:0;white-space:nowrap}.relationship-field .fw>span{position:absolute;left:0;top:0;white-space:nowrap;transform-origin:0 50%}
 .relationship-field .pending{visibility:hidden}
 @media(max-width:700px){.relationship-field .layer-body{grid-template-columns:1fr;gap:36px}.relationship-field .layer-head{padding-top:5vh}.relationship-field .dot{font-size:10px}.relationship-field .center{width:90%}.relationship-field .layer-body{padding-top:3vh}.relationship-field .details{margin-bottom:20px}}
+
+/* ---- font preview ------------------------------------------------------------
+   Not part of the prototype. The switcher button in RelationshipField.tsx sets
+   data-sans / data-mono on the root along with --rf-sans / --rf-mono; with neither
+   attribute set, none of the rules below apply and the field renders exactly as
+   the prototype. Text fonts replace Inter/Arial (and the words, which are buttons
+   and so don't inherit it); mono fonts replace the monospace labels. Browsers only
+   download a face once it's selected. */
+@font-face{font-family:"RF Archivo";src:url("../../../fonts/Archivo,Jost,Poiret_One/Archivo/Archivo-VariableFont_wdth,wght.ttf") format("truetype");font-weight:100 900;font-stretch:62% 125%;font-style:normal;font-display:swap}
+@font-face{font-family:"RF Jost";src:url("../../../fonts/Archivo,Jost,Poiret_One/Jost/Jost-VariableFont_wght.ttf") format("truetype");font-weight:100 900;font-style:normal;font-display:swap}
+@font-face{font-family:"RF Poiret One";src:url("../../../fonts/Archivo,Jost,Poiret_One/Poiret_One/PoiretOne-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"RF Solway";src:url("../../assets/fonts/solway-v18-latin-regular.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"RF Roboto Mono";src:url("../../assets/fonts/Roboto-Mono-regular.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"RF White Rabbit";src:url("../../assets/fonts/whitrabt.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
+
+.relationship-field[data-sans],
+.relationship-field[data-sans] .dot{font-family:var(--rf-sans)}
+.relationship-field[data-mono] .top,
+.relationship-field[data-mono] .hint,
+.relationship-field[data-mono] .kicker,
+.relationship-field[data-mono] .close,
+.relationship-field[data-mono] .details h3,
+.relationship-field[data-mono] .pill{font-family:var(--rf-mono)}
+
+.relationship-field .font-switch{position:absolute;left:4.8%;bottom:24px;z-index:5;border:1px solid #cbd4dc;background:transparent;padding:6px 10px;font:9px monospace;letter-spacing:.12em;text-transform:uppercase;color:#6d8298;cursor:pointer;transition:color .3s,border-color .3s}
+.relationship-field .font-switch:hover,.relationship-field .font-switch:focus-visible{color:var(--ink);border-color:var(--accent);outline:none}
+@media(max-width:700px){.relationship-field .font-switch{bottom:52px;left:50%;transform:translateX(-50%)}}
