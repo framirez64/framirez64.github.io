@@ -1,0 +1,136 @@
+SITE SECTIONS — https://framirez64.github.io
+(Captured 2026-12-03. The site is a React/Vite single-page app; every page shares a top nav bar:
+ [home icon]  /about  /projects  /resume  /contact)
+
+==================================================================
+1. HOME  ( / )
+==================================================================
+Full-screen hero over a nighttime photo of the Omaha skyline reflected in water.
+  - Name:   Francisco 'Frank'
+            Jesús Ramírez-Reyna
+  - Title:  Software Developer
+  - Social icon links:
+      GitHub       -> https://github.com/framirez64
+      LinkedIn     -> https://www.linkedin.com/in/francisco-ram%C3%ADrez-7482082bb/
+      Hugging Face -> https://huggingface.co/frank277
+
+==================================================================
+2. ABOUT  ( /about )
+==================================================================
+Layout: left-side sub-menu (Background / Education / Interests), content on the right,
+small pixel-art avatar above the heading.
+
+  2a. Background  (heading: "About Me")  — default view
+      - From México; moved to Omaha, Nebraska at age 6.
+      - Fluent in English and Spanish; learning French and German.
+      - Recent CS graduate, strong software-engineering foundation, growing focus on
+        AI integration. Built full-stack apps, explored ML workflows, connected
+        intelligent systems to real products. Likes building "smart" things with APIs,
+        LLMs and automation frameworks; wants to optimize workflows and help growing
+        businesses.
+
+  2b. Education
+      - University of Nebraska-Omaha, B.S. in Computer Science, concentration in
+        Artificial Intelligence — graduated May 2025 ("Maverick").
+      - Omaha Central High School, class of 2021 ("Eagle"), plus the International
+        Baccalaureate (IB) diploma.
+      - Scholarships: Susan T. Buffett Scholarship and Jepsen Scholarship.
+
+  2c. Interests
+      - Rock climbing and working out regularly.
+      - Reading — lately about recent AI developments and theoretical applications of
+        AI approaches.
+
+==================================================================
+3. PROJECTS  ( /projects )
+==================================================================
+Layout: left-side sub-menu of three projects; each shows a subtitle heading, a screenshot
+carousel (dot indicators), and a description paragraph.
+
+  3a. Eidolon - Webapp   (heading: "AI Personal Assistant")
+      - Latest project, still being iterated on.
+      - AI assistant powered by Google Gemini.
+      - Decentralized accounts (no email/phone); log in with a generated private key
+        (NOSTR protocol).
+      - Generates daily plans and meals from your goals/interests/hobbies; tracks sleep
+        and emotions.
+      - Newer features: personal library (upload/store reading material, view anywhere)
+        and note-taking (in development).
+      - Goal: a personal AI that mirrors your thinking.
+      - Stack: React + Vite (front end), Firebase (storage, requests, API integration,
+        functions), NOSTR, GitHub, Figma for UI design.
+
+  3b. Eidolon - Desktop App   (heading: "Local AI Inference Engine")
+      - Companion to the webapp; lets users run a local AI so interactions aren't tracked
+        by companies (useful for law/clinical work with sensitive data).
+      - Windows desktop app with two modes:
+          * Inference mode — chat window with a toggleable "thinking" mode that shows
+            reasoning steps.
+          * Server mode — (planned) connects to the Eidolon webapp so all AI traffic stays
+            local and private.
+      - Stack: built on Ollama (open source), UI in Qt6.
+
+  3c. HalGPT   (heading: "HAL9000 Voice Synthesis")
+      - One of the first projects; inspired by HAL in "2001: A Space Odyssey".
+      - Compiled HAL's voice lines from the film and used PiperTTS to clone the voice and
+        train a speech-synthesis model.
+      - Learned audio cleaning, voice transcription, and GPU acceleration with CUDA.
+      - Desktop text-to-speech UI built with PyQt (screenshot shows HAL's red eye).
+
+==================================================================
+4. RESUME  ( /resume )
+==================================================================
+Layout: left-side sub-menu (Intro / Languages / Frontend / Backend / DevOps / AI); each
+skill tab has a paragraph plus a row of technology logo icons.
+
+  4a. Intro  (heading: "About Me")
+      - Same summary paragraph as the About page (full-stack apps, ML workflows, smart
+        tools with APIs/LLMs/automation, optimizing workflows for growing businesses).
+
+  4b. Languages  (heading: "Languages I Know")
+      - Most experienced in Python (web apps and AI projects); comfortable with C and Java;
+        solid JavaScript; starting to use TypeScript.
+      - Icons: Python, JavaScript, TypeScript, Java, C
+
+  4c. Frontend  (heading: "Frontend Experience")
+      - Started with HTML/CSS, moved to React; uses Tailwind CSS; occasionally jQuery.
+      - Icons: React, Tailwind CSS, jQuery
+
+  4d. Backend  (heading: "Backend Experience")
+      - Python Django (with SQLite) and Java apps on Apache Tomcat (with MySQL); solid SQL;
+        single- and multi-user systems.
+      - Icons: Django, Apache Tomcat, SQLite, MySQL
+
+  4e. DevOps  (heading: "DevOps")
+      - Windows plus Linux/Unix (Ubuntu); deployed on AWS and Firebase; Docker
+        containerization; Git CLI and GitHub collaboration.
+      - Icons: Linux, Ubuntu, AWS, Firebase, Docker, GitHub
+
+  4f. AI  (heading: "AI Experience")
+      - NLP, deep learning, text generation and other ML techniques.
+      - Member of the Natural Language Processing Knowledge Representation Lab; learned
+        from experts in AI Knowledge Representation.
+      - Benchmarked open-source LLMs: Meta LLaMA 2/3, DeepSeek, MistralAI; used OpenAI GPT
+        API endpoints.
+      - Tools: Jupyter Notebooks, TensorFlow, PyTorch, CUDA.
+      - Answer Set Programming (declarative reasoning for AI agents).
+      - Icons: TensorFlow, PyTorch, CUDA, Jupyter, OpenAI
+
+==================================================================
+5. CONTACT  ( /contact )
+==================================================================
+Heading "Contact Me" with a centered card:
+  - Francisco Ramirez
+  - Email: franciscojramirezreyna@gmail.com   [Copy button]
+  - Phone: (402) 968-2801                     [Copy button]
+
+------------------------------------------------------------------
+NOTES / ISSUES SPOTTED
+------------------------------------------------------------------
+  - Loading /projects (or any sub-page) directly in the browser returns GitHub Pages'
+    404 page; the routes only work when navigating from the home page. Adding a
+    404.html SPA redirect (or HashRouter) would fix direct links.
+  - Typos on the Projects page: "is my the latest project", "aaccount", "componennts",
+    "utilziing", "came up with the of the Eidolon", "Space Oddysey".
+  - Resume > AI: "be apart of" -> "be a part of"; Backend ends with a sentence fragment
+    ("Whether it be serving single-user or multi-user systems.").
