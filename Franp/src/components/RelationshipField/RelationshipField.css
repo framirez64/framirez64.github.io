@@ -1,13 +1,15 @@
 /* Relationship field — ported from relationship_field_layer_prototype.html.
    Every rule is scoped under .relationship-field so the prototype's generic class
-   names (.top, .center, .hint, .close, .pill, .links …) can't meet the site's CSS.
+   names (.center, .close, .pill, .details …) can't meet the site's CSS.
 
    The site's global CSS styles bare elements (* { margin; padding; user-select; cursor },
    header, nav, h1, h2, p) and sets fonts and smoothing on :root/body. The first rule
    rolls all of that back to browser defaults inside the field, so the prototype renders
-   on the same baseline it was tuned on. Its own rules below are all more specific. */
+   on the same baseline it was tuned on. Its own rules below are all more specific.
+   SVG is left out: reverting it would drop the icons' stroke and path data (`d` is a
+   CSS property too), and :where keeps the selector's specificity where it was. */
 .relationship-field,
-.relationship-field * {
+.relationship-field :where(*:not(svg, svg *)) {
   all: revert;
 }
 
@@ -46,28 +48,32 @@
 }
 
 .relationship-field #field{position:absolute;inset:0;overflow:hidden;overflow:clip;transition:background 1s ease}
-.relationship-field #field:before{content:"";position:absolute;inset:-12%;background:radial-gradient(circle at 50% 54%,transparent 0 18%,rgba(210,220,228,.25) 18.1% 18.2%,transparent 18.3% 36%,rgba(210,220,228,.25) 36.1% 36.2%,transparent 36.3% 54%,rgba(210,220,228,.25) 54.1% 54.2%,transparent 54.3%);pointer-events:none}
-.relationship-field .top{position:absolute;top:30px;left:4.8%;right:4.8%;display:flex;justify-content:space-between;font:10px monospace;letter-spacing:.15em;color:#6d8298;text-transform:uppercase;z-index:5}
-.relationship-field .top>span{transition:opacity .3s}.relationship-field.open .top>span{opacity:0}
-.relationship-field .links{display:flex;gap:24px}.relationship-field .links a{color:inherit;text-decoration:none}.relationship-field .main-nav a{padding-bottom:5px;border-bottom:1px solid transparent;transition:color .3s,border-color .3s}.relationship-field .main-nav a:hover,.relationship-field .main-nav a:focus-visible{color:var(--ink);border-color:var(--accent);outline:none}.relationship-field .main-nav a.current{color:var(--ink);border-color:var(--accent)}
-.relationship-field #dots{position:absolute;inset:0}
-.relationship-field .dot{position:absolute;border:0;background:transparent;color:#aeb9c5;font-size:11px;white-space:nowrap;cursor:pointer;padding:4px 0;transition:left .8s cubic-bezier(.2,.75,.15,1),top .8s cubic-bezier(.2,.75,.15,1),transform .8s cubic-bezier(.2,.75,.15,1),opacity .6s ease,color .35s ease;transform:translate(-3px,-50%);z-index:2;text-align:left}
-.relationship-field .dot:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#b8c2cc;margin:0 6px 1px 0;transition:background .4s,transform .4s}
-.relationship-field .dot:hover,.relationship-field .dot:focus-visible{color:#526f8b;outline:none}.relationship-field .dot:hover:before{background:var(--accent);transform:scale(1.5)}
-/* Press feedback lands on pointer-down, with no transition, so the word answers before the click commits. */
-.relationship-field .dot:active{color:var(--ink)}.relationship-field .dot:active:before{background:var(--accent);transform:scale(2.1);transition-duration:0s}
-.relationship-field .dot.active{color:var(--ink);font-weight:600}.relationship-field .dot.active:before{background:var(--accent);transform:scale(1.7)}
-.relationship-field .center{position:absolute;left:50%;top:54%;transform:translate(-50%,-50%);text-align:center;z-index:3;transition:opacity .35s}
+.relationship-field .center{position:absolute;left:50%;top:54%;transform:translate(-50%,-50%);width:min(92vw,720px);text-align:center;z-index:3;transition:opacity .35s}
 .relationship-field .center h1{font-size:clamp(25px,3vw,34px);font-weight:500;letter-spacing:-.045em;margin:0 0 8px}.relationship-field .center p{font-size:12px;color:#71869d;margin:0}
-.relationship-field .hint{position:absolute;bottom:28px;left:50%;transform:translateX(-50%);font:10px monospace;letter-spacing:.12em;color:#8797a8;text-transform:uppercase;white-space:nowrap;z-index:5;transition:opacity .3s}
-.relationship-field .hint-touch{display:none}
-@media(hover:none){.relationship-field .hint-pointer{display:none}.relationship-field .hint-touch{display:inline}}
-.relationship-field.open .hint{opacity:0}
-.relationship-field #layer{position:absolute;inset:0;z-index:4;opacity:0;visibility:hidden;transform:scale(.78);clip-path:circle(0% at 50% 54%);background:#eef1f2;transition:opacity .4s,transform .7s cubic-bezier(.2,.75,.15,1),clip-path .8s cubic-bezier(.2,.75,.15,1),visibility .4s;overflow-x:hidden;overflow-y:auto}
-.relationship-field.open #layer{opacity:1;visibility:visible;transform:scale(1);clip-path:circle(150% at 50% 54%)}
-.relationship-field.open .dot:not(.active){opacity:.13;pointer-events:none}
+
+/* ---- page tiles ------------------------------------------------------------------
+   Four cards under the name: an index and an arrow on top, the page name, and a line on
+   what's inside. Left-aligned like a table of contents, a tight 8px radius, a white card
+   on the paper with a hairline border. Hover lifts the card and nudges the arrow toward
+   where it leads; press sinks it at once (no transition) so it answers before the click
+   commits. */
+.relationship-field .page-boxes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:36px auto 0}
+.relationship-field .page-box{font-family:inherit;display:flex;flex-direction:column;align-items:stretch;text-align:left;color:var(--ink);background:#fff;border:1px solid #dde3e8;border-radius:8px;padding:14px 16px 16px;min-height:118px;cursor:pointer;box-shadow:0 1px 2px rgba(17,24,32,.05);transition:border-color .25s,box-shadow .25s,transform .3s cubic-bezier(.2,.75,.15,1),background-color .25s}
+.relationship-field .page-box-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:26px}
+.relationship-field .page-box-num{font:10px monospace;letter-spacing:.14em;color:#8a9aab}
+.relationship-field .page-box-arrow{display:block;width:14px;height:14px;flex:none;color:#a3b0bc;transition:color .25s,transform .3s cubic-bezier(.2,.75,.15,1)}
+.relationship-field .page-box-label{font-size:15px;font-weight:500;letter-spacing:-.01em;line-height:1.2}
+.relationship-field .page-box-caption{font-size:12px;line-height:1.4;color:#6b7c8c;margin-top:4px}
+.relationship-field .page-box:hover{border-color:#c3cdd5;box-shadow:0 10px 24px -14px rgba(17,24,32,.28);transform:translateY(-2px)}
+.relationship-field .page-box:hover .page-box-arrow{color:var(--accent);transform:translate(2px,-2px)}
+.relationship-field .page-box:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.relationship-field .page-box:active{transform:scale(.98);background:#f3f5f7;box-shadow:0 1px 2px rgba(17,24,32,.05);transition-duration:0s}
+
+/* The layer unmasks from the box that opened it (--ox/--oy, set in field.ts). */
+.relationship-field #layer{position:absolute;inset:0;z-index:4;opacity:0;visibility:hidden;transform:scale(.78);clip-path:circle(0% at var(--ox,50%) var(--oy,54%));background:#eef1f2;transition:opacity .4s,transform .7s cubic-bezier(.2,.75,.15,1),clip-path .8s cubic-bezier(.2,.75,.15,1),visibility .4s;overflow-x:hidden;overflow-y:auto}
+.relationship-field.open #layer{opacity:1;visibility:visible;transform:scale(1);clip-path:circle(150% at var(--ox,50%) var(--oy,54%))}
 .relationship-field.open .center{opacity:0}
-.relationship-field .layer-head{position:relative;padding:max(7vh,78px) 7vw 3vh;display:flex;justify-content:space-between;align-items:start}
+.relationship-field .layer-head{position:relative;padding:7vh 7vw 3vh;display:flex;justify-content:space-between;align-items:start}
 .relationship-field .kicker{font:10px monospace;letter-spacing:.16em;color:#75899c;text-transform:uppercase}
 .relationship-field .close{border:1px solid #cbd4dc;background:transparent;padding:9px 14px;font:10px monospace;letter-spacing:.1em;cursor:pointer;color:#536a80;transition:color .25s,border-color .25s,background-color .25s}
 .relationship-field .close:hover,.relationship-field .close:focus-visible{color:var(--ink);border-color:var(--accent);outline:none}
@@ -77,20 +83,19 @@
 .relationship-field .layer-body .desc{font-size:16px;line-height:1.7;color:#536372;max-width:520px}
 .relationship-field .details{border-left:1px solid #cbd5dd;padding:8px 0 8px 28px}
 .relationship-field .details h3{font:10px monospace;letter-spacing:.14em;text-transform:uppercase;color:#8192a2;margin:0 0 18px}
-.relationship-field .details p{font-size:14px;line-height:1.6;margin:0 0 15px;color:#394957}.relationship-field .details .arrived{color:#7a8c9d;font-size:12px}
+.relationship-field .details p{font-size:14px;line-height:1.6;margin:0 0 15px;color:#394957}
 .relationship-field .pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px}.relationship-field .pill{font:10px monospace;padding:8px 10px;border:1px solid #cbd5dd;color:#64798d}
-.relationship-field #layer:after{content:"";position:absolute;right:-15vw;bottom:-35vh;width:65vw;height:65vw;border:1px solid #d4dde4;border-radius:50%;pointer-events:none}
 .relationship-field #fly{position:fixed;inset:0;z-index:6;pointer-events:none;overflow:hidden}
 .relationship-field .fw{position:absolute;left:0;top:0;white-space:nowrap}.relationship-field .fw>span{position:absolute;left:0;top:0;white-space:nowrap;transform-origin:0 50%}
 .relationship-field .pending{visibility:hidden}
-@media(max-width:700px){.relationship-field .top{top:22px}.relationship-field .top>span{display:none}.relationship-field .links{flex:1;justify-content:space-between;gap:0}.relationship-field .layer-head{padding-top:64px}.relationship-field .layer-body{grid-template-columns:1fr;gap:36px}.relationship-field .dot{font-size:10px}.relationship-field .center{width:90%}.relationship-field .layer-body{padding-top:3vh}.relationship-field .details{margin-bottom:20px}}
+@media(max-width:700px){.relationship-field .page-boxes{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.relationship-field .page-box{min-height:108px;padding:12px 14px 14px}.relationship-field .layer-head{padding-top:5vh}.relationship-field .layer-body{grid-template-columns:1fr;gap:36px}.relationship-field .layer-body{padding-top:3vh}.relationship-field .details{margin-bottom:20px}}
 
 /* ---- font preview ------------------------------------------------------------
    Not part of the prototype. The switcher button in RelationshipField.tsx sets
    data-sans / data-mono on the root along with --rf-sans / --rf-mono; with neither
    attribute set, none of the rules below apply and the field renders exactly as
-   the prototype. Text fonts replace Inter/Arial (and the words, which are buttons
-   and so don't inherit it); mono fonts replace the monospace labels. Browsers only
+   the prototype. Text fonts replace Inter/Arial (the page boxes inherit it); mono
+   fonts replace the monospace labels. Browsers only
    download a face once it's selected. */
 @font-face{font-family:"RF Archivo";src:url("../../../fonts/Archivo,Jost,Poiret_One/Archivo/Archivo-VariableFont_wdth,wght.ttf") format("truetype");font-weight:100 900;font-stretch:62% 125%;font-style:normal;font-display:swap}
 @font-face{font-family:"RF Jost";src:url("../../../fonts/Archivo,Jost,Poiret_One/Jost/Jost-VariableFont_wght.ttf") format("truetype");font-weight:100 900;font-style:normal;font-display:swap}
@@ -99,26 +104,22 @@
 @font-face{font-family:"RF Roboto Mono";src:url("../../assets/fonts/Roboto-Mono-regular.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
 @font-face{font-family:"RF White Rabbit";src:url("../../assets/fonts/whitrabt.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
 
-.relationship-field[data-sans],
-.relationship-field[data-sans] .dot{font-family:var(--rf-sans)}
-.relationship-field[data-mono] .top,
-.relationship-field[data-mono] .hint,
+.relationship-field[data-sans]{font-family:var(--rf-sans)}
 .relationship-field[data-mono] .kicker,
 .relationship-field[data-mono] .close,
 .relationship-field[data-mono] .details h3,
-.relationship-field[data-mono] .pill{font-family:var(--rf-mono)}
+.relationship-field[data-mono] .pill,
+.relationship-field[data-mono] .page-box-num{font-family:var(--rf-mono)}
 
 .relationship-field .font-switch{position:absolute;left:4.8%;bottom:24px;z-index:5;border:1px solid #cbd4dc;background:transparent;padding:6px 10px;font:9px monospace;letter-spacing:.12em;text-transform:uppercase;color:#6d8298;cursor:pointer;transition:color .3s,border-color .3s}
 .relationship-field .font-switch:hover,.relationship-field .font-switch:focus-visible{color:var(--ink);border-color:var(--accent);outline:none}
 .relationship-field .font-switch:active{background:#e2e8ec;transition-duration:0s}
-@media(max-width:700px){.relationship-field .font-switch{bottom:52px;left:50%;transform:translateX(-50%)}}
+@media(max-width:700px){.relationship-field .font-switch{left:50%;transform:translateX(-50%)}}
 
 /* ---- reduced motion ------------------------------------------------------------
-   field.ts already skips the drift, the blinking and the flying words, and opens the
-   layer at once. Here the words change place without travelling and the layer
-   cross-fades instead of scaling and unmasking; colour and opacity still change, so
-   what's related to what stays legible. */
+   field.ts skips the flying title. Here the layer cross-fades instead of scaling and
+   unmasking, and the boxes don't lift or sink. */
 @media(prefers-reduced-motion:reduce){
-.relationship-field .dot{transition:opacity .2s ease,color .2s ease}
+.relationship-field .page-box,.relationship-field .page-box:hover,.relationship-field .page-box:active,.relationship-field .page-box:hover .page-box-arrow{transform:none}
 .relationship-field #layer,.relationship-field.open #layer{transform:none;clip-path:none;transition:opacity .25s ease,visibility .25s}
 }

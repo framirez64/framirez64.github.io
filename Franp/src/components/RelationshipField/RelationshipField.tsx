@@ -44,9 +44,19 @@ function FontSwitch({ rootRef }: { rootRef: RefObject<HTMLDivElement | null> }) 
   )
 }
 
+/** The page tiles under the name; `key` picks the layer content in field.ts.
+ *  Captions match each page's subheading there. */
+const PAGES = [
+  { key: 'about', label: 'About', caption: 'Background & perspective' },
+  { key: 'expertise', label: 'Expertise', caption: 'Research & domains' },
+  { key: 'skills', label: 'Skills', caption: 'Languages & tools' },
+  { key: 'projects', label: 'Projects', caption: 'Selected work' },
+]
+
 /**
- * Landing page: the relationship field. React renders only the static markup;
- * field.ts drives everything else directly on the DOM (see the note there).
+ * Landing page: the name, the page boxes beneath it, and the layer each box opens.
+ * React renders only the static markup; field.ts fills and animates the layer
+ * directly on the DOM (see the note there).
  */
 export default function RelationshipField() {
   const rootRef = useRef<HTMLDivElement>(null)
@@ -56,23 +66,23 @@ export default function RelationshipField() {
   return (
     <div className="relationship-field" ref={rootRef}>
       <div id="field">
-        <header className="top">
-          <span>Embedding space · 2-D projection</span>
-          <nav className="links main-nav" aria-label="Main pages">
-            <a href="#about" data-page="about">ABOUT</a>
-            <a href="#expertise" data-page="expertise">EXPERTISE</a>
-            <a href="#skills" data-page="skills">SKILLS</a>
-            <a href="#projects" data-page="projects">PROJECTS</a>
-          </nav>
-        </header>
-        <div id="dots"></div>
         <div className="center">
           <h1>Francisco Ramirez</h1>
           <p>AI engineer · Omaha, NE</p>
-        </div>
-        <div className="hint">
-          <span className="hint-pointer">Select a point to gather its related tags · Esc to return</span>
-          <span className="hint-touch">Tap a word to gather its related tags</span>
+          <nav className="page-boxes" aria-label="Main pages">
+            {PAGES.map((p, i) => (
+              <button key={p.key} className="page-box" data-page={p.key}>
+                <span className="page-box-top" aria-hidden="true">
+                  <span className="page-box-num">{String(i + 1).padStart(2, '0')}</span>
+                  <svg className="page-box-arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M5 11 11 5M6 5h5v5" />
+                  </svg>
+                </span>
+                <span className="page-box-label">{p.label}</span>
+                <span className="page-box-caption">{p.caption}</span>
+              </button>
+            ))}
+          </nav>
         </div>
       </div>
       <section id="layer" aria-live="polite">
