@@ -70,7 +70,10 @@ export default function RelationshipField() {
           <h1>Francisco Ramirez</h1>
           <p>AI engineer · Omaha, NE</p>
         </div>
-        <div className="hint">Select a point to gather its related tags · Esc to return</div>
+        <div className="hint">
+          <span className="hint-pointer">Select a point to gather its related tags · Esc to return</span>
+          <span className="hint-touch">Tap a word to gather its related tags</span>
+        </div>
       </div>
       <section id="layer" aria-live="polite">
         <div className="layer-head">

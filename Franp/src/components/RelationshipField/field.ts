@@ -43,18 +43,44 @@ export function mountField(root: HTMLElement): () => void {
    skills:{title:"Skills",desc:"The tools and foundations I use to turn ideas into working systems.",kicker:"Page / 03 · Skills",tags:["Python","C","React","Deutsch","français"],detail:"Programming, application development, model experimentation, and the ability to move between technical and human contexts.",sub:"Languages & tools"},
    projects:{title:"Projects",desc:"Experiments, applications, and research translated into tangible work.",kicker:"Page / 04 · Projects",tags:["Eidolon","HalGPT","desktop app","GitHub","consulting"],detail:"A selected collection of AI experiments and software projects. Each project starts with a question and becomes something you can inspect, test, or use.",sub:"Selected work"}
   };
-  const dots=byId("dots");let active:string|null=null;let openTimer=0,resetTimer=0,flights:Flight[]=[];
+  /* Phones get their own map. The desktop coordinates put three labels side by side in
+     each quadrant, which on a 375px screen overlap and run off the right edge; this one
+     uses the height instead: two columns per side, rows staggered so no two neighbours
+     share a line. Columns A (x 5 / 50) take the longer words. */
+  const MOBILE:Record<string,[number,number]>={
+   "México":[5,15],"Omaha":[26,20.5],"español":[5,26],"English":[26,31.5],"français":[5,37],"Deutsch":[26,42.5],
+   "Eidolon":[50,15],"HalGPT":[71,20.5],"local AI":[50,26],"desktop app":[71,31.5],"privacy-first":[50,37],"benchmarks":[71,42.5],
+   "Python":[5,62],"C":[26,66.8],"React":[5,71.6],"UNO · CS":[26,76.4],"LLM evals":[5,81.2],"consulting":[26,86],
+   "GitHub":[50,62],"email":[71,66.8],"remote roles":[50,71.6],"collaborate":[71,76.4],"open to work":[50,81.2],"say hello":[71,86]
+  };
+  const desk=new Map(items.map(it=>[it,[it.x,it.y] as [number,number]]));
+  const narrow=matchMedia("(max-width: 700px)");
+  const reduceMotion=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const dots=byId("dots");let active:string|null=null;let openTimer=0,resetTimer=0,flights:Flight[]=[];let swap:Animation[]=[];
+  // Point every word's home at the map for this screen; words at rest glide to it.
+  function applyLayout(){
+   items.forEach(it=>{[it.x,it.y]=narrow.matches&&MOBILE[it.name]?MOBILE[it.name]:desk.get(it)!;
+     if(active===null&&it.el){it.el.style.left=it.x+"%";it.el.style.top=it.y+"%"}});
+  }
+  applyLayout();
+  narrow.addEventListener("change",applyLayout,{signal});
   items.forEach(it=>{const b=document.createElement("button");b.className="dot";b.textContent=it.name;b.style.left=it.x+"%";b.style.top=it.y+"%";b.dataset.group=it.group;b.setAttribute("aria-label","Explore "+it.name);b.addEventListener("click",()=>select(it.group,it.name),{signal});dots.appendChild(b);it.el=b;});
-  function select(group:string,selected:string){
-   clearTimeout(openTimer);clearTimeout(resetTimer);cancelFlights();
-   const pageKey=pages[group]?group:(pageFor[selected]||"about");
-   const layer=pages[pageKey];
-   active=pageKey;
-   root.querySelectorAll<HTMLAnchorElement>(".main-nav a").forEach(a=>a.classList.toggle("current",a.dataset.page===pageKey));
-   const selectedNode=items.find(it=>it.name===selected);
+  const markNav=(pageKey:string|null)=>root.querySelectorAll<HTMLAnchorElement>(".main-nav a").forEach(a=>a.classList.toggle("current",a.dataset.page===pageKey));
+  /* Timing. The gather used to spend ~2.2s before the layer even began to open (a 260ms
+     pause, 115ms per word, then the full 1.05s move plus 420ms of stillness), so the
+     page felt like it had ignored the click. The words now answer at once, stagger
+     tightly, and the layer starts opening while they're still settling: the eased
+     move covers most of its distance in its first half, so the cluster reads as
+     gathered by then. */
+  const FOCUS=reduceMotion?0:120,STAGGER=reduceMotion?0:55,SPREAD=330,OPEN_AT=reduceMotion?0:430;
+  // Words step in 55ms apart, but a big page (About gathers 12) squeezes them into
+  // SPREAD so it doesn't keep you waiting longer than a small one.
+  const stagger=(n:number)=>n>1?Math.min(STAGGER,SPREAD/(n-1)):0;
+  /* Move the words for a page: the clicked one lifts, its relatives gather round the
+     centre, the rest recede. Returns how many words gather. */
+  function arrange(pageKey:string,selectedNode:Item|undefined){
    const relatedItems=items.filter(it=>(pageFor[it.name]||"about")===pageKey);
-   // Reset activation state so every visit has a clear, readable sequence.
-   root.classList.remove("open");
+   const step=stagger(relatedItems.length);
    items.forEach(it=>{it.el.style.transitionDelay="0ms";it.el.style.opacity=".28";it.el.style.color="";it.el.classList.remove("active");});
    if(selectedNode){
      selectedNode.el.classList.add("active");
@@ -62,39 +88,71 @@ export function mountField(root: HTMLElement): () => void {
      selectedNode.el.style.color="#17212b";
      selectedNode.el.style.transform="translate(-3px,-50%) scale(1.28)";
    }
-   // Give the clicked concept a short moment of focus before its neighbors respond.
-   const focusPause=260;
    relatedItems.forEach((it,index)=>{
      if(it===selectedNode)return;
      const angle=index*2.399;const radius=14+(index%3)*3;
-     it.el.style.transitionDelay=(focusPause+index*115)+"ms";
+     it.el.style.transitionDelay=(FOCUS+index*step)+"ms";
      it.el.style.left=(50+Math.cos(angle)*radius)+"%";
-     it.el.style.top=(50+Math.sin(angle)*radius)+"%";
+     it.el.style.top=(54+Math.sin(angle)*radius)+"%";
      it.el.style.transform="translate(-3px,-50%) scale(1.12)";
      it.el.style.color="#667d94";it.el.style.opacity="1";
    });
    items.filter(it=>!relatedItems.includes(it)).forEach(it=>{
-     it.el.style.transitionDelay=(focusPause+80)+"ms";
+     it.el.style.transitionDelay=FOCUS+"ms";
      it.el.style.left=it.x+"%";it.el.style.top=it.y+"%";
      it.el.style.opacity=".09";
      it.el.style.transform="translate(-3px,-50%) scale(.86)";
    });
+   return relatedItems.length;
+  }
+  function fillLayer(pageKey:string,selected:string){
+   const layer=pages[pageKey];
    byId("layerKicker").textContent=layer.kicker;
    byId("layerTitle").textContent=layer.title;
    byId("layerDesc").textContent=layer.desc;
    byId("detailTitle").textContent=layer.sub;
-   byId("detailCopy").innerHTML="<p>"+layer.detail+"</p><p style='color:#8192a2;font-size:12px'>Arrived from: <strong>"+selected+"</strong></p>";
+   byId("detailCopy").innerHTML="<p>"+layer.detail+"</p><p class='arrived'>Arrived from: <strong>"+selected+"</strong></p>";
    byId("pills").innerHTML=layer.tags.map(t=>'<span class="pill">'+t+'</span>').join("");
-   // Reveal only after the last activated node has had time to register.
-   const lastDelay=focusPause+Math.max(0,relatedItems.length-1)*115;
-   const gatherDuration=1050;
-   openTimer=window.setTimeout(()=>{buildWindow(pageKey,selectedNode);root.classList.add("open")},lastDelay+gatherDuration+420);
   }
-  function closeLayer(){clearTimeout(openTimer);cancelFlights();root.classList.remove("open","gather");resetTimer=window.setTimeout(()=>{items.forEach(it=>{it.el.style.transitionDelay="0ms";it.el.style.left=it.x+"%";it.el.style.top=it.y+"%";it.el.style.opacity="";it.el.style.transform="translate(-3px,-50%)";it.el.style.color="";});root.querySelectorAll(".dot").forEach(d=>d.classList.remove("active"));root.querySelectorAll(".main-nav a").forEach(a=>a.classList.remove("current"));active=null},450)}
+  function select(group:string,selected:string){
+   const pageKey=pages[group]?group:(pageFor[selected]||"about");
+   // Already open: the nav switches pages in place instead of collapsing the layer
+   // and running the whole gather again.
+   if(root.classList.contains("open")){if(pageKey!==active)swapLayer(pageKey,selected);return}
+   clearTimeout(openTimer);clearTimeout(resetTimer);cancelFlights();
+   active=pageKey;
+   markNav(pageKey);
+   const selectedNode=items.find(it=>it.name===selected);
+   const n=arrange(pageKey,selectedNode);
+   fillLayer(pageKey,selected);
+   openTimer=window.setTimeout(()=>{buildWindow(pageKey,selectedNode);root.classList.add("open")},
+     reduceMotion?0:FOCUS+Math.max(0,n-1)*stagger(n)+OPEN_AT);
+  }
+  /* Cross-fade the layer's content to another page. The outgoing copy lifts away, the new
+     copy settles in from slightly below; a second switch mid-fade starts from wherever the
+     first one is rather than waiting for it. */
+  function swapLayer(pageKey:string,selected:string){
+   cancelFlights();
+   active=pageKey;markNav(pageKey);
+   arrange(pageKey,undefined);                       // keep the field behind the layer in step
+   const parts=[byId("layerKicker"),root.querySelector<HTMLElement>(".layer-body")!];
+   const from=parts.map(p=>parseFloat(getComputedStyle(p).opacity));
+   swap.forEach(a=>a.cancel());
+   const lift=reduceMotion?"none":"translateY(-6px)",drop=reduceMotion?"none":"translateY(8px)";
+   swap=parts.map((p,i)=>p.animate([{opacity:from[i]},{opacity:0,transform:lift}],{duration:130*from[i],easing:"ease-in",fill:"forwards"}));
+   swap[0].onfinish=()=>{
+     fillLayer(pageKey,selected);byId("layer").scrollTop=0;
+     swap.forEach(a=>a.cancel());
+     swap=parts.map(p=>p.animate([{opacity:0,transform:drop},{opacity:1,transform:"none"}],{duration:280,easing:"cubic-bezier(.2,.75,.15,1)"}));
+   };
+  }
+  function closeLayer(){clearTimeout(openTimer);cancelFlights();swap.forEach(a=>a.cancel());swap=[];root.classList.remove("open","gather");
+   // The words start home while the layer is still closing, so the two read as one motion.
+   resetTimer=window.setTimeout(()=>{items.forEach(it=>{it.el.style.transitionDelay="0ms";it.el.style.left=it.x+"%";it.el.style.top=it.y+"%";it.el.style.opacity="";it.el.style.transform="translate(-3px,-50%)";it.el.style.color="";});root.querySelectorAll(".dot").forEach(d=>d.classList.remove("active"));markNav(null);active=null},reduceMotion?0:220)}
   /* The words build the window: as the layer opens, the gathered tags fly out of the field
      into its pills, the page's nav label grows into the title, and the clicked word lands in
      "Arrived from". Each target stays hidden until its word arrives, then the copy is removed. */
-  const fly=byId("fly"),reduceMotion=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const fly=byId("fly");
   function textRect(el:Element){const r=document.createRange();r.selectNodeContents(el);return r.getBoundingClientRect()}
   function cancelFlights(){flights.forEach(f=>{f.a.forEach(a=>a.cancel());f.el.remove();f.to.classList.remove("pending")});flights=[]}
   function buildWindow(pageKey:string,selectedNode:Item|undefined){
@@ -124,7 +182,7 @@ export function mountField(root: HTMLElement): () => void {
      el.append(A,B);fly.appendChild(el);
      p.to.classList.add("pending");
      if(p.from.classList.contains("dot")){p.from.style.transitionDelay="0ms";p.from.style.opacity="0"}
-     const o:KeyframeAnimationOptions={duration:1000,delay:i*70,easing:"cubic-bezier(.65,0,.35,1)",fill:"both"};
+     const o:KeyframeAnimationOptions={duration:820,delay:i*50,easing:"cubic-bezier(.65,0,.35,1)",fill:"both"};
      const mv=el.animate([{transform:"translate("+s.left+"px,"+(s.top+s.height/2)+"px)"},{transform:"translate("+tx+"px,"+ty+"px)"}],o);
      const a=A.animate([{transform:"translateY(-50%) scale("+sk+")",opacity:1},{opacity:1,offset:.25},{opacity:0,offset:.55},{transform:"translateY(-50%) scale("+(tSize/sSize)+")",opacity:0}],o);
      const b=B.animate([{transform:"translateY(-50%) scale("+(sSize*sk/tSize)+")",opacity:0},{opacity:0,offset:.25},{opacity:1,offset:.55},{transform:"translateY(-50%) scale(1)",opacity:1}],o);
@@ -144,7 +202,7 @@ export function mountField(root: HTMLElement): () => void {
      sit on top of the left/top/transform/opacity the layout animates, so the two never
      collide. Everything settles onto the layout while a tag is selected or the layer is open. */
   (function(){
-   if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+   if(reduceMotion)return;
    const G=2e5,EPS=40,K=6,DAMP=1.15,TAU=2.6,WIND=64,MAXR=48;
    const ease=(t:number,k:string)=>k==="in"?t*t*t:1-Math.pow(1-t,3);
    const gauss=()=>{let u=0;while(!u)u=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*Math.random())};
@@ -211,6 +269,7 @@ export function mountField(root: HTMLElement): () => void {
     clearTimeout(openTimer)
     clearTimeout(resetTimer)
     cancelFlights()
+    swap.forEach(a => a.cancel())
     abort.abort()
     root.classList.remove('open', 'gather')
     root.querySelectorAll('.main-nav a').forEach(a => a.classList.remove('current'))

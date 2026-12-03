@@ -45,37 +45,45 @@
   box-sizing: border-box;
 }
 
-.relationship-field #field{position:absolute;inset:0;overflow:hidden;transition:background 1s ease}
+.relationship-field #field{position:absolute;inset:0;overflow:hidden;overflow:clip;transition:background 1s ease}
 .relationship-field #field:before{content:"";position:absolute;inset:-12%;background:radial-gradient(circle at 50% 54%,transparent 0 18%,rgba(210,220,228,.25) 18.1% 18.2%,transparent 18.3% 36%,rgba(210,220,228,.25) 36.1% 36.2%,transparent 36.3% 54%,rgba(210,220,228,.25) 54.1% 54.2%,transparent 54.3%);pointer-events:none}
-.relationship-field .top{position:absolute;top:30px;left:4.8%;right:4.8%;display:flex;justify-content:space-between;font:9px monospace;letter-spacing:.15em;color:#6d8298;text-transform:uppercase;z-index:5}
+.relationship-field .top{position:absolute;top:30px;left:4.8%;right:4.8%;display:flex;justify-content:space-between;font:10px monospace;letter-spacing:.15em;color:#6d8298;text-transform:uppercase;z-index:5}
+.relationship-field .top>span{transition:opacity .3s}.relationship-field.open .top>span{opacity:0}
 .relationship-field .links{display:flex;gap:24px}.relationship-field .links a{color:inherit;text-decoration:none}.relationship-field .main-nav a{padding-bottom:5px;border-bottom:1px solid transparent;transition:color .3s,border-color .3s}.relationship-field .main-nav a:hover,.relationship-field .main-nav a:focus-visible{color:var(--ink);border-color:var(--accent);outline:none}.relationship-field .main-nav a.current{color:var(--ink);border-color:var(--accent)}
 .relationship-field #dots{position:absolute;inset:0}
-.relationship-field .dot{position:absolute;border:0;background:transparent;color:#aeb9c5;font-size:11px;white-space:nowrap;cursor:pointer;padding:4px 0;transition:left 1.05s cubic-bezier(.2,.75,.15,1),top 1.05s cubic-bezier(.2,.75,.15,1),transform 1.05s cubic-bezier(.2,.75,.15,1),opacity .75s ease,color .45s ease;transform:translate(-3px,-50%);z-index:2;text-align:left}
+.relationship-field .dot{position:absolute;border:0;background:transparent;color:#aeb9c5;font-size:11px;white-space:nowrap;cursor:pointer;padding:4px 0;transition:left .8s cubic-bezier(.2,.75,.15,1),top .8s cubic-bezier(.2,.75,.15,1),transform .8s cubic-bezier(.2,.75,.15,1),opacity .6s ease,color .35s ease;transform:translate(-3px,-50%);z-index:2;text-align:left}
 .relationship-field .dot:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#b8c2cc;margin:0 6px 1px 0;transition:background .4s,transform .4s}
 .relationship-field .dot:hover,.relationship-field .dot:focus-visible{color:#526f8b;outline:none}.relationship-field .dot:hover:before{background:var(--accent);transform:scale(1.5)}
+/* Press feedback lands on pointer-down, with no transition, so the word answers before the click commits. */
+.relationship-field .dot:active{color:var(--ink)}.relationship-field .dot:active:before{background:var(--accent);transform:scale(2.1);transition-duration:0s}
 .relationship-field .dot.active{color:var(--ink);font-weight:600}.relationship-field .dot.active:before{background:var(--accent);transform:scale(1.7)}
 .relationship-field .center{position:absolute;left:50%;top:54%;transform:translate(-50%,-50%);text-align:center;z-index:3;transition:opacity .35s}
 .relationship-field .center h1{font-size:clamp(25px,3vw,34px);font-weight:500;letter-spacing:-.045em;margin:0 0 8px}.relationship-field .center p{font-size:12px;color:#71869d;margin:0}
-.relationship-field .hint{position:absolute;bottom:28px;left:50%;transform:translateX(-50%);font:9px monospace;letter-spacing:.12em;color:#a2afbc;text-transform:uppercase;white-space:nowrap;z-index:5}
-.relationship-field #layer{position:absolute;inset:0;z-index:4;opacity:0;visibility:hidden;transform:scale(.78);clip-path:circle(0% at 50% 50%);background:#eef1f2;transition:opacity .45s,transform .85s cubic-bezier(.2,.75,.15,1),clip-path 1s cubic-bezier(.2,.75,.15,1),visibility .45s;overflow:auto}
-.relationship-field.open #layer{opacity:1;visibility:visible;transform:scale(1);clip-path:circle(150% at 50% 50%)}
+.relationship-field .hint{position:absolute;bottom:28px;left:50%;transform:translateX(-50%);font:10px monospace;letter-spacing:.12em;color:#8797a8;text-transform:uppercase;white-space:nowrap;z-index:5;transition:opacity .3s}
+.relationship-field .hint-touch{display:none}
+@media(hover:none){.relationship-field .hint-pointer{display:none}.relationship-field .hint-touch{display:inline}}
+.relationship-field.open .hint{opacity:0}
+.relationship-field #layer{position:absolute;inset:0;z-index:4;opacity:0;visibility:hidden;transform:scale(.78);clip-path:circle(0% at 50% 54%);background:#eef1f2;transition:opacity .4s,transform .7s cubic-bezier(.2,.75,.15,1),clip-path .8s cubic-bezier(.2,.75,.15,1),visibility .4s;overflow-x:hidden;overflow-y:auto}
+.relationship-field.open #layer{opacity:1;visibility:visible;transform:scale(1);clip-path:circle(150% at 50% 54%)}
 .relationship-field.open .dot:not(.active){opacity:.13;pointer-events:none}
 .relationship-field.open .center{opacity:0}
-.relationship-field .layer-head{position:relative;padding:7vh 7vw 3vh;display:flex;justify-content:space-between;align-items:start}
+.relationship-field .layer-head{position:relative;padding:max(7vh,78px) 7vw 3vh;display:flex;justify-content:space-between;align-items:start}
 .relationship-field .kicker{font:10px monospace;letter-spacing:.16em;color:#75899c;text-transform:uppercase}
-.relationship-field .close{border:1px solid #cbd4dc;background:transparent;padding:9px 14px;font:10px monospace;letter-spacing:.1em;cursor:pointer;color:#536a80}
+.relationship-field .close{border:1px solid #cbd4dc;background:transparent;padding:9px 14px;font:10px monospace;letter-spacing:.1em;cursor:pointer;color:#536a80;transition:color .25s,border-color .25s,background-color .25s}
+.relationship-field .close:hover,.relationship-field .close:focus-visible{color:var(--ink);border-color:var(--accent);outline:none}
+.relationship-field .close:active{background:#e2e8ec;transition-duration:0s}
 .relationship-field .layer-body{padding:2vh 7vw 8vh;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(260px,.9fr);gap:7vw;align-items:center;min-height:65vh}
-.relationship-field .layer-body h2{font-size:clamp(44px,8vw,100px);font-weight:400;letter-spacing:-.07em;line-height:.92;margin:0 0 28px}
+.relationship-field .layer-body h2{font-size:clamp(44px,8vw,100px);font-weight:400;letter-spacing:-.05em;line-height:.95;margin:0 0 28px}
 .relationship-field .layer-body .desc{font-size:16px;line-height:1.7;color:#536372;max-width:520px}
 .relationship-field .details{border-left:1px solid #cbd5dd;padding:8px 0 8px 28px}
 .relationship-field .details h3{font:10px monospace;letter-spacing:.14em;text-transform:uppercase;color:#8192a2;margin:0 0 18px}
-.relationship-field .details p{font-size:14px;line-height:1.6;margin:0 0 15px;color:#394957}
+.relationship-field .details p{font-size:14px;line-height:1.6;margin:0 0 15px;color:#394957}.relationship-field .details .arrived{color:#7a8c9d;font-size:12px}
 .relationship-field .pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px}.relationship-field .pill{font:10px monospace;padding:8px 10px;border:1px solid #cbd5dd;color:#64798d}
 .relationship-field #layer:after{content:"";position:absolute;right:-15vw;bottom:-35vh;width:65vw;height:65vw;border:1px solid #d4dde4;border-radius:50%;pointer-events:none}
 .relationship-field #fly{position:fixed;inset:0;z-index:6;pointer-events:none;overflow:hidden}
 .relationship-field .fw{position:absolute;left:0;top:0;white-space:nowrap}.relationship-field .fw>span{position:absolute;left:0;top:0;white-space:nowrap;transform-origin:0 50%}
 .relationship-field .pending{visibility:hidden}
-@media(max-width:700px){.relationship-field .layer-body{grid-template-columns:1fr;gap:36px}.relationship-field .layer-head{padding-top:5vh}.relationship-field .dot{font-size:10px}.relationship-field .center{width:90%}.relationship-field .layer-body{padding-top:3vh}.relationship-field .details{margin-bottom:20px}}
+@media(max-width:700px){.relationship-field .top{top:22px}.relationship-field .top>span{display:none}.relationship-field .links{flex:1;justify-content:space-between;gap:0}.relationship-field .layer-head{padding-top:64px}.relationship-field .layer-body{grid-template-columns:1fr;gap:36px}.relationship-field .dot{font-size:10px}.relationship-field .center{width:90%}.relationship-field .layer-body{padding-top:3vh}.relationship-field .details{margin-bottom:20px}}
 
 /* ---- font preview ------------------------------------------------------------
    Not part of the prototype. The switcher button in RelationshipField.tsx sets
@@ -102,4 +110,15 @@
 
 .relationship-field .font-switch{position:absolute;left:4.8%;bottom:24px;z-index:5;border:1px solid #cbd4dc;background:transparent;padding:6px 10px;font:9px monospace;letter-spacing:.12em;text-transform:uppercase;color:#6d8298;cursor:pointer;transition:color .3s,border-color .3s}
 .relationship-field .font-switch:hover,.relationship-field .font-switch:focus-visible{color:var(--ink);border-color:var(--accent);outline:none}
+.relationship-field .font-switch:active{background:#e2e8ec;transition-duration:0s}
 @media(max-width:700px){.relationship-field .font-switch{bottom:52px;left:50%;transform:translateX(-50%)}}
+
+/* ---- reduced motion ------------------------------------------------------------
+   field.ts already skips the drift, the blinking and the flying words, and opens the
+   layer at once. Here the words change place without travelling and the layer
+   cross-fades instead of scaling and unmasking; colour and opacity still change, so
+   what's related to what stays legible. */
+@media(prefers-reduced-motion:reduce){
+.relationship-field .dot{transition:opacity .2s ease,color .2s ease}
+.relationship-field #layer,.relationship-field.open #layer{transform:none;clip-path:none;transition:opacity .25s ease,visibility .25s}
+}
