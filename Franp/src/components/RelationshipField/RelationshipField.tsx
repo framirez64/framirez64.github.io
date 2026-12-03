@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
-import { mountField } from './field'
 import './RelationshipField.css'
 
 /** Fonts from Franp/fonts and src/assets/fonts (declared in RelationshipField.css).
@@ -15,9 +14,9 @@ const FONTS: { label: string; sans?: string; mono?: string }[] = [
 ]
 
 /**
- * Cycles the field through the fonts above (Shift+click goes back). It writes
+ * Cycles the page through the fonts above (Shift+click goes back). It writes
  * straight onto the root element and keeps its state to itself, so picking a
- * font never re-renders RelationshipField or touches the running animation.
+ * font never re-renders the page.
  */
 function FontSwitch({ rootRef }: { rootRef: RefObject<HTMLDivElement | null> }) {
   const [index, setIndex] = useState(0)
@@ -44,68 +43,104 @@ function FontSwitch({ rootRef }: { rootRef: RefObject<HTMLDivElement | null> }) 
   )
 }
 
-/** The page tiles under the name; `key` picks the layer content in field.ts.
- *  Captions match each page's subheading there. */
-const PAGES = [
-  { key: 'about', label: 'About', caption: 'Background & perspective' },
-  { key: 'expertise', label: 'Expertise', caption: 'Research & domains' },
-  { key: 'skills', label: 'Skills', caption: 'Languages & tools' },
-  { key: 'projects', label: 'Projects', caption: 'Selected work' },
+type Section = { id: string; title: string; desc: string; tags: string[]; sub: string; detail: string }
+
+/** The sections further down the page; the links under the name jump to them by id. */
+const SECTIONS: Section[] = [
+  {
+    id: 'about',
+    title: 'About',
+    desc: 'The person behind the work: background, education, and the interests that shape how I think.',
+    tags: ['México', 'Omaha', 'español', 'English', 'UNO · CS'],
+    sub: 'Background & perspective',
+    detail:
+      'A bilingual computer scientist with roots in Mexico and a home in the Midwest. My path brings together curiosity about people, language, and technology.',
+  },
+  {
+    id: 'expertise',
+    title: 'Expertise',
+    desc: 'The questions and technical domains I keep returning to.',
+    tags: ['LLM evals', 'benchmarks', 'local AI', 'privacy-first'],
+    sub: 'Research & domains',
+    detail:
+      'AI and language-model evaluation, knowledge representation, formal reasoning, and local-first intelligent systems.',
+  },
+  {
+    id: 'skills',
+    title: 'Skills',
+    desc: 'The tools and foundations I use to turn ideas into working systems.',
+    tags: ['Python', 'C', 'React', 'Deutsch', 'français'],
+    sub: 'Languages & tools',
+    detail:
+      'Programming, application development, model experimentation, and the ability to move between technical and human contexts.',
+  },
+  {
+    id: 'projects',
+    title: 'Projects',
+    desc: 'Experiments, applications, and research translated into tangible work.',
+    tags: ['Eidolon', 'HalGPT', 'desktop app', 'GitHub', 'consulting'],
+    sub: 'Selected work',
+    detail:
+      'A selected collection of AI experiments and software projects. Each project starts with a question and becomes something you can inspect, test, or use.',
+  },
 ]
 
 /**
- * Landing page: the name, the page boxes beneath it, and the layer each box opens.
- * React renders only the static markup; field.ts fills and animates the layer
- * directly on the DOM (see the note there).
+ * Landing page: the name with links beneath it, and one section per link further
+ * down the same page. The links are plain #fragment anchors, so the browser does the
+ * scrolling (smoothly, unless reduced motion is on) and moves focus to the section.
  */
 export default function RelationshipField() {
   const rootRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => mountField(rootRef.current!), [])
+  // Arriving at /#skills: the section didn't exist yet when the browser looked for it.
+  useEffect(() => {
+    const id = decodeURIComponent(location.hash.slice(1))
+    if (id) rootRef.current?.querySelector(`[id="${CSS.escape(id)}"]`)?.scrollIntoView()
+  }, [])
 
   return (
     <div className="relationship-field" ref={rootRef}>
-      <div id="field">
-        <div className="center">
-          <h1>Francisco Ramirez</h1>
-          <p>AI engineer · Omaha, NE</p>
-          <nav className="page-boxes" aria-label="Main pages">
-            {PAGES.map((p, i) => (
-              <button key={p.key} className="page-box" data-page={p.key}>
-                <span className="page-box-top" aria-hidden="true">
-                  <span className="page-box-num">{String(i + 1).padStart(2, '0')}</span>
-                  <svg className="page-box-arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M5 11 11 5M6 5h5v5" />
-                  </svg>
+      <header className="hero" id="top">
+        <h1>Francisco Ramirez</h1>
+        <p>AI engineer · Omaha, NE</p>
+        <nav className="jump-links" aria-label="Sections">
+          {SECTIONS.map((s) => (
+            <a key={s.id} href={`#${s.id}`}>
+              {s.title}
+            </a>
+          ))}
+        </nav>
+      </header>
+
+      {SECTIONS.map((s, i) => (
+        <section key={s.id} id={s.id} className="section" aria-labelledby={`${s.id}-title`}>
+          <div>
+            <div className="kicker">
+              {String(i + 1).padStart(2, '0')} · {s.title}
+            </div>
+            <h2 id={`${s.id}-title`}>{s.title}</h2>
+            <p className="desc">{s.desc}</p>
+            <div className="pills">
+              {s.tags.map((t) => (
+                <span key={t} className="pill">
+                  {t}
                 </span>
-                <span className="page-box-label">{p.label}</span>
-                <span className="page-box-caption">{p.caption}</span>
-              </button>
-            ))}
-          </nav>
-        </div>
-      </div>
-      <section id="layer" aria-live="polite">
-        <div className="layer-head">
-          <div>
-            <div className="kicker" id="layerKicker">Layer / 01</div>
-          </div>
-          <button className="close" id="close">← RETURN TO FIELD</button>
-        </div>
-        <div className="layer-body">
-          <div>
-            <h2 id="layerTitle">Research</h2>
-            <p className="desc" id="layerDesc"></p>
-            <div className="pills" id="pills"></div>
+              ))}
+            </div>
           </div>
           <aside className="details">
-            <h3 id="detailTitle">Inside this layer</h3>
-            <div id="detailCopy"></div>
+            <h3>{s.sub}</h3>
+            <p>{s.detail}</p>
           </aside>
-        </div>
-      </section>
+        </section>
+      ))}
+
+      <footer className="page-foot">
+        <a href="#top">Back to top ↑</a>
+      </footer>
+
       <FontSwitch rootRef={rootRef} />
-      <div id="fly" aria-hidden="true"></div>
     </div>
   )
 }
