@@ -16,10 +16,16 @@
 /* The page is its own scroll container (the site's body doesn't scroll), so it owns
    the smooth scrolling for the #fragment links. */
 .relationship-field {
-  --paper: #f7f8f8;
-  --ink: #111820;
-  --line: #dfe5ea;
-  --accent: #c36a42;
+  /* Palette from the Absolute Martian Manhunter #3 cover: cream stock, black ink,
+     Martian red, and the spectrum of the vision beam. */
+  --paper: #f1ebdd;
+  --ink: #121212;
+  --line: #ddd3c1;
+  --muted: #6b6457;
+  --accent: #d9442b;
+  --c: var(--accent);
+  --c-ink: #b8361f;
+  --beam: linear-gradient(90deg, #f4d20c 0 14.3%, #e83a8c 0 28.6%, #d9442b 0 42.9%, #1d8fd6 0 57.2%, #27b4e6 0 71.5%, #8dc63f 0 85.8%, #f08a24 0);
   position: fixed;
   inset: 0;
   margin: 0;
@@ -48,29 +54,35 @@
 /* ---- first screen: name and links ------------------------------------------------ */
 .relationship-field .hero{min-height:100vh;min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:8vh 6vw 4vh}
 .relationship-field .hero h1{font-size:clamp(25px,3vw,34px);font-weight:500;letter-spacing:-.045em;margin:0 0 8px}
-.relationship-field .hero p{font-size:12px;color:#71869d;margin:0}
+.relationship-field .hero p{font-size:12px;color:var(--muted);margin:0}
+/* The vision beam, as a short bar under the name. */
+.relationship-field .spectrum{width:112px;height:4px;margin:22px auto 0;background:var(--beam);border-radius:2px}
+.relationship-field ::selection{background:#f4d20c;color:var(--ink)}
 
 /* Plain text links, not buttons: they move you down the page. An accent underline
    draws in from the left on hover and focus; on press the text darkens at once. */
-.relationship-field .jump-links{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 34px;margin-top:30px}
-.relationship-field .jump-links a{font-size:15px;font-weight:500;letter-spacing:-.01em;color:#3b4c5c;text-decoration:none;padding:4px 0;background:linear-gradient(var(--accent),var(--accent)) 0 100%/0 1px no-repeat;transition:color .25s,background-size .35s cubic-bezier(.2,.75,.15,1)}
-.relationship-field .jump-links a:hover,.relationship-field .jump-links a:focus-visible{color:var(--ink);background-size:100% 1px;outline:none}
-.relationship-field .jump-links a:active{color:#000;transition-duration:0s}
+.relationship-field .jump-links{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 34px;margin-top:26px}
+.relationship-field .jump-links a{font-size:15px;font-weight:500;letter-spacing:-.01em;color:#3a362f;text-decoration:none;padding:4px 0;background:linear-gradient(var(--c),var(--c)) 0 100%/0 2px no-repeat;transition:color .25s,background-size .35s cubic-bezier(.2,.75,.15,1)}
+.relationship-field .jump-links a:hover,.relationship-field .jump-links a:focus-visible{color:var(--c-ink);background-size:100% 2px;outline:none}
+.relationship-field .jump-links a:active{color:var(--ink);transition-duration:0s}
 
 /* ---- sections ---------------------------------------------------------------------- */
-.relationship-field .section{border-top:1px solid var(--line);padding:14vh 7vw;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(260px,.9fr);gap:7vw;align-items:center;min-height:80vh}
+.relationship-field .section{position:relative;border-top:1px solid var(--line);padding:14vh 7vw;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(260px,.9fr);gap:7vw;align-items:center;min-height:80vh}
 .relationship-field .section:focus{outline:none}
-.relationship-field .kicker{font:10px monospace;letter-spacing:.16em;color:#75899c;text-transform:uppercase;margin-bottom:22px}
+/* a short band of the section's colour where it meets the rule above it */
+.relationship-field .section:before{content:"";position:absolute;left:7vw;top:-2px;width:56px;height:3px;background:var(--c)}
+.relationship-field .kicker{font:10px monospace;letter-spacing:.16em;color:var(--c-ink);text-transform:uppercase;margin-bottom:22px}
 .relationship-field .section h2{font-size:clamp(40px,6vw,76px);font-weight:400;letter-spacing:-.045em;line-height:1;margin:0 0 24px}
-.relationship-field .section .desc{font-size:16px;line-height:1.7;color:#536372;max-width:520px;margin:0}
-.relationship-field .details{border-left:1px solid #cbd5dd;padding:8px 0 8px 28px}
-.relationship-field .details h3{font:10px monospace;letter-spacing:.14em;text-transform:uppercase;color:#8192a2;margin:0 0 18px}
-.relationship-field .details p{font-size:14px;line-height:1.6;margin:0;color:#394957}
-.relationship-field .pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px}.relationship-field .pill{font:10px monospace;padding:8px 10px;border:1px solid #cbd5dd;border-radius:4px;color:#64798d}
+.relationship-field .section .desc{font-size:16px;line-height:1.7;color:#4a463e;max-width:520px;margin:0}
+.relationship-field .details{border-left:2px solid var(--c);padding:8px 0 8px 28px}
+.relationship-field .details h3{font:10px monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0 0 18px}
+.relationship-field .details p{font-size:14px;line-height:1.6;margin:0;color:#34312b}
+.relationship-field .pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px}.relationship-field .pill{font:10px monospace;padding:8px 10px;border:1px solid color-mix(in srgb,var(--c) 45%,transparent);border-radius:4px;color:#4f4a40;background:color-mix(in srgb,var(--c) 7%,transparent)}
 
-.relationship-field .page-foot{border-top:1px solid var(--line);padding:6vh 7vw 10vh;text-align:center}
-.relationship-field .page-foot a{font:10px monospace;letter-spacing:.14em;text-transform:uppercase;color:#6d8298;text-decoration:none;transition:color .25s}
-.relationship-field .page-foot a:hover,.relationship-field .page-foot a:focus-visible{color:var(--ink);outline:none}
+.relationship-field .page-foot{position:relative;border-top:1px solid var(--line);padding:6vh 7vw 10vh;text-align:center}
+.relationship-field .page-foot a{font:10px monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);text-decoration:none;transition:color .25s}
+.relationship-field .page-foot a:hover,.relationship-field .page-foot a:focus-visible{color:var(--accent);outline:none}
+.relationship-field .page-foot:before{content:"";position:absolute;left:0;right:0;top:-1px;height:3px;background:var(--beam)}
 
 @media(max-width:700px){.relationship-field .jump-links{gap:10px 26px}.relationship-field .section{grid-template-columns:1fr;gap:36px;padding:10vh 7vw;min-height:0}}
 
@@ -93,9 +105,9 @@
 .relationship-field[data-mono] .pill,
 .relationship-field[data-mono] .page-foot a{font-family:var(--rf-mono)}
 
-.relationship-field .font-switch{position:fixed;left:4.8%;bottom:24px;z-index:5;border:1px solid #cbd4dc;background:transparent;padding:6px 10px;font:9px monospace;letter-spacing:.12em;text-transform:uppercase;color:#6d8298;cursor:pointer;transition:color .3s,border-color .3s}
+.relationship-field .font-switch{position:fixed;left:4.8%;bottom:24px;z-index:5;border:1px solid #cfc5b2;background:var(--paper);padding:6px 10px;font:9px monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);cursor:pointer;transition:color .3s,border-color .3s}
 .relationship-field .font-switch:hover,.relationship-field .font-switch:focus-visible{color:var(--ink);border-color:var(--accent);outline:none}
-.relationship-field .font-switch:active{background:#e2e8ec;transition-duration:0s}
+.relationship-field .font-switch:active{background:#e6dece;transition-duration:0s}
 @media(max-width:700px){.relationship-field .font-switch{left:50%;transform:translateX(-50%)}}
 
 /* ---- reduced motion ------------------------------------------------------------

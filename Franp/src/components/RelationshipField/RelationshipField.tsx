@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import './RelationshipField.css'
 
 /** Fonts from Franp/fonts and src/assets/fonts (declared in RelationshipField.css).
@@ -43,12 +43,27 @@ function FontSwitch({ rootRef }: { rootRef: RefObject<HTMLDivElement | null> }) 
   )
 }
 
-type Section = { id: string; title: string; desc: string; tags: string[]; sub: string; detail: string }
+/** Each section takes one band of the spectrum. `c` is the bright band colour for
+ *  bars and borders; `ink` is a deeper shade of it that stays readable as text on cream. */
+type Section = {
+  id: string
+  title: string
+  desc: string
+  tags: string[]
+  sub: string
+  detail: string
+  c: string
+  ink: string
+}
+
+const tint = (s: Section) => ({ '--c': s.c, '--c-ink': s.ink }) as CSSProperties
 
 /** The sections further down the page; the links under the name jump to them by id. */
 const SECTIONS: Section[] = [
   {
     id: 'about',
+    c: '#d9442b',
+    ink: '#b8361f',
     title: 'About',
     desc: 'The person behind the work: background, education, and the interests that shape how I think.',
     tags: ['México', 'Omaha', 'español', 'English', 'UNO · CS'],
@@ -58,6 +73,8 @@ const SECTIONS: Section[] = [
   },
   {
     id: 'expertise',
+    c: '#1d8fd6',
+    ink: '#11689f',
     title: 'Expertise',
     desc: 'The questions and technical domains I keep returning to.',
     tags: ['LLM evals', 'benchmarks', 'local AI', 'privacy-first'],
@@ -67,6 +84,8 @@ const SECTIONS: Section[] = [
   },
   {
     id: 'skills',
+    c: '#8dc63f',
+    ink: '#4d7f17',
     title: 'Skills',
     desc: 'The tools and foundations I use to turn ideas into working systems.',
     tags: ['Python', 'C', 'React', 'Deutsch', 'français'],
@@ -76,6 +95,8 @@ const SECTIONS: Section[] = [
   },
   {
     id: 'projects',
+    c: '#e83a8c',
+    ink: '#b51f66',
     title: 'Projects',
     desc: 'Experiments, applications, and research translated into tangible work.',
     tags: ['Eidolon', 'HalGPT', 'desktop app', 'GitHub', 'consulting'],
@@ -104,9 +125,10 @@ export default function RelationshipField() {
       <header className="hero" id="top">
         <h1>Francisco Ramirez</h1>
         <p>AI engineer · Omaha, NE</p>
+        <div className="spectrum" aria-hidden="true" />
         <nav className="jump-links" aria-label="Sections">
           {SECTIONS.map((s) => (
-            <a key={s.id} href={`#${s.id}`}>
+            <a key={s.id} href={`#${s.id}`} style={tint(s)}>
               {s.title}
             </a>
           ))}
@@ -114,7 +136,7 @@ export default function RelationshipField() {
       </header>
 
       {SECTIONS.map((s, i) => (
-        <section key={s.id} id={s.id} className="section" aria-labelledby={`${s.id}-title`}>
+        <section key={s.id} id={s.id} className="section" style={tint(s)} aria-labelledby={`${s.id}-title`}>
           <div>
             <div className="kicker">
               {String(i + 1).padStart(2, '0')} · {s.title}
