@@ -5,7 +5,7 @@
 // of its resting place. It carries its speed through the change, and its spin bends its path. The ground is a sheet hung on four points, each hauled by the one before it;
 // its far edge stays fixed until the mass has passed. Scripted: only when the second pull takes over (when the screen is covered, corner by corner), and how strong the pulls are.
 const D = 900                                       // pixels of travel that count as one unit of nearness
-const TRAIL = 4, INK = '#101415', SKY = '#329bc3', GOLD = '#f8b51e', RUST = '#bc411f', WHITE = '#e4e6de', TAU = Math.PI * 2
+const TRAIL = 4, INK = '#101415', SKY = '#329bc3', TEAL = '#13949e', WHITE = '#e4e6de', TAU = Math.PI * 2
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 const mix = (a, b, t) => a + (b - a) * t
 const near = (a, to) => { let d = (to - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return a + d }   // the same angle, the short way round
@@ -27,18 +27,18 @@ export function createPassage({ canvas, world, input, tell }) {
     const r = b.r ?? b.pts.map(([x, y]) => Math.hypot(x, y)), n = r.length, least = Math.min(W, H) * .16
     const free = Float64Array.from(b.free ?? r, v => Number.isFinite(v) ? Math.max(v, least) : least)      // however crushed it lies, in the air it is a body again
     let size = 0; for (let i = 0; i < n; i++) size += free[i] / n
-    return { ...b, r, free, now: Float64Array.from(r), size: Math.max(40, size), angle: b.angle || 0, fill: b.fill ?? RUST, ground: b.ground ?? GOLD }
+    return { ...b, r, free, now: Float64Array.from(r), size: Math.max(40, size), angle: b.angle || 0, fill: b.fill ?? INK, ground: b.ground ?? TEAL }
   }
   /** The edge as it is now: its dents spring out as it lifts off, and are pressed back in as it comes down. */
   function form(r) { const { now, r: flat, free } = r.body, f = clamp(r.m.f, 0, 1.15); for (let i = 0; i < now.length; i++) now[i] = mix(flat[i], free[i], f); return now }
   /** The colour of the hauled ground: the old picture's, unless that would vanish against the mass or the new picture. */
-  const cloth = (body, to) => [body.ground, RUST, SKY, WHITE, GOLD].find(c => c !== body.fill && c !== to?.ground)
+  const cloth = (body, to) => [body.ground, INK, SKY, WHITE, TEAL].find(c => c !== body.fill && c !== to?.ground)
   /** My own mass, for when the world has none to lend: it comes from beyond one side and leaves by the other. */
   function own(x) {
     const R = Math.min(520, Math.max(W, H) * .42), side = x < W / 2 ? 1 : -1, n = 96
     const r = Float64Array.from({ length: n }, (_, i) => { const a = i / n * TAU; return R * (1 + .07 * Math.sin(a * 2 + 1) + .05 * Math.sin(a * 3 + 4) + .02 * Math.sin(a * 7)) })
-    const paint = c => { c.beginPath(); r.forEach((q, i) => c[i ? 'lineTo' : 'moveTo'](Math.cos(i / n * TAU) * q, Math.sin(i / n * TAU) * q)); c.closePath(); c.fillStyle = RUST; c.fill(); c.lineWidth = 12; c.lineJoin = 'round'; c.strokeStyle = INK; c.stroke() }
-    const at = s => dress({ x: W / 2 + s * (W / 2 + R * 1.25), y: H * .55, angle: s * .4, r, paint, fill: RUST, ground: SKY })
+    const paint = c => { c.beginPath(); r.forEach((q, i) => c[i ? 'lineTo' : 'moveTo'](Math.cos(i / n * TAU) * q, Math.sin(i / n * TAU) * q)); c.closePath(); c.fillStyle = INK; c.fill(); c.lineWidth = 12; c.lineJoin = 'round'; c.strokeStyle = INK; c.stroke() }
+    const at = s => dress({ x: W / 2 + s * (W / 2 + R * 1.25), y: H * .55, angle: s * .4, r, paint, fill: INK, ground: SKY })
     return { from: at(side), to: at(-side) }
   }
   const safe = f => { try { return f() } catch (e) { console.error(e); return null } }

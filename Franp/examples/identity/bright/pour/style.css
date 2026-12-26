@@ -3,7 +3,7 @@
    Breakpoints are in em, so a reader with large text gets the narrow layout sooner. */
 
 :root {
-  --sky: #329bc3; --marigold: #f8b51e; --rust: #bc411f; --black: #101415; --white: #e4e6de; --khaki: #c7c29a; --navy: #263c7b;
+  --sky: #329bc3; --marigold: #f8b51e; --rust: #bc411f; --black: #101415; --white: #e4e6de; --khaki: #c7c29a; --navy: #263c7b; --teal: #13949e;
   --side: 7vw;
   --row: 2.75rem;                                    /* a menu link, tall enough for a finger */
   --bar: 3.75rem;                                    /* the row the menu lies on */
@@ -17,8 +17,8 @@
 *, *::before, *::after { box-sizing: border-box; }
 html { overflow-x: clip; font-size: clamp(100%, .5rem + .55vw, 125%); background: var(--white); color: var(--black); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
 /* Only seen when a screen is pulled past its end: the ground of the section you are in. */
-html[data-now="home"], html[data-now="projects"] { background: var(--marigold); }
-html[data-now="about"], html[data-now="contact"] { background: var(--sky); }
+html[data-now="home"], html[data-now="projects"] { background: var(--sky); }
+html[data-now="about"], html[data-now="contact"] { background: var(--teal); }
 body { margin: 0; font: 400 1.0625rem/1.6 Inter, Arial, sans-serif; overflow-x: clip; } /* on html too: alone, the body's is handed to the viewport and clips nothing */
 h1, h2, h3, p, dl, dd, ul { margin: 0; padding: 0; }
 ul { list-style: none; }

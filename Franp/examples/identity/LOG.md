@@ -26,6 +26,9 @@ What was learned: the whole screen is one picture and each section a state of it
 things (an eye, a duck, a doorway, a torso, a mouth): each one was found in still pictures and taken out.
 Checked in a test browser at 1280x800, 390x844 and other sizes. Not on a real phone, Safari or Firefox. Claude's pick is Pour. Waiting for his reaction.
 
+Then: "Remember the rules we had in the color card, so reduce the accents and make it focused on the blues and blacks". All four recoloured: sky, teal and black
+carry the pictures, marigold and rust are small spots. Rule from here on; it is in `BRIEF.md`. Waiting for his reaction.
+
 ### 2026-12-26: Oilstick, two first drawings
 
 "Im exploring the site being inspired(not entirely copying) the Strokes new abnormal cover art". The cover is Basquiat's *Bird on Money*.

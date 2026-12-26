@@ -6,8 +6,8 @@
 // is pressed in here comes out there; and words are solid. What is far from its bed falls towards it with a steady pull, like
 // something heavy on a slope, and is stopped by what lies there.
 
-export const PAL = { sky: '#329bc3', gold: '#f8b51e', rust: '#bc411f', ink: '#101415', white: '#e4e6de', khaki: '#c7c29a', navy: '#263c7b' };
-const { sky: SKY, gold: GOLD, rust: RUST, ink: INK, white: WHITE, khaki: KHAKI, navy: NAVY } = PAL;
+export const PAL = { sky: '#329bc3', teal: '#13949e', gold: '#f8b51e', rust: '#bc411f', ink: '#101415', white: '#e4e6de', khaki: '#c7c29a', navy: '#263c7b' };
+const { sky: SKY, teal: TEAL, gold: GOLD, rust: RUST, ink: INK, white: WHITE, khaki: KHAKI, navy: NAVY } = PAL;
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
@@ -46,19 +46,19 @@ const SCENE = [0, 1, 2, 3, 3, 3, 3, 3, 3, 4, 5, 6, 7], LAST = 7;      // the pic
 // The sheets between the rooms, from the top of the page down. `col` is what lies under each boundary; the last one in a group is the ground of the next room.
 // `line`: weight of the black line on it. `in`: a stroke inside the sheet under it. How they lie in each picture is in `wide` and `tall`:
 // for every picture a group is seen in, a few guide boundaries as shares of the screen, [where between first and last, points].
-const TOP = SKY;
+const TOP = GOLD;
 const PILE = [
-  { col: [WHITE, INK, RUST, INK, GOLD],               line: [10, 8, 8, 8, 8] },        // over home
-  { col: [INK, SKY, WHITE, RUST, INK, GOLD, WHITE],   line: [8, 8, 9, 11, 8, 8, 12] }, // home to about
-  { col: [RUST, GOLD, INK, WHITE, RUST, SKY],         line: [10, 9, 8, 8, 9, 13] },    // about to expertise
-  { col: [INK, RUST, WHITE, GOLD],                    line: [8, 8, 10, 14] },          // expertise to skills
-  { col: [WHITE, SKY, KHAKI, WHITE, GOLD],            line: [12, 10, 12, 9, 12] },     // the five beds of skills
-  { col: [INK, RUST, SKY, WHITE],                     line: [8, 8, 10, 13] },          // skills to the first project
-  { col: [INK, RUST, SKY],                            line: [8, 8, 13] },              // three slabs, white, sky and marigold, with a thin seam between
-  { col: [WHITE, RUST, GOLD],                         line: [12, 10, 13] },
+  { col: [TEAL, WHITE, INK, TEAL, SKY],               line: [10, 8, 8, 8, 8] },        // over home
+  { col: [INK, TEAL, WHITE, INK, RUST, SKY, WHITE],   line: [8, 8, 9, 11, 8, 8, 12] }, // home to about
+  { col: [INK, SKY, GOLD, WHITE, INK, TEAL],         line: [10, 9, 8, 8, 9, 13] },    // about to expertise
+  { col: [SKY, INK, WHITE, SKY],                    line: [8, 8, 10, 14] },          // expertise to skills
+  { col: [WHITE, TEAL, KHAKI, WHITE, SKY],            line: [12, 10, 12, 9, 12] },     // the five beds of skills
+  { col: [TEAL, RUST, INK, WHITE],                     line: [8, 8, 10, 13] },          // skills to the first project
+  { col: [GOLD, INK, SKY],                            line: [8, 8, 13] },              // three slabs, white, sky and marigold, with a thin seam between
+  { col: [WHITE, INK, TEAL],                         line: [12, 10, 13] },
   { col: [INK, SKY, WHITE],                           line: [8, 8, 13] },              // last project to contact
-  { col: [GOLD],                                      line: [13] },                    // under contact: a calm bed,
-  { col: [INK, RUST, INK, WHITE, SKY],                line: [8, 8, 8, 8, 10] },        // and in it what stood over his name, lying down
+  { col: [SKY],                                      line: [13] },                    // under contact: a calm bed,
+  { col: [TEAL, INK, WHITE, TEAL, GOLD],                line: [8, 8, 8, 8, 10] },        // and in it what stood over his name, lying down
 ];
 const ROUND = 30;                       // px from a corner where it starts to turn
 const FAULT = y => .165 + .14 * y, EDGE = y => .425 - .015 * y;      // the clean break in About, and the cut edge of the block beside the words

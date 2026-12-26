@@ -34,8 +34,8 @@ const COVER = 0.27 // s from the hit until next to nothing of the old picture is
 const SEEN = 'pour-seen'
 
 const BLACK = '#101415'
-const LIQUIDS = ['#329bc3', '#f8b51e', '#bc411f', '#e4e6de', '#c7c29a', '#263c7b']
-const COLOURS = { home: '#f8b51e', about: '#329bc3', expertise: '#bc411f', skills: '#f8b51e', projects: '#329bc3', contact: '#e4e6de' }
+const LIQUIDS = ['#329bc3', '#f8b51e', '#bc411f', '#e4e6de', '#c7c29a', '#263c7b', '#13949e', '#101415']
+const COLOURS = { home: '#329bc3', about: '#13949e', expertise: '#e4e6de', skills: '#e4e6de', projects: '#329bc3', contact: '#13949e' }
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x)
 const smooth = (x) => { const t = clamp(x, 0, 1); return t * t * (3 - 2 * t) }

@@ -5,8 +5,8 @@
 // fronts, so nothing moves alone. What a body loses in one place has to come out in another. Drops that hang and fall are stacks of slices under surface tension.
 // Lengths are CSS pixels, page coordinates unless a name says otherwise. Fixed step, seeded, no libraries.
 
-const C = { sky: '#329bc3', marigold: '#f8b51e', rust: '#bc411f', black: '#101415', white: '#e4e6de', khaki: '#c7c29a', navy: '#263c7b' }
-const GROUND = { home: 'marigold', about: 'sky', expertise: 'white', skills: 'white', projects: 'marigold', contact: 'sky' }
+const C = { sky: '#329bc3', teal: '#13949e', marigold: '#f8b51e', rust: '#bc411f', black: '#101415', white: '#e4e6de', khaki: '#c7c29a', navy: '#263c7b' }
+const GROUND = { home: 'sky', about: 'teal', expertise: 'white', skills: 'white', projects: 'sky', contact: 'teal' }
 const TAU = Math.PI * 2
 const LEVEL = 15 // 1/s², how hard paint is pulled back to its level: a slosh of about 1.6 s
 const SKIN = 2600 // px²/s² per spacing², how fast a disturbance runs along an edge
@@ -272,8 +272,8 @@ export function createWorld(canvas, { reduced = false } = {}) {
     const words = (s) => { const g = s.groups; return g.length ? { x0: Math.min(...g.map((k) => k.x0)), x1: Math.max(...g.map((k) => k.x1)), y0: g[0].y0, y1: g[g.length - 1].y1 } : { x0: W * .1, x1: W * .5, y0: s.top + s.height * .3, y1: s.top + s.height * .6 } }
 
     // the grounds, each lying over the last
-    body('home', 'marigold', [[-60, -400, 1], [W + 60, -400, 1], [W + 60, tail, 1], [-60, tail, 1]], { ground: true, ink: 0, z: 0 })
-    body('about', 'sky', below(border(home, about, 10, 1)), { ground: true, ink: 0, z: 1 })
+    body('home', 'sky', [[-60, -400, 1], [W + 60, -400, 1], [W + 60, tail, 1], [-60, tail, 1]], { ground: true, ink: 0, z: 0 })
+    body('about', 'teal', below(border(home, about, 10, 1)), { ground: true, ink: 0, z: 1 })
     const toSkills = border(about, expertise, H * .05, 2)
     body('expertise', 'white', below(toSkills), { ground: true, z: 2 })
 
@@ -291,22 +291,22 @@ export function createWorld(canvas, { reduced = false } = {}) {
     if (side > w * .13) {
       const r = B.x1 + CALM + 18, l = B.x0 - CALM - 22, top = Math.min(h * .15, B.y0 - CALM - 26), end = Math.min(h * .74, P - 60)
       const sky = (a) => [[w * .035, -60, 1], [w * .062, h * .14], [w * .052, h * .34], [w * .046, end - h * .14 - a * h * .16], [w * .046 + (l - w * .046) * .5, end - a * h * .2], [l - w * .006, end - h * .15 - a * h * .16], [l - w * .03, h * .38 - a * h * .06], [l + w * .012, h * .2], [w * .36, top * .82], [w * .5, top * .62], [w * .62, top * .9], [r - w * .02, top * 1.5], [r + w * .028 + a * w * .03, h * .4], [r + w * .006 + a * w * .05, h * .58], [r + w * .004 + a * w * .04, P - h * .06], [r - w * .07, P + h * .02 + a * 20], [w * .44, P + h * .03 + a * 26], [w * .27, P + a * 30], [w * .12, P + h * .035 + a * 30], [-60, P + h * .005 + a * 30, 1], [-60, s1 + 120, 1], [w + 60, s1 + 120, 1], [w + 60, -60, 1]]
-      body('pour', 'sky', sky(0), { away: sky(1), z: 3, seed: 5, slack: 1.2, weight: (x, y) => (y > s1 - 6 ? 0 : 1.25) })
+      body('pour', 'teal', sky(0), { away: sky(1), z: 3, seed: 5, slack: 1.2, weight: (x, y) => (y > s1 - 6 ? 0 : 1.25) })
       const c = (r + w) / 2 + w * .012, q = (w - r) * .27
       const rust = (a) => band([[c + w * .02, -70, q * 1.25], [c + w * .02, h * .16, q * 1.1], [c + w * .008, h * .4, q * (.92 - a * .2)], [c - w * .008, h * .62, q * (.86 - a * .2)], [c - w * .05, P + h * .03, q * .84], [w * .72, h * .925, h * .052], [w * .56, h * .945, h * .043], [w * (.36 + a * .1), h * .94, h * .05]], .9)
-      body('rust stream', 'rust', rust(0), { away: rust(1), z: 4, seed: 8, slack: .8 })
+      body('rust stream', 'black', rust(0), { away: rust(1), z: 4, seed: 8, slack: .8 })
       const white = (a) => band([[c - q * .55, -70, 15 * unit], [c - q * .5, h * .18, 17 * unit], [c - q * .52, h * .42, 11 * unit], [c - q * .6, h * .6, 15 * unit * (1 - a * .4)], [c - q * .5 - w * .03, h * .76, 20 * unit]], .8)
-      body('white stream', 'white', white(0), { away: white(1), z: 5, seed: 3, ink: .55 })
+      body('white stream', 'marigold', white(0), { away: white(1), z: 5, seed: 3, ink: .55 })
       body('a', 'black', [[l - w * .06, -40], [l - w * .075, h * .16], [l - w * .098, h * .36], [l - w * .09, h * .5]], { open: true, z: 5, ink: 1.15, seed: 4 })
       body('b', 'black', [[r + w * .05, h * .1], [r + w * .058, h * .36], [r + w * .04, h * .6], [r + w * .012, h * .74], [w * .66, h * .865], [w * .5, h * .885]], { open: true, z: 5, ink: .9, seed: 6 })
     } else { // words from side to side: the pour hangs over them and lies under them
       const lipY = B.y0 - CALM - 14, p = Math.max(B.y1 + CALM + 22, h * .72)
       const sky = (a) => [[-60, -60, 1], [-60, lipY * .5, 1], [w * .12, lipY * .62], [w * .3, lipY * .5], [w * .5, lipY * .46], [w * .64, lipY * .74 - a * 20], [w * .78, lipY - a * 50], [w * .9, lipY * .7 - a * 20], [w + 60, lipY * .5, 1], [w + 60, -60, 1]]
-      body('pour', 'sky', sky(0), { away: sky(1), z: 3, seed: 5, weight: () => 1.2 })
+      body('pour', 'teal', sky(0), { away: sky(1), z: 3, seed: 5, weight: () => 1.2 })
       const low = (a) => [[-60, p + h * .03 + a * 20, 1], [w * .15, p + h * .035 + a * 20], [w * .38, p + h * .055 + a * 20], [w * .6, p + h * .03], [w * .8, p + h * .004], [w + 60, p - h * .01, 1], [w + 60, s1 + 120, 1], [-60, s1 + 120, 1]]
-      body('low', 'sky', low(0), { away: low(1), z: 3, seed: 9, weight: (x, y) => (y > s1 - 6 ? 0 : 1.2) })
-      const top = band([[w * .84, -70, w * .11], [w * .82, lipY * .2, w * .1], [w * .79, lipY * .52, w * .075]], 1.1); body('rust stream', 'rust', top, { z: 4, seed: 8 })
-      const rust = band([[w + 90, h * .84, h * .05], [w * .86, h * .855, h * .048], [w * .6, h * .9, h * .036], [w * .3, h * .9, h * .042]], .9); body('rust pool', 'rust', rust, { z: 4, seed: 2 })
+      body('low', 'teal', low(0), { away: low(1), z: 3, seed: 9, weight: (x, y) => (y > s1 - 6 ? 0 : 1.2) })
+      const top = band([[w * .84, -70, w * .11], [w * .82, lipY * .2, w * .1], [w * .79, lipY * .52, w * .075]], 1.1); body('rust stream', 'black', top, { z: 4, seed: 8 })
+      const rust = band([[w + 90, h * .84, h * .05], [w * .86, h * .855, h * .048], [w * .6, h * .9, h * .036], [w * .3, h * .9, h * .042]], .9); body('rust pool', 'black', rust, { z: 4, seed: 2 })
     }
   }
 
@@ -343,28 +343,28 @@ export function createWorld(canvas, { reduced = false } = {}) {
       const deep = K.y1 + (K.room ? H * .7 : 60); L.push([kx + W * .06, deep, 1]); R.push([W * .95, deep, 1])
       return [...L, ...R.reverse()]
     }
-    body('river', 'rust', make(0), { away: make(1), z: 6, seed: 7, slack: 1.2, weight: (x, y) => (y > K.y0 + 30 && x > W * .5 ? .8 : 1.2) })
+    body('river', 'black', make(0), { away: make(1), z: 6, seed: 7, slack: 1.2, weight: (x, y) => (y > K.y0 + 30 && x > W * .5 ? .8 : 1.2) })
     if (!a.side) for (let i = 1; i < A.length; i++) {
       const y0 = A[i - 1].y1 + CALM + 9, y1 = A[i].y0 - CALM - 9, h = y1 - y0; if (h < 80) continue
       // two bodies lying against each other, right across the screen
 const flip = (P) => (i & 1 ? P : P.map(([x, y, c]) => [W - x, y, c]))
       const under = (t) => [[W + 60, y0 + h * .4, 1], [W * .7, y0 + h * .46], [W * .44, y0 + h * .6], [W * (.24 + t * .2), y0 + h * .82], [W * (.36 + t * .15), y0 + h * .97], [W * .62, y0 + h * .93], [W * .84, y0 + h * .985], [W + 60, y0 + h * .95, 1]]
-      body('caught', i & 1 ? 'marigold' : 'rust', flip(under(0)), { away: flip(under(1)), z: 5.5, seed: 12, slack: 1.3 })
+      body('caught', i & 1 ? 'sky' : 'black', flip(under(0)), { away: flip(under(1)), z: 5.5, seed: 12, slack: 1.3 })
       const lean = (t) => [[W + 60, y0, 1], [W * .8, y0 + h * .05], [W * .56, y0 + h * (.2 + t * .08)], [W * .33, y0 + h * (.27 + t * .08)], [W * .14, y0 + h * .46], [-60, y0 + h * .5, 1], [-60, y0 + h * .9, 1], [W * .1, y0 + h * .88], [W * .28, y0 + h * .73], [W * .5, y0 + h * .66], [W * .72, y0 + h * .69], [W * .88, y0 + h * .57], [W + 60, y0 + h * .56, 1]]
-      body('lean', i & 1 ? 'rust' : 'marigold', flip(lean(0)), { away: flip(lean(1)), z: 6, seed: 9, slack: 1.2, weight: () => 1.15 })
+      body('lean', i & 1 ? 'black' : 'sky', flip(lean(0)), { away: flip(lean(1)), z: 6, seed: 9, slack: 1.2, weight: () => 1.15 })
       body('c', 'black', flip([[W * .94, y0 + h * .2], [W * .76, y0 + h * .27], [W * .6, y0 + h * .4], [W * .36, y0 + h * .47], [W * .22, y0 + h * .62]]), { open: true, z: 7, ink: 1.1, seed: 13 })
     }
     if (a.side) {
       // what two bodies catch between them
       const lx = a.x1 + CALM + 22, room = W - lx, y0 = Math.max(a.y0 + 20, about.top + H * .12), ha = a.y1 - y0
       const seam = (t) => { const P = [[W + 60, about.top - H * .02, 1], [W * .93, about.top - H * .012], [lx + room * .5, about.top + H * .015]], n = SEAM.length; for (let i = 0; i < n; i++) P.push([lx + room * Math.max(.0, (SEAM[i] - SLIP[i] * 1.25) * .72 + t * .16), mix(y0, a.y1, i / (n - 1))]); return [...P, [lx - W * .02, a.y1 + (e.y0 - a.y1) * .16], [W * .5, a.y1 + (e.y0 - a.y1) * .3], [W * .56, a.y1 + (e.y0 - a.y1) * .5, 1], [W + 60, a.y1, 1]] }
-      body('caught', 'marigold', seam(0), { away: seam(1), z: 5.5, seed: 12, slack: 1.3, ink: 1.05 })
+      body('caught', 'sky', seam(0), { away: seam(1), z: 5.5, seed: 12, slack: 1.3, ink: 1.05 })
       body('c', 'black', [[W * .93, about.top + H * .16], [W * .84, y0 + ha * .16], [W * .86, y0 + ha * .34], [W * .93, y0 + ha * .5], [W * .91, y0 + ha * .68], [W * .8, y0 + ha * .86]], { open: true, z: 7, ink: 1.2, seed: 13 })
     }
     if (e.side) {
       const ex = e.x0 - CALM - 22, base = W * .035, wide = ex - base, he = e.y1 - e.y0, X = (u) => base + wide * u, Y = (v) => e.y0 + he * v
       const thread = (a) => band([[X(.5), e.y0 - H * .2, 2], [X(.57), e.y0 - H * .06, wide * .07], [X(.66), Y(.1), wide * .11], [X(.71), Y(.24), wide * .1], [X(.64), Y(.37), wide * (.075 - .02 * a)], [X(.48), Y(.48), wide * (.07 - .02 * a)], [X(.33), Y(.6), wide * (.13 - .04 * a)], [X(.29), Y(.73), wide * (.17 - .06 * a)], [X(.42), Y(.85), wide * (.15 - .05 * a)], [X(.55), Y(.91), wide * .1]], .9)
-      body('core', 'marigold', thread(0), { away: thread(1), z: 7, seed: 15, slack: 1.6, level: .8 })
+      body('core', 'sky', thread(0), { away: thread(1), z: 7, seed: 15, slack: 1.6, level: .8 })
       body('press', 'black', [[X(.3), Y(.0)], [X(.42), Y(.14)], [X(.5), Y(.27)], [X(.42), Y(.39)], [X(.3), Y(.48)]], { open: true, z: 7, ink: 1.2, seed: 31 })
       body('press', 'black', [[X(.6), Y(.5)], [X(.52), Y(.6)], [X(.53), Y(.7)], [X(.63), Y(.8)]], { open: true, z: 7, ink: .9, seed: 37 })
     }
@@ -380,7 +380,7 @@ const flip = (P) => (i & 1 ? P : P.map(([x, y, c]) => [W - x, y, c]))
     const gaps = []; for (let i = 0; i < n; i++) gaps.push([i ? list[i - 1].y1 : head === list[0] ? list[0].y0 - 120 : head.y1, list[i].y0])
     const edge = (y, up, seed, amp) => (a) => { const m = Math.round(wide ? 44 : 30), out = []; for (let i = 0; i <= m; i++) { const x = mix(-60, W + 60, i / m), far = wide ? smooth(W - room, W - room * .55, x) : 0, Y = y + wob[seed & 3](seed * 5 + i * 5 / m) * amp * (1 + far) + up * far + (cy - y) * .3 * far; const q = turn([x, Y], a); if (i === 0 || i === m) q[2] = 1; out.push(q) } return out }
     const under = (E, y) => [...E, [W + 60, y, 1], [-60, y, 1]], deep = P0.y0 + 200
-    const paint = [['sky'], ['marigold'], ['white', 'rust'], ['khaki'], ['sky', 'navy']]
+    const paint = [['sky'], ['teal'], ['white', 'rust'], ['khaki'], ['sky', 'black']]
     let z = 8
     for (let i = 0; i < n; i++) {
       const [g0, g1] = gaps[i], mid = (g0 + g1) / 2, free = Math.max(4, (g1 - g0) / 2 - CALM - 8), [col, seam] = paint[i % paint.length], amp = Math.min(free, 26)
@@ -392,8 +392,8 @@ const flip = (P) => (i & 1 ? P : P.map(([x, y, c]) => [W - x, y, c]))
     const b = edge(top + 22, -30, 21, wide ? 20 : 34)
     const Y = Math.min(top + thick + 24, P0.y0 - CALM - 24), at = [.05, -.12, .1, .3, -.1, .06, -.1, .02]
     const line = at.map((k, i) => [mix(-60, W + 60, i / (at.length - 1)), Math.min(P0.y0 - CALM - 14, Y + k * thick), i === 0 || i === at.length - 1])
-    body('projects', 'marigold', [[-60, top + 60, 1], [W + 60, top + 60, 1], [W + 60, docH + 400, 1], [-60, docH + 400, 1]], { z: z++, seed: 22, ground: true, ink: 0 })
-    body('bottom', 'rust', [...b(0), ...[...line].reverse()], { away: [...b(1), ...[...line].reverse()], z: 24, seed: 21, ink: 1.2 })
+    body('projects', 'sky', [[-60, top + 60, 1], [W + 60, top + 60, 1], [W + 60, docH + 400, 1], [-60, docH + 400, 1]], { z: z++, seed: 22, ground: true, ink: 0 })
+    body('bottom', 'black', [...b(0), ...[...line].reverse()], { away: [...b(1), ...[...line].reverse()], z: 24, seed: 21, ink: 1.2 })
     skills.floor = Y
   }
 
@@ -402,7 +402,7 @@ const flip = (P) => (i & 1 ? P : P.map(([x, y, c]) => [W - x, y, c]))
     const art = [...document.querySelectorAll('#projects article')].map((a) => a.getBoundingClientRect()), off = window.scrollY
     const G = projects.groups, room = Math.min(...G.map((g) => g.x0)) - CALM - 16, wide = room > W * .2, top = (sections.find((s) => s.id === 'skills')?.floor ?? projects.top) - 60
     const starts = art.map((r) => r.top + off), first = (y) => G.find((g) => g.y0 >= y - 4) || G[G.length - 1]
-    const cols = ['sky', 'rust', 'white'], n = Math.min(3, starts.length); if (!n) return
+    const cols = ['teal', 'black', 'white'], n = Math.min(3, starts.length); if (!n) return
     if (wide) {
       const ends = starts.map((y, j) => Math.min(first(y).y1 + H * .1, (starts[j + 1] ?? projects.top + projects.height) - H * .02))
       // one stream of three bodies with shared edges: where one swells the others are pinched. Rust carries it, then white. In shares of the room.
@@ -431,7 +431,7 @@ const flip = (P) => (i & 1 ? P : P.map(([x, y, c]) => [W - x, y, c]))
       const shape = (a) => [[X(-.2), y0, 1], [X(.16), y0 + h * .04], [X(.42), y0 + h * .2], [X(.66), y0 + h * (.42 - a * .1)], [X(.84), y0 + h * (.72 - a * .3)], [X(.78), y1 - a * h * .3], [X(.6), y0 + h * (.86 - a * .3)], [X(.4), y0 + h * .72], [X(.18), y0 + h * .74], [X(-.2), y0 + h * .7, 1]]
       body('pour' + j, cols[j], shape(0), { away: shape(1), z: 20, seed: 31 + j, slack: 1.4 })
     }
-    if (!wide) { const y1 = G[0].y0 - CALM - 14, h = y1 - top; if (h > 70) [[.2, .62, 'sky'], [.52, 1, 'rust'], [.82, .74, 'white']].forEach(([x, k, c], j) => { const w = W * .105, e = top + 40 + (h - 40 - w) * k; body('tip' + j, c, band([[W * x, top, w * 1.2], [W * x + 4, mix(top, e, .5), w * .82], [W * x - 3, e, w * .95]], 1.05), { z: 20, seed: 51 + j }) }) }
+    if (!wide) { const y1 = G[0].y0 - CALM - 14, h = y1 - top; if (h > 70) [[.2, .62, 'teal'], [.52, 1, 'black'], [.82, .74, 'white']].forEach(([x, k, c], j) => { const w = W * .105, e = top + 40 + (h - 40 - w) * k; body('tip' + j, c, band([[W * x, top, w * 1.2], [W * x + 4, mix(top, e, .5), w * .82], [W * x - 3, e, w * .95]], 1.05), { z: 20, seed: 51 + j }) }) }
   }
 
   /** Contact: the vessel has drained. */
@@ -440,14 +440,14 @@ const flip = (P) => (i & 1 ? P : P.map(([x, y, c]) => [W - x, y, c]))
     const T = Math.max(B.y1 + CALM + 30, s + h * .63)
     const x = free ? (B.x1 + CALM + W) / 2 + W * .05 : W * .82, lineY = Math.max(lowest, s - H * .16), low = Math.min(T, ...contact.solids.filter((b) => b.x + b.w > x - CALM - 44).map((b) => b.y)) - CALM, size = free ? clamp((s + h * .8 - s - h * .13) / 108, 1.4, 5) : clamp((low - lineY) / 125, .8, 2.7), reach = free ? s + h * .13 : low - 62 * size, m = 13 * size
     const P = [[-60, lineY, 1], [w * .1, lineY + H * .03], [w * .3, lineY - H * .01], [w * .48, lineY + H * .035], [x - w * .17, Math.min(lineY + H * .06, reach)], [x - m * 2.1, mix(lineY, reach, .5)], [x - m * 1.12, mix(lineY, reach, .84)], [x - m * .95, reach, 1], [x + m * .95, reach, 1], [x + m * 1.1, mix(lineY, reach, .8)], [x + m * 1.9, mix(lineY, reach, .46)], [x + w * .17, lineY + H * .05], [w + 60, lineY + H * .03, 1]].filter((p, i, a) => i === a.length - 1 || p[0] < w + 40)
-    body('contact', 'sky', below(P), { z: 30, seed: 61, ground: true, ink: 1.2, weight: (X, Y) => (Math.abs(X - x) < m * 1.3 && Y > reach - 9 ? 0 : 1), plain: (X, Y) => Math.abs(X - x) < m * 1.6 && Y > mix(lineY, reach, .4) })
+    body('contact', 'teal', below(P), { z: 30, seed: 61, ground: true, ink: 1.2, weight: (X, Y) => (Math.abs(X - x) < m * 1.3 && Y > reach - 9 ? 0 : 1), plain: (X, Y) => Math.abs(X - x) < m * 1.6 && Y > mix(lineY, reach, .4) })
     const D = s + h - T, bowl = T + D * .45, wide = free ? w * .2 : w * .3, far = free ? T - h * .13 : T
     const p = (a) => { const d = a * h * .16, f = 1 - a * .8; return [[-60, T + D * .2 + d, 1], [free ? w * .1 : w * .04, T + D * .2 + d], [x - wide * (free ? 2.3 : 2.05), T + D * .13 + d], [x - wide * 1.35, T + D * .01 + d], [x - wide * .82, T + D * .06 + d], [x - wide * .42, mix(T, bowl, .74 * f) + d], [x, bowl - a * D * .3 + d], [x + wide * .4, mix(T, bowl, .66 * f) + d], [x + wide * .74, mix(far, T, .55) + d], [x + wide * 1.05, far + d], [w + 130, far + h * .03 + d, 1], [w + 130, docH + 300, 1], [-60, docH + 300, 1]] }
-    body('pool', 'rust', p(0), { away: p(1), z: 31, seed: 63, slack: 1.2, ink: 1.45 })
+    body('pool', 'black', p(0), { away: p(1), z: 31, seed: 63, slack: 1.2, ink: 1.45 })
     // what fell before lies in it, bent round the same hollow
     const sunk = (a) => { const d = a * h * .1; return [[x - wide * 2.15, T + D * .56 + d], [x - wide * 1.9, T + D * .4 + d], [x - wide * 1.3, T + D * .27 + d], [x - wide * .8, T + D * .38 + d], [x - wide * .38, bowl + D * .15 + d], [x, bowl + D * .2 + d], [x + wide * .42, bowl + D * .08 + d], [x + wide * .85, T + D * .16 + d], [w + 130, far + D * .3 + d, 1], [w + 130, T + D * .74 + d, 1], [x + wide * .75, T + D * .74 + d], [x + wide * .3, bowl + D * .45 + d], [x - wide * .1, bowl + D * .49 + d], [x - wide * .6, T + D * .82 + d], [x - wide * 1.2, T + D * .7 + d], [x - wide * 1.8, T + D * .72 + d]] }
     body('sunk', 'marigold', sunk(0), { away: sunk(1), z: 32, seed: 65, slack: 1.5, level: .7 })
-    if (T - reach > 150 && reach > lineY + 6) drip(x, reach, size, 'marigold', free ? { full: 17500, every: 5 } : { full: 15500, stays: true })
+    if (T - reach > 150 && reach > lineY + 6) drip(x, reach, size, 'sky', free ? { full: 17500, every: 5 } : { full: 15500, stays: true })
   }
 
   // -- the state between frames --

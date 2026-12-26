@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Francisco Ramirez, AI engineer</title>
 <meta name="description" content="Francisco Ramirez, AI engineer in Omaha, Nebraska. A bilingual computer scientist with roots in México and a home in the Midwest.">
-<meta name="theme-color" content="#f8b51e">
+<meta name="theme-color" content="#329bc3">
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -171,7 +171,7 @@
     function follow() {
       links.forEach(function (a) { if (a.hash === '#' + h.dataset.now) a.setAttribute('aria-current', 'location'); else a.removeAttribute('aria-current') })
       first.inert = !!h.dataset.now && h.dataset.now !== 'home'
-      bar.content = h.dataset.now === 'home' ? '#f8b51e' : '#101415'
+      bar.content = h.dataset.now === 'home' ? '#329bc3' : '#101415'
     }
     new MutationObserver(follow).observe(h, { attributes: true, attributeFilter: ['data-now'] }); follow()
     // If the painting never starts, the page stands on its own: flat grounds, and the menu always there.

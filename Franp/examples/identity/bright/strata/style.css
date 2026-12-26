@@ -3,7 +3,7 @@
 @font-face{font-family:"Inter fallback";src:local("Arial"),local("Liberation Sans");size-adjust:107.06%;ascent-override:90.49%;descent-override:22.56%;line-gap-override:0%}
 
 :root{
-  --sky:#329bc3;--marigold:#f8b51e;--black:#101415;--white:#e4e6de;
+  --sky:#329bc3;--teal:#13949e;--marigold:#f8b51e;--black:#101415;--white:#e4e6de;
   --sans:Inter,"Inter fallback",Arial,sans-serif;
   --vh:1vh;
   --edge:clamp(20px,5vw,96px);
@@ -156,8 +156,8 @@ section .shots{display:grid;gap:14px 12px;width:100%;margin-top:1.9em}
 @media(max-height:480px){:root{--rock:calc(3rem + var(--foot))}#menu a{height:3rem}#home{padding-bottom:calc(var(--rock) + 1.3rem)}}
 
 /* ---- without the world the sections keep its colours --------------------------------------------------------------------------- */
-html:not(.js) :is(#home,#skills){background:var(--marigold)}
-html:not(.js) #expertise{background:var(--sky)}
+html:not(.js) :is(#home,#skills){background:var(--sky)}
+html:not(.js) #expertise{background:var(--teal)}
 
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
 @media(forced-colors:active){#menu{border-top:2px solid}.shots a::before{display:none}}

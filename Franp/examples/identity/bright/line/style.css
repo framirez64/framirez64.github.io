@@ -5,6 +5,7 @@
 :root {
   --sky: #329bc3;
   --marigold: #f8b51e;
+  --teal: #13949e;
   --ink: #101415;
   --white: #e4e6de;
 
@@ -17,13 +18,13 @@
 
 /* The ground each section stands on, for the moments before and without the painting. */
 html {
-  background: var(--marigold);
+  background: var(--sky);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
-html[data-now="about"], html[data-now="projects"] { background: var(--sky); }
+html[data-now="about"], html[data-now="projects"] { background: var(--teal); }
 html[data-now="expertise"], html[data-now="contact"] { background: var(--white); }
-html:not([data-now]) :is(#about, #projects) { background: var(--sky); }
+html:not([data-now]) :is(#about, #projects) { background: var(--teal); }
 html:not([data-now]) :is(#expertise, #contact) { background: var(--white); }
 
 body {

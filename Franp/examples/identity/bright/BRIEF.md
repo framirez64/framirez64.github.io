@@ -32,8 +32,10 @@ What makes them good, and what yours must have:
 - Painted, flat, abstract: large shapes with uneven hand-made edges, and heavy black oilstick lines. Not an illustration of a place, an animal or a person.
 - **No grain, spray, noise or texture.** No gradients, glows, shadows or blur. No tendrils, thorns or thin spikes. No plain shaded spheres, no rings without a meaning, no clutter,
   no doodles or symbols. No hand lettering and no words drawn into the picture. Don't copy the cover's bird, its words or its layout.
-- **Bright palette, only these:** sky `#329bc3`, marigold `#f8b51e`, rust `#bc411f` carry it; oilstick black `#101415` for line and text; paint white `#e4e6de` for calm places;
-  khaki `#c7c29a` in small amounts to rest the eye; navy `#263c7b` at most once. Each section has its own clear balance of them. No other colours, no tints.
+- **Palette: blues and blacks.** (He changed this after the second round: "reduce the accents and make it focused on the blues and blacks".) Sky `#329bc3`, teal `#13949e` and
+  oilstick black `#101415` carry every picture, black as whole masses and not only as line. Paint white `#e4e6de` for calm places behind words. Marigold `#f8b51e` and rust `#bc411f` are
+  accents: at most one small spot of each in a section, and some sections have none. Khaki `#c7c29a` only to rest the eye. Navy at most once. No other colours, no tints. Words are black,
+  on sky, teal, white or khaki; never on black, so a black mass must never meet them.
 - **Type stays as it is on his site now:** Inter, weights 400 and 500 (Google Fonts, with Arial behind it), sentence case, tight tracking on large sizes, quiet and well spaced.
   Start from `Franp/src/components/RelationshipField/RelationshipField.css`. His name and the links are front and centre on the first screen. The name may be larger than today.
 - The words belong to the picture. The world makes room for them, and they are solid to it. They must never look like a card laid on top.

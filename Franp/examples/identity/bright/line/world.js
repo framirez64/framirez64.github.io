@@ -7,8 +7,8 @@
 // Simulated: the line, the strings, the ball, the swing of the loops, the spring of the coil, the fall in Contact.
 // Scripted: the figures themselves, and the order in which the points of the line leave one for the next.
 
-const INK = '#101415', WHITE = '#e4e6de', SKY = '#329bc3', MARI = '#f8b51e', RUST = '#bc411f', KHAKI = '#c7c29a', NAVY = '#263c7b'
-const GROUND = { home: MARI, about: SKY, expertise: WHITE, skills: MARI, projects: SKY, contact: WHITE }
+const INK = '#101415', WHITE = '#e4e6de', SKY = '#329bc3', MARI = '#f8b51e', RUST = '#bc411f', KHAKI = '#c7c29a', TEAL = '#13949e'
+const GROUND = { home: SKY, about: TEAL, expertise: WHITE, skills: SKY, projects: TEAL, contact: WHITE }
 const N = 404, NT = 22, SEED = 7, TAU = Math.PI * 2, DT = 1 / 120
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, t) => a + (b - a) * t
 const smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v) }
@@ -68,8 +68,8 @@ const FIG = {
     const lo = wide ? mix(deep, H, .5) : b.y + b.h * .86
     return { P, sag: wide ? 34 : 18, k: 30, rest: [wide ? 4 : 3],
       strings: [{ P: wide ? [[-60, H * .60], [W * .12, H * .74], [W * .34, lo + 6], [W * .62, H * .985], [W * .83, H * .90], [W + 60, H * .60]] : [[-40, b.y + b.h * .5], [W * .3, lo], [W * .66, lo + 8], [W + 40, b.y + b.h * .55]], w: .7, floor: true }],
-      fields: [{ c: SKY, parts: [{ l: 1 }, { v: [[W + 200, -90], [W + 200, bot + 200], [-200, bot + 200], [-200, -90]] }] },
-        { c: RUST, parts: [{ e: 0 }, { v: [[W + 90, bot + 160], [-90, bot + 160]] }] }] }
+      fields: [{ c: TEAL, parts: [{ l: 1 }, { v: [[W + 200, -90], [W + 200, bot + 200], [-200, bot + 200], [-200, -90]] }] },
+        { c: INK, parts: [{ e: 0 }, { v: [[W + 90, bot + 160], [-90, bot + 160]] }] }] }
   },
   about({ X, Y, b, bot, fall }) {
     const P = b.fit ? [[X(-.2), Y(.02)], [X(.02), Y(.10)], [X(.10), Y(.36)], [X(.30), Y(.74)], [X(.56), Y(.86)], [X(.80), Y(.58)], [X(.95), Y(.14)], [X(1.2), Y(-.02)]]
@@ -77,7 +77,7 @@ const FIG = {
     const chord = b.fit ? [[X(.05), Y(.2)], [X(.35), Y(.20)], [X(.65), Y(.13)], [X(.95), Y(.15)]] : [[X(.955), Y(.375)], [X(.66), Y(.36)], [X(.36), Y(.20)], [X(.075), Y(.12)]]
     const low = b.fit ? [[X(-.1), Y(.66)], [X(.12), Y(.76)], [X(.36), Y(.95)], [X(.62), Y(1.0)], [X(.86), Y(.80)], [X(1.1), Y(.60)]] : [[X(1.2), Y(.60)], [X(.92), Y(.76)], [X(.66), Y(.955)], [X(.36), Y(.93)], [X(.14), Y(.83)], [X(-.04), Y(1.08)]]
     return { P, sag: b.fit ? 20 : 40, k: 34, rest: [4], strings: [{ P: chord, w: .45 }, { P: low, w: .55, floor: !b.fit }],
-      fields: (b.fit ? [{ c: MARI, parts: [{ l: [1, 6] }, { e: 1, back: true }] }] : [{ c: MARI, parts: [{ e: 1 }, { v: [[X(-.04), bot + 200], [X(1.2), bot + 200]] }] }]).concat({ c: RUST, parts: [{ l: b.fit ? [1.6, 6] : [2, 7] }, { e: 0, back: true }] }) }
+      fields: (b.fit ? [{ c: INK, parts: [{ l: [1, 6] }, { e: 1, back: true }] }] : [{ c: INK, parts: [{ e: 1 }, { v: [[X(-.04), bot + 200], [X(1.2), bot + 200]] }] }]).concat({ c: SKY, parts: [{ l: b.fit ? [1.6, 6] : [2, 7] }, { e: 0, back: true }] }) }
   },
   expertise({ b, side, W }) {
     const R = b.fit ? Math.min(b.h * .5, b.w * .53) : Math.min(b.h * .475, b.w * .72), cx = b.fit ? Math.max(b.x + b.w * .6, W + 18 - R * .86) : side > 0 ? Math.max(b.x + R + 6, W + 18 - R * .86) : Math.min(b.x + b.w - R - 6, R * .86 - 18), cy = b.y + b.h * .515, turns = R < 110 ? 2.2 : 3.3, n = 380, a1 = side > 0 ? -.5 : Math.PI + .5, o = []
@@ -97,8 +97,8 @@ const FIG = {
   projects({ X, Y, b, side }) {
     // m: 1 goes round one way, -1 the other. Full, heavy loops, the outer two cut by the edge of the screen; the first hangs in front of them
     const f = b.fit, loop = (u, v, w, h, m) => { const x = X(u), y = Y(v); w *= b.w * .5 * side * m; h *= b.h; return [[x, y], [x + w * .62, y + h * .20], [x + w * .96, y + h * .48], [x + w * 1.02, y + h * .80], [x + w * .34, y + h], [x - w * .56, y + h * .95], [x - w * 1.0, y + h * .68], [x - w * .78, y + h * .25], [x, y]] }
-    const all = (P, a, sag, order, front) => ({ P, sag, k: 46, cross: true, strings: [], rest: order.map(k => a[k][0] + 4), loops: a.map(([i, l]) => ({ a: i, b: i + 8, at: l[0] })), front: { c: RUST, parts: [{ l: [a[front][0], a[front][0] + 8] }] },
-      fields: a.map(([i], k) => ({ c: [RUST, WHITE, MARI][(k - front + 3) % 3], parts: [{ l: [i, i + 8] }] })).filter((_, k) => k !== front) })
+    const all = (P, a, sag, order, front) => ({ P, sag, k: 46, cross: true, strings: [], rest: order.map(k => a[k][0] + 4), loops: a.map(([i, l]) => ({ a: i, b: i + 8, at: l[0] })), front: { c: INK, parts: [{ l: [a[front][0], a[front][0] + 8] }] },
+      fields: a.map(([i], k) => ({ c: [INK, WHITE, SKY][(k - front + 3) % 3], parts: [{ l: [i, i + 8] }] })).filter((_, k) => k !== front) })
     if (f) { const a = loop(.13, .10, .50, .62, 1), c = loop(.47, .02, .64, .94, 1), d = loop(.90, .06, .60, .74, 1)
       return all([[X(-.3), Y(.02)], ...a, ...c, ...d, [X(1.3), Y(-.02)]], [[1, a], [10, c], [19, d]], 8, [1, 0, 2], 1) }
     const a = loop(.37, .16, .72, .62, 1), c = loop(.92, .36, .92, .53, 1), d = loop(.80, -.07, .86, .46, -1)
@@ -111,7 +111,7 @@ const FIG = {
     return { P, loose: 1, sag: 0, k: 26, rest: [w ? 10.6 : 8.6],
       strings: [{ P: w ? [[-60, y(.30)], [W * .14, y(.45)], [W * .33, y(.58)], [W * .52, y(.60)], [W * .74, y(.56)], [W * .90, y(.42)], [W + 60, y(.34)]] : [[-60, y(.3)], [W * .3, y(.50)], [W * .62, y(.52)], [W * .9, y(.40)], [W + 60, y(.34)]], w: .5, floor: true },
         { P: [[-60, y(1.0)], [W * .16, y(.84)], [W * .42, y(.93)], [W * .70, y(1.0)], [W + 60, y(.82)]], w: .35, floor: true }],
-      fields: [{ c: RUST, parts: [{ e: 0 }, { v: [[W + 90, bot + 160], [-90, bot + 160]] }] }, { c: MARI, parts: [{ e: 1 }, { v: [[W + 90, bot + 160], [-90, bot + 160]] }] }] }
+      fields: [{ c: SKY, parts: [{ e: 0 }, { v: [[W + 90, bot + 160], [-90, bot + 160]] }] }, { c: INK, parts: [{ e: 1 }, { v: [[W + 90, bot + 160], [-90, bot + 160]] }] }] }
   }
 }
 
@@ -161,7 +161,7 @@ export function createWorld(canvas, { reduced = false } = {}) {
     f.x.set(R.x, NT); f.y.set(R.y, NT); tail(R.x[0], R.y[0], -70, (k, x, y) => { f.x[NT - k] = x; f.y[NT - k] = y }); if (nt) tail(R.x[R.x.length - 1], R.y[R.y.length - 1], W + 70, (k, x, y) => { f.x[N - 1 - NT + k] = x; f.y[N - 1 - NT + k] = y }); s.fig = f; s.box = b; s.side = side
     const fc = f.cross ? faces(f.x, f.y) : null; f.ties = fc ? fc.cross.map(c => [Math.round(c[0]), Math.round(c[1])]) : []
     if (f.coil) { const c = f.coil, n = sp.o.length, L = [0]; for (let i = 1; i < n; i++) L.push(L[i - 1] + Math.hypot(sp.o[i][0] - sp.o[i - 1][0], sp.o[i][1] - sp.o[i - 1][1])); const at = t => L[clamp(Math.round(c.from + t * c.n), 0, n - 1)] / L[n - 1] * (N - NT - 1) + NT; c.at = at; c.i0 = at(0); f.per = 1 / c.turns; f.fields = [{ coil: 1 }] }
-    else if (f.fields === 'net') { f.fields = fc.list.map((e, k) => ({ c: [SKY, RUST, WHITE, KHAKI, SKY, WHITE, RUST][k % 7], face: e.run })) }
+    else if (f.fields === 'net') { f.fields = fc.list.map((e, k) => ({ c: [TEAL, INK, WHITE, TEAL, INK, WHITE, k === 6 ? MARI : TEAL][k % 7], face: e.run })) }
     else for (const p of f.front ? [...f.fields, f.front] : f.fields) for (const e of p.parts) if (Array.isArray(e.l)) e.l = e.l.map(k => mix(f.key[k | 0], f.key[Math.min(f.key.length - 1, (k | 0) + 1)], k % 1))
     // strings: each point is tied to the piece of line nearest to it
     f.str = f.strings.map((d, k) => { const o = resample(spline(d.P, 8).o, [], 46), tie = new Int16Array(46), wt = new Float64Array(46)
@@ -368,10 +368,10 @@ export function createWorld(canvas, { reduced = false } = {}) {
   }
   function coil(own) { // two bands of paint run in between the turns, down to a shut middle
     if (A !== B && away({ parts: [{ l: [S[own].fig.coil.i0, N - 1] }] }, own)) return; const f = S[own].fig, c = f.coil, per = f.per, at = c.at
-    vn = 0; piece(at(0), at(per), own, 0); if (trace()) { g.fillStyle = RUST; g.fill() }
+    vn = 0; piece(at(0), at(per), own, 0); if (trace()) { g.fillStyle = TEAL; g.fill() }
     const P = t => { const s = clamp(at(t), 0, N - 1), i = Math.min(N - 2, s | 0), q = s - i, gone = absent(i, own); return gone ? [outX(i, own), outY(i, own)] : [mix(px[i], px[i + 1], q), mix(py[i], py[i + 1], q)] }
-    vn = 0; const n = 150, e = 1 - per * .95; for (let k = 0; k <= n; k++) { const t = e * k / n, a = P(t), b = P(t + per * .95), w = .47 + .09 * Math.sin(t * 31) + .05 * Math.sin(t * 83); put(mix(a[0], b[0], w), mix(a[1], b[1], w)) } for (let k = n; k >= 0; k--) { const b = P(e * k / n + per * .95); put(b[0], b[1]) } if (trace()) { g.fillStyle = MARI; g.fill() }
-    vn = 0; piece(at(1 - per * .9), at(1), own, 0); if (trace()) { g.fillStyle = SKY; g.fill() }
+    vn = 0; const n = 150, e = 1 - per * .95; for (let k = 0; k <= n; k++) { const t = e * k / n, a = P(t), b = P(t + per * .95), w = .47 + .09 * Math.sin(t * 31) + .05 * Math.sin(t * 83); put(mix(a[0], b[0], w), mix(a[1], b[1], w)) } for (let k = n; k >= 0; k--) { const b = P(e * k / n + per * .95); put(b[0], b[1]) } if (trace()) { g.fillStyle = SKY; g.fill() }
+    vn = 0; piece(at(1 - per * .9), at(1), own, 0); if (trace()) { g.fillStyle = INK; g.fill() }
   }
   let rise = 0
   // slack strings fold away on to the line when it leaves, and open out of it when it arrives

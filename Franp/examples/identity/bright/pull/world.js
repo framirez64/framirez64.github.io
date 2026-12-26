@@ -8,7 +8,7 @@
 // - The ground is a stack of colours. Between them lie heavy lines, strings under tension that every mass pulls towards itself.
 
 const TAU = Math.PI * 2, N = 192, STEP = TAU / N;
-const SKY = '#329bc3', GOLD = '#f8b51e', RUST = '#bc411f', INK = '#101415', WHITE = '#e4e6de', KHAKI = '#c7c29a', NAVY = '#263c7b';
+const SKY = '#329bc3', GOLD = '#f8b51e', RUST = '#bc411f', INK = '#101415', WHITE = '#e4e6de', KHAKI = '#c7c29a', TEAL = '#13949e';
 const IDS = ['home', 'about', 'expertise', 'skills', 'projects', 'contact'];
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, t) => a + (b - a) * t;
@@ -20,11 +20,11 @@ const seeded = s => () => { s = s + 0x6d2b79f5 | 0; let t = Math.imul(s ^ s >>> 
 // Corners of paper shapes, about 1 from the middle. `cut` is how tightly the edge turns at a corner.
 const CUTS = {
   sky:   { fill: SKY,   seed: 11, pts: [[-1.02, -.30], [-.62, -.86], [.10, -1.02], [.86, -.72], [1.04, .10], [.66, .80], [-.06, .92], [-.50, .62], [-.80, .34]] },
-  gold:  { fill: GOLD,  seed: 23, pts: [[-.98, .06], [-.80, -.66], [-.16, -.90], [.46, -1.0], [.98, -.44], [.92, .34], [.44, .94], [-.34, .90], [-.78, .60]] },
-  rust:  { fill: RUST,  seed: 37, pts: [[-1.02, -.20], [-.50, -.92], [.52, -.98], [1.02, -.42], [.90, .50], [.16, .96], [-.86, .62]] },
+  gold:  { fill: TEAL,  seed: 23, pts: [[-.98, .06], [-.80, -.66], [-.16, -.90], [.46, -1.0], [.98, -.44], [.92, .34], [.44, .94], [-.34, .90], [-.78, .60]] },
+  rust:  { fill: INK,   seed: 37, pts: [[-1.02, -.20], [-.50, -.92], [.52, -.98], [1.02, -.42], [.90, .50], [.16, .96], [-.86, .62]] },
   white: { fill: WHITE, seed: 41, pts: [[-1.10, -.34], [.20, -.70], [1.10, -.52], [1.0, .30], [-.05, .66], [-1.02, .50]] },
-  khaki: { fill: KHAKI, seed: 59, pts: [[-1.0, -.52], [.30, -.98], [1.02, -.30], [.62, .86], [-.62, .72]] },
-  black: { fill: INK,   seed: 67, pts: [[-1.05, -.10], [.10, -.74], [1.08, -.46], [.60, .70], [-.40, .74]] },
+  khaki: { fill: GOLD,  seed: 59, pts: [[-1.0, -.52], [.30, -.98], [1.02, -.30], [.62, .86], [-.62, .72]] },
+  black: { fill: RUST,  seed: 67, pts: [[-1.05, -.10], [.10, -.74], [1.08, -.46], [.60, .70], [-.40, .74]] },
 };
 const ORDER = ['gold', 'white', 'khaki', 'sky', 'black', 'rust'];       // back to front
 
@@ -69,7 +69,7 @@ const POSTERS = {
     wide: { gold: [.80, .62, .72, .5], rust: [.92, .88, .52, .6], white: [.50, .46, .24, 1.0], khaki: [.84, .24, .12, .7], black: [.34, .78, .12, .9] },
     tall: { gold: [.60, .52, .66, .5], rust: [.84, .74, .48, .6], white: [.42, .32, .22, 1.0], khaki: [.76, .18, .10, 1.2], black: [.24, .66, .09, .2] } },
 };
-const GROUND = { home: GOLD, about: SKY, expertise: WHITE, skills: GOLD, projects: WHITE, contact: SKY };
+const GROUND = { home: TEAL, about: SKY, expertise: WHITE, skills: TEAL, projects: WHITE, contact: SKY };
 const TRIO = ['sky', 'gold', 'rust'];                                    // Eidolon, Eidolon Desktop, HalGPT
 
 export function createWorld(canvas, { reduced = false } = {}) {
@@ -349,7 +349,7 @@ export function createWorld(canvas, { reduced = false } = {}) {
     g.fillStyle = WHITE; g.beginPath(); trace(g, a.px, a.py); g.fill(); stick(g, a); g.restore(); if (k > .9) { g.save(); g.beginPath(); trace(g, a.px, a.py); g.clip(); stick(g, b); g.restore(); }
   }
   function ground(sc) {
-    const vis = bands.filter(b => b.y - sc < H * 1.6).sort((a, b) => a.y - b.y); g.fillStyle = GROUND[sections[0]?.id] || GOLD; let start = 0; vis.forEach((b, i) => { if (b.y - sc < -H * .6) { g.fillStyle = b.fill; start = i + 1; } }); g.fillRect(0, 0, W, H);
+    const vis = bands.filter(b => b.y - sc < H * 1.6).sort((a, b) => a.y - b.y); g.fillStyle = GROUND[sections[0]?.id] || TEAL; let start = 0; vis.forEach((b, i) => { if (b.y - sc < -H * .6) { g.fillStyle = b.fill; start = i + 1; } }); g.fillRect(0, 0, W, H);
     for (let k = start; k < vis.length; k++) {
       const b = vis[k], y = i => b.y - sc + b.rest[i] + b.d[i], sx = W / b.n, T = thick() * 1.15 * b.thick, run = (from, off) => { for (let i = from; i <= b.n; i++) { const x = i * sx, X = x + sx / 2; if (i < b.n) g.quadraticCurveTo(x, y(i) + off(i), X, (y(i) + off(i) + y(i + 1) + off(i + 1)) / 2); else g.lineTo(W + 4, y(i) + off(i)); } };
       g.fillStyle = b.fill; g.beginPath(); g.moveTo(-4, y(0)); run(0, () => 0); g.lineTo(W + 4, H + 20); g.lineTo(-4, H + 20); g.closePath(); g.fill();
@@ -368,7 +368,7 @@ export function createWorld(canvas, { reduced = false } = {}) {
     if (!ready) return null; const b = leadOf(to); if (held?.b === b) held = null; lent = b; idle = 0; let most = 0; for (const q of b.r) most = Math.max(most, q);
     const size = Math.max(b.hr, 120); if (most < size * .4 || !b.seen) { if (b.seen || Math.abs(b.x - W / 2) < W / 2 + size) b.x = b.x < W / 2 ? -size * 1.2 : W + size * 1.2; for (let i = 0; i < N; i++) b.r[i] = b.shape[i] * size; }     // squeezed away between words: it comes in from the side
     b.size = size; there = false; loose = Float64Array.from(b.r); const own = loose, paint = (c, r = own) => { outline(b, r, 0, 0, 0); paper(c, b); stick(c, b); }, full = b.shape.map(q => q * size);
-    return card(b, full, b.x, b.y, b.a, { paint, r: Float64Array.from(b.r), free: full, ground: GROUND[IDS[Math.round(last?.at || 0)]] || GOLD });
+    return card(b, full, b.x, b.y, b.a, { paint, r: Float64Array.from(b.r), free: full, ground: GROUND[IDS[Math.round(last?.at || 0)]] || TEAL });
   }
   let loose = null;
   // Where everything lies when a section is at rest: worked out once for each layout, with all the masses pressing on each other.
