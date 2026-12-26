@@ -36,7 +36,12 @@ ours. The black is a hole, and the room behind it has another "down". Asked calm
 
 Three rough drawings, `bright/door-sketches.html`: his name on a cracked ledge beside a shaft of openings, each turned further than the last; the ground breaking and
 the name going down with it; and the bottom, looking back up at the piece of page you fell from. The moves are to be hinge, slide, tip, drop and stop dead, never ripple.
-Still pictures. A first set (a piece of sky lying on the floor, the page swinging open as a door) was set aside before he saw it: too polite. Waiting for his reaction.
+Still pictures. A first set (a piece of sky lying on the floor, the page swinging open as a door) was set aside before he saw it: too polite.
+
+"yes, let's make this into the artifact. But I dont want the movement to be jelly like or bouncy". Built as a whole site, `bright/shaft/`: six floors in one shaft,
+a link breaks the floor and you fall, reading on past the end cracks it, and going back climbs. No springs in it: friction, play between neighbours, hard stops. The fall
+was cut to one change from bright to dark, as the first try strobed. Then: "Deploy agents to the other 3 artifacts to make unsettling versions as well":
+`line-unsettled/`, `pour-unsettled/` and `pull-unsettled/`, one agent each, under `bright/UNSETTLING.md`. Waiting for his reaction.
 
 ### 2026-12-26: Oilstick, two first drawings
 
