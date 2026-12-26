@@ -5,10 +5,22 @@ said, what was decided, what is still open. This repo is public, so keep private
 
 ## Open questions
 
-- What should this site feel like? No direction is chosen.
+- Oilstick: "Crossed out", "The crane", or something else? No direction is chosen.
 - The landing page and the inner pages use different palettes and type. Should one win, or is the split deliberate?
 
 ## Entries
+
+### 2026-12-26: Oilstick, two first drawings
+
+"Im exploring the site being inspired(not entirely copying) the Strokes new abnormal cover art". The cover is Basquiat's *Bird on Money*.
+
+Borrowed: hand-drawn capitals, colour laid down in blocks, struck-out words, repeated marks. Not borrowed: its bird, its words, its layout.
+Kept from before: flat colour, no grain. Still pictures only, in `Franp/examples/design/oilstick-sketches.html`:
+
+- Crossed out: the word you look at gets circled, arrows run to what it relates to, and the rest is struck through but still readable.
+- The crane: a sandhill crane flying from México to Omaha. Its four wing feathers are the links; pressing one brings you in close to it.
+
+Waiting for his reaction. Nothing gets built until he picks.
 
 ### 2026-12-23: Rounds 1 to 19, condensed
 
