@@ -29,6 +29,15 @@ Checked in a test browser at 1280x800, 390x844 and other sizes. Not on a real ph
 Then: "Remember the rules we had in the color card, so reduce the accents and make it focused on the blues and blacks". All four recoloured: sky, teal and black
 carry the pictures, marigold and rust are small spots. Rule from here on; it is in `BRIEF.md`. Waiting for his reaction.
 
+### 2026-12-26: Surreal, and not liquid
+
+"How could you make it more surreal but make the movement not necessarily liquid?" Proposed in words: things that are solid and heavy and follow a law that isn't
+ours. The black is a hole, and the room behind it has another "down". Asked calm or unsettling: "unsettling".
+
+Three rough drawings, `bright/door-sketches.html`: his name on a cracked ledge beside a shaft of openings, each turned further than the last; the ground breaking and
+the name going down with it; and the bottom, looking back up at the piece of page you fell from. The moves are to be hinge, slide, tip, drop and stop dead, never ripple.
+Still pictures. A first set (a piece of sky lying on the floor, the page swinging open as a door) was set aside before he saw it: too polite. Waiting for his reaction.
+
 ### 2026-12-26: Oilstick, two first drawings
 
 "Im exploring the site being inspired(not entirely copying) the Strokes new abnormal cover art". The cover is Basquiat's *Bird on Money*.
