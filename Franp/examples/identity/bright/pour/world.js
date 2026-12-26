@@ -678,7 +678,17 @@ const flip = (P) => (i & 1 ? P : P.map(([x, y, c]) => [W - x, y, c]))
     flood = null; S = lastS = scroll; fluid.still(); fluid.follow(S); walls(); loose = []
     let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const b of boxes) if (b.y < S + H && b.y + b.h > S) { x0 = Math.min(x0, b.x); x1 = Math.max(x1, b.x + b.w); y0 = Math.min(y0, Math.max(S, b.y)); y1 = Math.max(y1, Math.min(S + H, b.y + b.h)) }
     if (x0 > x1) { x0 = 0; x1 = W; y0 = S; y1 = S + H }
-    arrival = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, t: 0, time: .56, R0: Math.hypot(W, H) * .7 }; arrival.R = arrival.R0
+    // It opens from a spot that is the flood's own colour in the new picture, as near the words as there is one. From inside a band of another colour, that band would swell
+    // over the whole screen and the flood would seem to change its mind.
+    let cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, best = 1e9; const own = C[GROUND[id]], wide = 30 * unit
+    for (const b of bodies) if (!b.fixed) for (let i = b.i0, e = i + b.n; i < e; i++) { target(i, S + H / 2, H); px[i] = tx[i]; py[i] = ty[i] }
+    const colourAt = (x, y) => { for (let k = order.length - 1; k >= 0; k--) { const b = order[k]; if (!b.open && !b.fixed && inside(b, x, y)) return b.colour } return null }
+    const mx = cx, my = cy
+    for (let r = 0; r < 14; r++) for (let c = 0; c < 14; c++) {
+      const x = W * (c + .5) / 14, y = S + H * (r + .5) / 14, far = Math.hypot(x - mx, y - my); if (far >= best) continue
+      if (colourAt(x, y) === own && colourAt(x - wide, y) === own && colourAt(x + wide, y) === own && colourAt(x, y - wide) === own && colourAt(x, y + wide) === own) { best = far; cx = x; cy = y }
+    }
+    arrival = { x: cx, y: cy, t: 0, time: .56, R0: Math.hypot(W, H) * .7 }; arrival.R = arrival.R0
     for (const b of bodies) { if (b.fixed) { rideTo(b, lipAt(S)); continue } b.was = true; for (let i = b.i0, e = i + b.n; i < e; i++) { target(i, S + H / 2, H); const dx = tx[i] - arrival.x, dy = ty[i] - arrival.y, m = Math.sqrt(1 + arrival.R ** 2 / (dx * dx + dy * dy + 1)); px[i] = arrival.x + dx * m; py[i] = arrival.y + dy * m; vx[i] = vy[i] = 0 } }
     for (const d of drips) d.reset()
   }

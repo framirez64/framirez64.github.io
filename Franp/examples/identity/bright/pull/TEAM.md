@@ -136,7 +136,7 @@ The words are back at their first height (name 343 to 440, links to 561) and **w
 
 ## Decided
 
-**Home (World):** on wide screens rust and sky now lean in from both sides over the name, held about 13 px short of touching, and there is no white band. On phones sky hangs above the words and rust rises below.
+**Home (World):** on wide screens one vast sky mass leans in over the name from the upper left, and a small rust one stands at the right edge, just short of touching it. Both are placed from the words' own rectangles. On phones sky hangs above the words and rust rises below.
 **Skills, Contact (World):** one piece is clearly the heaviest (sky; rust inside gold), the others are small and lean on it.
 
 **Where the words sit (Page).** World's grounds are accepted, so every word is ink on marigold, sky or white. The words change sides, so the masses really do have to cross over:

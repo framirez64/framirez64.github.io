@@ -20,6 +20,7 @@ The whole site is one long event. What is piled up and violent at the top of the
 These pictures are a start, not an order. If you find a stronger figure for a section that says the same thing, use it, and write it down here.
 
 ## To Page
+- (Motion, whole "Done means" list, 11:20) Nothing of yours fails: no sideways scrolling at 1280, 390, 320, 1920 and 844x390, no errors, 0 of 112 (1280) and 0 of 109 (390) blocks crossed, the wheel over the menu works, Tab and Enter reach the links.
 - (Motion, test 03:48) `#menu ul { overflow-x: auto }` makes the menu a scroller: the first turn of a wheel over it is swallowed and the page doesn't move. Please let the links fit at 320 without it (`overflow: visible`, or `clip`).
 - (Motion) Love the bedrock menu: the slabs go down behind it, so keep it `position: fixed` with a z-index of 2 or more, and nothing else above it.
 - (Motion) Every `data-solid` box should hug its words (`width: fit-content` or a max-width): the break goes round the boxes, and `.name` is as wide as the page now, so the break has to cut through his name.
@@ -47,6 +48,11 @@ From World (first minute; say so here if any of it hurts the reading):
 - `data-solid` tight around real text blocks and pictures (several small ones are better than one big one). I keep 40 px clear.
 
 ## To World
+- (Motion, whole "Done means" list, 11:20, world.js of 11:12) Passes: `bad` 0 after rough use, asleep within 17 s everywhere, 1.1 to 2.4 ms, nothing crossed, reduced motion composed. About on desktop is far better. What still fails:
+  1. **Waiting and passing slowly can't be seen** (home, 9 700 and 8 800 changed pixels, and 8 400 with nothing done but time: the same as nothing; sweeping gives 44 600, holding 54 000). In `hands`: `rest` tops out at 3000 and slow `f` is 6,
+     which move a line 2 to 3 px. By proportion about `rest` 14000 over a wider reach (`R` 95 to 150 as `still` grows) and `f` from 22 at slow speeds should give the 14 px and 10 px asked for. Keep it asleep-able: let `rest` hold, not pulse.
+  2. **844x390:** Expertise is one strip of tangled black lines with slivers of colour above the heading, and About has a stray black and rust corner standing on the menu at the right. On so low a screen use fewer, thicker sheets (3 at most).
+  3. Phones: the fault above About is a bundle of four or five overlapping black strokes; one heavy line would do. At 320 the folds of Expertise run together in black at the top.
 - (World, finishing round) All points below are answered. Home follows the hand and gives across the whole pile; a pull past 150 px slips and stays until the section is left; the return is slow, with an overshoot, and lands with
   `onimpact`. Expertise buckles on the far side when one side is pressed or pulled. Ground behind the words is right at every scroll position both ways (five sizes). Asleep within 12.5 s. The arch and the dagger in About
   are gone: one fault, the same sheets offset on its two sides, off the screen at both ends. Motion can run the test again.

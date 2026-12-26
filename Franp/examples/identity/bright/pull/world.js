@@ -75,7 +75,7 @@ const TRIO = ['sky', 'gold', 'rust'];                                    // Eido
 export function createWorld(canvas, { reduced = false } = {}) {
   const g = canvas.getContext('2d', { alpha: false });
   let W = 1280, H = 800, dpr = 1, tall = false, M = 40, sections = [], fixed = [], bands = [], ready = false;
-  let clock = 0, idle = 0, calm = 0, bad = 0, ms = 0, spent = 0, last = null, scrollAt = null, press = 1, balance = 0, cross = 0, one = 0, apart = 0, opening = 0, bloom = 1, there = false, lent = null, held = null, kick = 0;
+  let clock = 0, idle = 0, calm = 0, bad = 0, ms = 0, spent = 0, last = null, scrollAt = null, press = 1, balance = 0, cross = 0, one = 0, apart = 0, opening = 0, bloom = 1, hang = null, there = false, lent = null, held = null, kick = 0;
   const ptr = { x: 0, y: 0, w: 0, vx: 0, vy: 0, on: false, deaf: null, px: 0, py: 0, sx: 0, sy: 0, len: 0, gain: 0 };
 
   const bodies = ORDER.map((name, i) => { const c = cut(CUTS[name]); return { name, fill: CUTS[name].fill, shape: c.r, ink: c.ink, x: 0, y: 0, vx: 0, vy: 0, a: 0, va: 0, size: 100, m: 1, base: new Float64Array(N).fill(100), low: 1, wait: i % 2 ? -1 : 1, left: 1, hx: 0, hy: 0, ha: 0, hr: 100, r: new Float64Array(N).fill(100), v: new Float64Array(N), lim: new Float64Array(N), px: new Float64Array(N), py: new Float64Array(N), qx: new Float64Array(N), qy: new Float64Array(N), set: false }; });
@@ -104,7 +104,7 @@ export function createWorld(canvas, { reduced = false } = {}) {
     sections.forEach((s, i) => {
       if (i) { const p = sections[i - 1], lo = p.end + M, hi = s.first - M, y = clamp(s.top + (i === 1 ? H * .05 : -4), Math.min(lo, hi), Math.max(lo, hi)); lay(y, GROUND[s.id] || WHITE, 100 + i * 7, H * .05, 1); }
     });
-    ready = true; if (!last) last = { scroll: 0, vel: 0, at: 0, pointer: {} }; aim(last); for (const b of bodies) if (!b.set) home(b);
+    ready = true; hang = null; if (!last) last = { scroll: 0, vel: 0, at: 0, pointer: {} }; aim(last); for (const b of bodies) if (!b.set) home(b);
   }
 
   // ---- where each mass belongs ------------------------------------------------------------------------------------------------------------
@@ -140,10 +140,14 @@ export function createWorld(canvas, { reduced = false } = {}) {
     }
     if (s.id === 'expertise' && wide && name === 'rust') { const w = F.r - F.l; r = Math.max(r, .9 * w / S); x = (S * .05 + 1.03 * r * S) / w; }     // whatever the screen, only a sliver of the other is left
     if (s.id === 'home' && wide) {                    // one vast mass leans in over the name from the upper left; a small one stands at the right edge, just short of it
-      const T = s.first - s.top - M, right = Math.max(...s.solids.map(q => q.x + q.w)) + M, cx = .22 * W, cy = -.12 * H, wa = .98 * W, wb = T - cy + H * .02, lean = .05;
-      const ra = Math.max(60, W - right) * .98, rb = H * .27, at = W - ra * .3, under = cy + wb * Math.sqrt(1 - ((at - cx) / wa) ** 2) - (at - cx) * lean;
+      const right = Math.max(...s.solids.map(q => q.x + q.w)) + M, T = s.first - s.top - M - H * .02, cx = .05 * W, cy = T - .21 * W, wa = 1.0 * W, wb = .86 * H - cy, lean = Math.max(0, (cy + wb * .52 - .13 * H) / (.85 * W));
+      const ra = Math.max(60, W - right) * .98, rb = H * .25, at = W * 1.01 - ra * .55, sky = by.sky;
+      if (name === 'rust' && lent !== sky && sky.set && Math.hypot(sky.x - cx, sky.y - F.y - cy) < W * .25) {      // how low the great one really hangs at that place, pressed by the words as it is; the small one stands under it
+        let y = sky.y; while (y < F.y + H && Math.hypot(at - sky.x, y - sky.y) < reach(sky, at, y)) y += 4; const now = y - F.y; hang = hang === null || idle > 50 ? now : hang + (now - hang) * .04;
+      }
+      const under = hang ?? .16 * H;
       out.a = a;
-      if (name === 'sky') { out.x = cx; out.y = F.y + cy; out.r = Math.sqrt(wa * wb); out.low = wb / wa; out.tilt = -lean; } else { out.x = W * 1.01; out.y = F.y + under + rb * .97; out.r = Math.sqrt(ra * rb); out.low = rb / ra; out.tilt = 0; }
+      if (name === 'sky') { out.x = cx; out.y = F.y + cy; out.r = Math.sqrt(wa * wb); out.low = wb / wa; out.tilt = -lean; } else { out.x = W * 1.01; out.y = F.y + under + rb * .9 - W * .006; out.r = Math.sqrt(ra * rb); out.low = rb / ra; out.tilt = 0; }
       return out;
     }
     out.x = X(x); out.y = Y(y); out.r = r * S; out.a = a;
@@ -180,13 +184,14 @@ export function createWorld(canvas, { reduced = false } = {}) {
   function wall(scroll, vel) {                        // what is on the screen now, with calm round it; more of it the faster it moves
     rects.length = 0; const lead = Math.min(Math.abs(vel || 0) / 45, 90), up = vel > 0 ? lead : lead * .3, dn = vel > 0 ? lead * .3 : lead;
     for (const s of sections) { if (s.top > scroll + H * 1.6 || s.top + s.height < scroll - H * .6) continue; for (const r of s.solids) { const y = r.y - scroll; if (y < H + 200 && y + r.h > -200) rects.push([r.x - M, y - M - up, r.x + r.w + M, y + r.h + M + dn]); } }
+    const h = sections[0]; if (h?.id === 'home' && h.solids.length && scroll < H) { const x0 = Math.min(...h.solids.map(r => r.x)), x1 = Math.max(...h.solids.map(r => r.x + r.w)), y = h.first - scroll, k = Math.min(W, H) * .24; rects.push(W < H * .9 ? [x0 - 42, y - 42, x1 + 42, h.end - scroll + 42, 42] : [x0 - M * 1.7, y - M - H * .02, x1 + M, h.end - scroll + M, k]); }     // the name and its links count as one broad, round thing
     for (const r of fixed) rects.push([r.x - 14, r.y - 14, r.x + r.w + 14, r.y + r.h + 14]);
   }
   function limit(x0, y0, a, out) {                    // how far a mass at x0, y0 may reach in each direction before it meets words
     out.fill(1e5);
-    for (const [l, t, r, b] of rects) {
+    for (const [l, t, r, b, round = M] of rects) {
       if (x0 > l && x0 < r && y0 > t && y0 < b) { out.fill(1); return; }
-      const rho = Math.min(M, (r - l) / 2, (b - t) / 2);
+      const rho = Math.min(round, (r - l) / 2, (b - t) / 2);
       for (let i = 0; i < N; i++) {
         const dx = Math.cos(i * STEP + a), dy = Math.sin(i * STEP + a);
         let n = 0, f = out[i], u = dx ? (l - x0) / dx : (l < x0 ? -1e9 : 1e9), v = dx ? (r - x0) / dx : (r > x0 ? 1e9 : -1e9); if (u > v) { const k = u; u = v; v = k; } n = u; f = Math.min(f, v);

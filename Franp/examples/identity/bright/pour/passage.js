@@ -4,7 +4,7 @@
 //
 //   Chain   the bead and the falling drop: liquid slices under surface tension, viscosity and gravity. The neck, the
 //           pinch and the wobble come out of that; nothing draws them on purpose.
-//   Crown   the sheet thrown up by the hit: ballistic points in 3D seen from low down, and the beads its rim sheds.
+//   Crown   what the hit throws out: a few thick lobes, ballistic, and the blobs that tear off them.
 //
 // Lengths in a chain are in units of `scale` CSS pixels, so the drop behaves the same on every screen.
 
@@ -34,6 +34,7 @@ const COVER = 0.27 // s from the hit until next to nothing of the old picture is
 const SEEN = 'pour-seen'
 
 const BLACK = '#101415'
+const LIQUIDS = ['#329bc3', '#f8b51e', '#bc411f', '#e4e6de', '#c7c29a', '#263c7b']
 const COLOURS = { home: '#f8b51e', about: '#329bc3', expertise: '#bc411f', skills: '#f8b51e', projects: '#329bc3', contact: '#e4e6de' }
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x)
@@ -223,7 +224,7 @@ function fill(ctx, p, colour) {
   ctx.fill()
 }
 /** The same shape pushed out by an uneven line's width, to go underneath as its black outline. */
-function swell(p, ink, seed) {
+function swell(p, ink, seed, share) {
   const n = p.length
   let turn = 0
   for (let i = 0; i < n; i++) { const a = p[i], b = p[(i + 1) % n]; turn += a[0] * b[1] - b[0] * a[1] }
@@ -233,7 +234,8 @@ function swell(p, ink, seed) {
     let nx = b[1] - a[1], ny = a[0] - b[0]
     const l = Math.hypot(nx, ny) || 1
     const w = ink * (0.95 + 0.4 * Math.sin((i / n) * TAU * 2 + seed) + 0.18 * Math.sin((i / n) * TAU * 5 + seed * 2.3))
-    return [x + (nx / l) * w, y + (ny / l) * w]
+    const f = share ? share(i) : 1, k = w * f - Math.sign(ink) * 1.5 * (1 - f) // where there is no line it hides under the shape
+    return [x + (nx / l) * k, y + (ny / l) * k]
   })
 }
 
@@ -379,95 +381,98 @@ class Drop {
   }
 }
 
-// ---- the crown -------------------------------------------------------------------------------------
+// ---- the splash ------------------------------------------------------------------------------------
 
-const TILT = 0.27 // how far the surface is turned towards us
-const RIM = 16
-
+/** What the hit throws out: a low, wide sheet of a few thick lobes, seen from the side. Every lobe and the dip beside it is a
+ *  ballistic point; the outline is drawn through them. The heaviest lobes shed a blob of the liquid that was struck. */
 class Crown {
-  constructor(x, y, colour, scale, force, env) {
+  constructor(x, y, colour, struck, scale, force, main, env) {
     this.x = x
     this.y = this.hitY = y
     this.colour = colour
+    this.struck = struck
     this.scale = scale
     this.env = env
     this.t = 0
-    this.base = 13
+    this.base = 16
     this.seed = env.rand() * TAU
-    this.wall = []
-    for (let i = 0; i < RIM; i++) {
-      const a = ((i + (env.rand() - 0.5) * 0.4) / RIM) * TAU, long = i % 2 === 0, sheds = long && env.rand() < 0.7
-      this.wall.push({
-        a, long, r: this.base, z: 0,
-        vr: (300 + env.rand() * 100) * force,
-        vz: (500 + env.rand() * 130 + (sheds ? 150 : long ? 70 : 0)) * force,
-        sheds: sheds ? 0.07 + env.rand() * 0.07 : Infinity,
-        size: 3.4 + env.rand() * env.rand() * 5,
-      })
-    }
+    const { rand } = env, flip = rand() < 0.5 ? -1 : 1
+    // where the lobes go, how high and how thick: never even, and never the same on both sides
+    const plan = [[-0.98, 0.72, 13], [-0.42, 1, 17], [0.36, 0.7, 14], [1.02, 0.84, 12]]
+    this.lobes = plan.map(([u, up, thick]) => ({
+      x: u * 12, z: 0, vx: (u + (rand() - 0.5) * 0.16) * 800 * force * flip, vz: up * (0.92 + rand() * 0.2) * 640 * force, thick: thick * (0.9 + rand() * 0.25), dip: 0.22 + rand() * 0.16, sheds: Infinity, size: 0,
+    }))
+    if (flip < 0) this.lobes.reverse()
+    this.big = this.lobes.reduce((a, b) => (b.vz > a.vz ? b : a))
+    const throws = main ? [[1, 0.05, 9.5], [0, 0.075, 7], [3, 0.065, 6]] : [[1, 0.06, 6]]
+    for (const [i, at, size] of throws) Object.assign(this.lobes[flip < 0 ? 3 - i : i], { sheds: at, size })
   }
 
   step(dt, shed) {
     this.t += dt
-    this.base += 520 * Math.exp(-this.t / 0.075) * dt
-    for (const p of this.wall) {
+    this.base += 640 * Math.exp(-this.t / 0.075) * dt
+    for (const p of this.lobes) {
       p.vz -= GRAVITY * dt
-      p.vr *= 1 - 3 * dt
-      p.r += p.vr * dt
+      p.vx *= 1 - 3 * dt
+      p.x += p.vx * dt
       p.z = Math.max(0, p.z + p.vz * dt)
-      if (this.t > p.sheds && p.z > 12) {
-        // the tip of a tongue lets go and keeps the speed it had
+      if (this.t > p.sheds && p.z > 8) {
+        // the end of the lobe lets go and keeps the speed it had
         p.sheds = Infinity
-        const s = this.scale, c = Math.cos(p.a), k = Math.sin(p.a)
-        shed({ x: this.x + c * p.r * s, y: this.y + (k * p.r * TILT - p.z) * s, vx: c * p.vr * s * 1.15, vy: (k * p.vr * TILT - p.vz * 1.12) * s, r: p.size * s, s, colour: this.colour, t: 0 })
-        p.vz *= 0.72
+        const s = this.scale
+        shed({ x: this.x + p.x * s, y: this.y - (p.z + p.thick * 0.5) * s, vx: p.vx * s * 1.12, vy: -p.vz * s * 1.16, r: p.size * s, s, colour: this.struck, floor: this.hitY, seed: this.seed + p.size, t: 0 })
+        p.vz *= 0.8
       }
     }
     // it stands on the liquid, which is moving
-    const b = this.base * this.scale * 1.15
+    const b = this.base * this.scale
     const under = (this.env.surface(this.x - b, this.y - 60) + this.env.surface(this.x + b, this.y - 60)) / 2
     this.y += (clamp(under, this.hitY - 18, this.hitY + 18) - this.y) * Math.min(1, dt / 0.05)
   }
 
-  get done() { return this.t > 0.05 && this.wall.every((p) => p.z <= 0) }
+  get done() { return this.t > 0.05 && this.lobes.every((p) => p.z <= (this.t > 0.1 ? 7 : 0)) }
 
   draw(ctx, ink) {
-    const { wall, scale: s, x, y } = this
+    const { scale: s, x, y, base } = this
     let peak = 0
-    for (const p of wall) peak = Math.max(peak, p.z * s)
+    // a lobe that has come down is drawn back into the foot, not left as a tail on the surface
+    const lobes = this.lobes.map((p) => ({ ...p, x: clamp(p.x, -base * 0.8, base * 0.8) + (p.x - clamp(p.x, -base * 0.8, base * 0.8)) * smooth(p.z / 16) }))
+    for (const p of lobes) peak = Math.max(peak, p.z * s)
     if (peak < 2) return
-    const line = Math.min(ink, peak * 0.3)
-    // the lip: blunt tongues with a low sag between them. Angles run from the right, round the front, to the left and back.
-    const at = (a, r, z) => [x + Math.cos(a) * r * s, y + (Math.sin(a) * r * TILT - z) * s]
-    // seen edge-on, at the two sides, tongues would fold into slivers: there the sheet is drawn as one even wall
-    const shown = wall.map((p, i) => {
-      const a = wall[(i + RIM - 1) % RIM], b = wall[(i + 1) % RIM], face = smooth(Math.abs(Math.sin(p.a)) * 1.5 - 0.25)
-      const z = (a.z + b.z + 2 * p.z) / 4, even = (a.r + b.r + 2 * p.r) / 4
-      const h = z + (p.z - z) * face, out = even + (p.r - even) * face
-      return { a: p.a, long: p.long, z: h, r: this.base + (out - this.base) * smooth(h / 16) } // what has fallen back is liquid again
+    const n = lobes.length, top = [], line = Math.min(ink, peak * 0.25) * (this.t < 0.1 ? 1 : smooth((peak / s - 7) / 16)) // the last of it sinks without a mark
+    const put = (a, b) => top.push([x + a * s, y - Math.max(-2, b) * s])
+    const reach = Math.max(base, Math.abs(lobes[0].x) * 0.78, Math.abs(lobes[n - 1].x) * 0.78)
+    put(-reach * 1.02, -2)
+    put(-reach * 0.96, 4 * smooth(peak / 20))
+    lobes.forEach((p, i) => {
+      if (i) {
+        const q = lobes[i - 1]
+        put((q.x + p.x) / 2, Math.min(q.z, p.z) * q.dip + 3 * smooth(peak / 20))
+      }
+      // a blunt end, across the line it was thrown along
+      const w = p.thick * smooth(p.z / 18), rx = p.x * 0.45, l = Math.hypot(p.x - rx, p.z) || 1, dx = (p.x - rx) / l, dz = p.z / l
+      const end = (side, on) => put(p.x + dz * w * side + dx * w * on, p.z - dx * w * side + dz * w * on)
+      end(-0.8, -1.3); end(-1, -0.1); end(-0.62, 0.72); end(0.62, 0.72); end(1, -0.1); end(0.8, -1.3)
     })
-    const lip = [], front = []
-    for (let i = 0; i < RIM; i++) {
-      const p = shown[i]
-      const w = p.long ? 0.42 * (TAU / RIM) : 0
-      const pts = p.long ? [at(p.a - w, p.r, p.z * 0.97), at(p.a, p.r, p.z), at(p.a + w, p.r, p.z * 0.97)] : [at(p.a, p.r, p.z * 0.86)]
-      lip.push(...pts)
-      if (i <= RIM / 2) front.push(...(i === 0 ? pts.slice(1) : i === RIM / 2 ? pts.slice(0, 2) : pts))
+    put(reach * 0.96, 4 * smooth(peak / 20))
+    put(reach * 1.02, -2)
+    // underneath it is one with the liquid: the line there goes as soon as the flood has come up round it
+    const low = [[x + reach * 0.6 * s, y + reach * 0.2 * s], [x, y + reach * 0.27 * s], [x - reach * 0.6 * s, y + reach * 0.2 * s]]
+    const shape = [...top, ...low], under = 1 - smooth((this.t - 0.1) / 0.06), m = top.length
+    fill(ctx, swell(shape, line * 1.15, this.seed, (i) => (i >= m ? under : Math.max(under, smooth(Math.min(i, m - 1 - i) / 5)))), BLACK)
+    fill(ctx, shape, this.colour)
+    // one fold, up the heaviest lobe
+    const b = lobes[this.lobes.indexOf(this.big)], h = smooth((peak - 14) / 30)
+    if (h > 0.05 && b.z > 4) {
+      const from = [x + b.x * 0.42 * s, y - b.z * 0.02 * s], to = [x + b.x * 0.93 * s, y - b.z * 0.74 * s], bend = (b.x > 0 ? 1 : -1) * 7 * s
+      const mx = (from[0] + to[0]) / 2 + bend, my = (from[1] + to[1]) / 2 + 5 * s, w = line * 0.75 * h
+      ctx.fillStyle = BLACK
+      ctx.beginPath()
+      ctx.moveTo(...from)
+      ctx.quadraticCurveTo(mx - w, my - w, ...to)
+      ctx.quadraticCurveTo(mx + w, my + w, ...from)
+      ctx.fill()
     }
-    const n = 9
-    for (let i = n; i >= 0; i--) front.push(at((i / n) * Math.PI, Math.min(this.base, shown[0].r + 2), i === 0 || i === n ? 0 : -1))
-    fill(ctx, swell(lip, line, this.seed), BLACK)
-    fill(ctx, swell(front, line, this.seed + 2), BLACK)
-    // looking down into it: dark, under a rim as thick as the sheet
-    fill(ctx, lip, this.colour)
-    ctx.save()
-    ctx.beginPath()
-    loop(ctx, lip)
-    ctx.clip()
-    const thick = Math.min(9 * s, peak * 0.2) + 34 * s * smooth(1 - peak / (26 * s)) // and it closes as the sheet comes down
-    fill(ctx, lip.map(([a, b]) => [x + (a - x) * 0.94, b + thick]), BLACK)
-    ctx.restore()
-    fill(ctx, front, this.colour)
   }
 }
 
@@ -594,7 +599,7 @@ export function createPassage(given) {
 
     step(real) {
       if (!self.busy && !self.active) return
-      const dt = real * pace.drop
+      const dt = real * (hit ? 1.15 : pace.drop) // the splash is heavy: it takes its time however quick the drop was
       fine += dt
       coarse += dt
       for (; fine >= FINE; fine -= FINE) for (const d of drops) d.flow(FINE)
@@ -634,14 +639,14 @@ export function createPassage(given) {
       drawn = busy
       const ink = given.world.ink ?? 5
       for (const b of beads) {
-        const speed = Math.hypot(b.vx, b.vy), k = 1 + Math.min(0.4, speed / 3200) + 0.1 * Math.sin(b.t * 60) * Math.exp(-b.t * 6)
-        const a = Math.atan2(b.vy, b.vx), line = Math.min(ink * 0.8, b.r * 0.5)
-        for (const [grow, c] of [[line, BLACK], [0, b.colour]]) {
-          ctx.fillStyle = c
-          ctx.beginPath()
-          ctx.ellipse(b.x, b.y, b.r * k + grow, b.r / Math.sqrt(k) + grow, a, 0, TAU)
-          ctx.fill()
+        // heavy and a little out of round, drawn out along its path
+        const k = 1 + Math.min(0.35, Math.hypot(b.vx, b.vy) / 3000), a = Math.atan2(b.vy, b.vx), c = Math.cos(a), d = Math.sin(a), p = []
+        for (let i = 0; i < 12; i++) {
+          const o = (i / 12) * TAU, r = b.r * (1.04 + 0.1 * Math.sin(o * 2 + b.seed) + 0.06 * Math.sin(o * 3 + b.seed * 2)), u = Math.cos(o) * r * k, v = (Math.sin(o) * r) / Math.sqrt(k)
+          p.push([b.x + u * c - v * d, b.y + u * d + v * c])
         }
+        fill(ctx, swell(p, Math.min(ink * 0.7, b.r * 0.3), b.seed), BLACK)
+        fill(ctx, p, b.colour)
       }
       for (const d of drops) d.draw(ctx, ink)
       for (const c of crowns) c.draw(ctx, ink)
@@ -656,9 +661,9 @@ export function createPassage(given) {
     const y = d.floor
     given.world.event('impact', { x: d.x, y, vx: 0, vy: l.vy, r: l.r, area: l.area, mass: l.area, colour: d.colour, from: self.from, to: self.to, main })
     // as high as there is room for under the menu
-    const room = Math.sqrt(Math.max(20, y - ceiling - 30) / (100 * d.scale))
-    const force = Math.min((main ? 1.25 : 0.6) * clamp(l.vy / 1300, 0.95, 1.35), room)
-    crowns.push(new Crown(d.x, y, d.colour, d.scale, force, env))
+    const room = Math.sqrt(Math.max(20, y - ceiling - 30) / (92 * d.scale * 1.3))
+    const force = Math.min((main ? 1.15 : 0.6) * clamp(l.vy / 1300, 0.95, 1.35), room)
+    crowns.push(new Crown(d.x, y, d.colour, struck(d.x, y, d.colour), d.scale * (main ? 1.3 : 1), force, main, env))
     if (!main) return
     // the page moves on, and the links with it: what was left hanging has gone back into them
     for (const o of drops) { o.bead = null; o.wet.thick = 0 }
@@ -673,11 +678,27 @@ export function createPassage(given) {
     page.knock?.(d.x, y, clamp(l.area * l.vy * 1.6e-5, 40, 190))
   }
 
+  /** What the blobs are made of: the liquid that was hit, unless it's the colour they fly in front of. Then, and on a flood
+   *  of their own colour, they'd only be rings; rust is in every picture and is never a flood. */
+  const eye = document.createElement('canvas')
+  eye.width = eye.height = 1
+  const look = eye.getContext('2d', { willReadFrequently: true })
+  function struck(x, y, own) {
+    const z = under.width / env.w
+    const seen = (dx, dy) => {
+      look.drawImage(under, clamp((x + dx) * z, 0, under.width - 1), clamp((y + dy) * z, 0, under.height - 1), 1, 1, 0, 0, 1, 1)
+      const [r, g, b] = look.getImageData(0, 0, 1, 1).data
+      return LIQUIDS.find((c) => { const v = parseInt(c.slice(1), 16); return Math.abs(r - (v >> 16)) + Math.abs(g - ((v >> 8) & 255)) + Math.abs(b - (v & 255)) < 40 })
+    }
+    const behind = [seen(0, -50), seen(-90, -50), seen(90, -50)], hit = seen(0, 14)
+    return hit && hit !== own && !behind.includes(hit) ? hit : '#bc411f'
+  }
+
   function fly(b, dt) {
     b.t += dt
     b.vy += GRAVITY * 0.9 * b.s * dt
-    // once the flood has passed over it there is nothing left for it to stand out from
-    if (hit && self.t > 0.4 * (LATER.flood / length)) { b.r *= 1 - 26 * dt; if (b.r < 1.5) b.done = true }
+    // back where it came from, or caught up by the new picture: the liquid closes over it
+    if ((b.vy > 0 && b.y > b.floor) || (!hit && self.t === null) || (hit && self.t > 0.62 * (LATER.flood / length))) { b.r *= 1 - 30 * dt; if (b.r < 2) b.done = true }
     b.x += b.vx * dt
     b.y += b.vy * dt
     if (b.x < -40 || b.x > env.w + 40 || b.y > env.h + 40) return void (b.done = true)

@@ -141,6 +141,10 @@ On phones the loops move on to the second and third gap, and the ball changes lo
 (Motion, 14) Finishing round. The new ball is right: it reads as turning. Gestures filmed (`.../line/motion/gh.png`, `gs.png`): sweeping, pressing, holding and dragging are now clearly four different things. **Waiting is still nearly invisible**: with
 `lean` at 1 the line moves about 8 px. Please make it about three times stronger (30 to 40 px, slowly), so that standing still is answered. `ms` once went to 30 in skills, only in long hand-stepped runs. Write "World: done" here when I should run the full list.
 
+(Motion, 15) Full "Done means" list run on the assembled site; it passes. Waiting is solved from my side: `pointer.lean` now grows to 3.2 instead of 1, nothing to do for you. Two leftovers, neither blocks:
+- Projects after rough use is put to sleep by the 11 s limit while something still moves at about 147 px/s (`rough.json`, twice the same), so it can freeze in mid-swing. A little more damping there would let it end by itself.
+- 844x390: the coil in expertise is still small in its wide gap (Page 5).
+
 ## To Motion
 
 - **World, minute 0.** I work out the change between two sections from `scroll` and `layout` alone: the border between two grounds lies in the page, between the last solid of one section and the first of the next. As it
@@ -175,3 +179,5 @@ On phones the loops move on to the second and third gap, and the ball changes lo
 - **Page: solids are groups now** (see To World, Page 2). Pictures open full screen in a `<dialog>`: the black of the frame runs out over the screen and back. While it is open the page behind it can't be touched.
 - Page: once you have left home, home's own links are `inert` (they are off the screen by then, and the menu has the same ones).
 - World: figures as they are now. Home a loaded sweep; about a sail slung between two far points; expertise a coil; skills a weave of three by four strands; projects three unequal loops, one in front; contact a slack line in wide curves.
+- Motion: a link slings the ball up from the bottom, always upwards, also to an earlier section. The line it lifts is the edge between the old words and the new ones. Escape lets it fall back, another link throws it again, wheel or touch hurries it.
+- Motion: on touch, a finger that moves within 0.32 s scrolls. A tap knocks, a finger that rests gathers the line and can then stir it, and a finger on the line or the ball drags it.
