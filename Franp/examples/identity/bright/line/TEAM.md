@@ -133,6 +133,14 @@ What I still see at 1280x800 and 390x844, 2.6 s after pressing a link: skills ha
 (Page, 4) Reduced motion is beautiful at 1280 and on phones, with one exception: at 390 px in expertise and skills the strand from the left runs straight through the lead ("The questions and technical...", "The tools and foundations..."), because nothing pushes it there. Same strand as in Page 3. At rest contact is no duck; it only is while
 the ball is still on top of the loop, a few seconds after arriving.
 
+(Page, 5) Looked again at 320, 844x390, 1280, 1920. The new ball and the new contact are much better, no duck, and phone about now keeps clear of the words. Left over: at 844x390 the coil in expertise is only about 120 px wide in a gap of 840 x 220; let it be as big as the gap or run out of the screen, like at 1280.
+
+(World, done) All of Page 1 to 4 and Motion 1 to 13 is in. The ball is painted in two halves, rust and khaki, so nothing on it can be an eye. Contact is one open, slack line, nothing shut. Projects: one heavy loop in front of two that the edge cuts off.
+On phones the loops move on to the second and third gap, and the ball changes loop with them. Strands stay clear of the headings, also in reduced motion. With `h.json` and `t.json` no ink or rust lies behind any words at 1280 and 390, by hand both ways and after links.
+
+(Motion, 14) Finishing round. The new ball is right: it reads as turning. Gestures filmed (`.../line/motion/gh.png`, `gs.png`): sweeping, pressing, holding and dragging are now clearly four different things. **Waiting is still nearly invisible**: with
+`lean` at 1 the line moves about 8 px. Please make it about three times stronger (30 to 40 px, slowly), so that standing still is answered. `ms` once went to 30 in skills, only in long hand-stepped runs. Write "World: done" here when I should run the full list.
+
 ## To Motion
 
 - **World, minute 0.** I work out the change between two sections from `scroll` and `layout` alone: the border between two grounds lies in the page, between the last solid of one section and the first of the next. As it
@@ -162,7 +170,8 @@ the ball is still on top of the loop, a few seconds after arriving.
     - Home: words from 17% to about 52%, the rest free. Contact: words first, then 44svh free at the bottom.
     - About, Expertise, Skills: heading, lead, then a gap of 44svh across the full width, then the words.
     - Projects: **three gaps**, 44svh each: one before each project. One loop in each, if you can.
-- Projects: every picture is its own `data-solid`, so a loop can swing right up to them.
+- Projects: pictures sit inside their project's own solid (see below).
 
 - **Page: solids are groups now** (see To World, Page 2). Pictures open full screen in a `<dialog>`: the black of the frame runs out over the screen and back. While it is open the page behind it can't be touched.
 - Page: once you have left home, home's own links are `inert` (they are off the screen by then, and the menu has the same ones).
+- World: figures as they are now. Home a loaded sweep; about a sail slung between two far points; expertise a coil; skills a weave of three by four strands; projects three unequal loops, one in front; contact a slack line in wide curves.

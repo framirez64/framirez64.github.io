@@ -79,8 +79,8 @@ const FIG = {
     return { P, sag: b.fit ? 20 : 40, k: 34, rest: [4], strings: [{ P: chord, w: .45 }, { P: low, w: .55, floor: !b.fit }],
       fields: (b.fit ? [{ c: MARI, parts: [{ l: [1, 6] }, { e: 1, back: true }] }] : [{ c: MARI, parts: [{ e: 1 }, { v: [[X(-.04), bot + 200], [X(1.2), bot + 200]] }] }]).concat({ c: RUST, parts: [{ l: b.fit ? [1.6, 6] : [2, 7] }, { e: 0, back: true }] }) }
   },
-  expertise({ X, b, side, H }) {
-    const R = b.fit ? Math.min(b.h * .5, b.w * .53) : Math.min(b.h * .475, b.w * .72), cx = b.fit ? b.x + b.w * .6 : side > 0 ? b.x + R + 6 : b.x + b.w - R - 6, cy = b.y + b.h * .515, turns = 3.3, n = 380, a1 = side > 0 ? -.5 : Math.PI + .5, o = []
+  expertise({ b, side, W }) {
+    const R = b.fit ? Math.min(b.h * .5, b.w * .53) : Math.min(b.h * .475, b.w * .72), cx = b.fit ? Math.max(b.x + b.w * .6, W + 18 - R * .86) : side > 0 ? Math.max(b.x + R + 6, W + 18 - R * .86) : Math.min(b.x + b.w - R - 6, R * .86 - 18), cy = b.y + b.h * .515, turns = R < 110 ? 2.2 : 3.3, n = 380, a1 = side > 0 ? -.5 : Math.PI + .5, o = []
     // the last stretch closes on the turn before it, so the middle is shut
     const rad = t => { const c = R * (1 - .80 * t ** .92), e = R * (1 - .80 * Math.max(0, t - .86 / turns) ** .92); return mix(c, e, smooth(1 - .34 / turns, 1, t)) }
     for (let i = 0; i <= n; i++) { const t = i / n, a = a1 - side * t * turns * TAU, r = rad(t) * (1 + .024 * Math.sin(a * 2 + 1) + .015 * Math.sin(a * 3.3)); o.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]) }
@@ -90,26 +90,27 @@ const FIG = {
   skills({ X, Y, b, W }) {
     // a weave of three by four (two by three on a phone) that starts and ends beyond the outer edge
     const o = [], n = 460, f = b.fit, p = f ? 2 : 3, q = f ? 3 : 4, t0 = (Math.PI / 2 - .12) / p
-    for (let i = 0; i <= n; i++) { const t = t0 + .05 + (TAU - .12) * i / n, x = Math.sin(p * t + .12), y = Math.sin(q * t); o.push([X((f ? .5 : .53) + (f ? .5 : .54) * x + .06 * Math.sin(y * 2.3 + 1)), Y(.5 + (f ? .5 : .49) * y + .06 * Math.sin(x * 2.4 + .4))]) }
+    for (let i = 0; i <= n; i++) { const t = t0 + .05 + (TAU - .12) * i / n, x = Math.sin(p * t + .12), y = Math.sin(q * t); o.push([X((f ? .5 : .56) + (f ? .5 : .52) * x + .06 * Math.sin(y * 2.3 + 1)), Y(.5 + (f ? .47 : .49) * y + .06 * Math.sin(x * 2.4 + .4))]) }
     const a = o[0], z = o[n], w = X(1.35); for (let k = 1; k <= 8; k++) { o.unshift([mix(a[0], w, k / 8), a[1] - k * 5]); o.push([mix(z[0], w, k / 8), z[1] + k * 9]) }
     return { dense: o, sag: 12, k: 26, rest: null, strings: [], cross: true, fields: 'net' }
   },
   projects({ X, Y, b, side }) {
-    // m: 1 goes round one way, -1 the other
-    const S = side, f = b.fit, loop = (u, v, w, h, m) => { const x = X(u), y = Y(v); w *= b.w * .5 * S * m; h *= b.h; return [[x, y], [x + w * .60, y + h * .30], [x + w * .99, y + h * .66], [x + w * .56, y + h * .95], [x - w * .10, y + h], [x - w * .78, y + h * .86], [x - w * .95, y + h * .52], [x - w * .46, y + h * .20], [x, y]] }
-    if (f) { const a = loop(.17, .20, .33, .62, 1), c = loop(.52, .05, .38, .92, 1), d = loop(.86, .16, .32, .60, 1)
-      return { P: [[X(-.3), Y(.16)], ...a, ...c, ...d, [X(1.3), Y(.04)]], sag: 9, k: 46, rest: [5, 14, 23], loops: [{ a: 1, b: 9, at: a[0] }, { a: 10, b: 18, at: c[0] }, { a: 19, b: 27, at: d[0] }], cross: true, strings: [], fields: 'loops' } }
-    const a = loop(.23, .075, .41, .35, -1), c = loop(.27, .535, .50, .42, 1), d = loop(.775, .13, .46, .68, 1)
-    return { P: [[X(.62), Y(-.16)], [X(.50), Y(.0)], ...a, [X(.0), Y(.10)], [X(-.035), Y(.30)], [X(.06), Y(.49)], ...c, [X(.44), Y(.47)], [X(.52), Y(.22)], ...d, [X(1.2), Y(.10)]], sag: 15, k: 46, rest: [6, 27, 18],
-      loops: [{ a: 2, b: 10, at: a[0] }, { a: 14, b: 22, at: c[0] }, { a: 25, b: 33, at: d[0] }], cross: true, strings: [], fields: 'loops' }
+    // m: 1 goes round one way, -1 the other. Full, heavy loops, the outer two cut by the edge of the screen; the first hangs in front of them
+    const f = b.fit, loop = (u, v, w, h, m) => { const x = X(u), y = Y(v); w *= b.w * .5 * side * m; h *= b.h; return [[x, y], [x + w * .62, y + h * .20], [x + w * .96, y + h * .48], [x + w * 1.02, y + h * .80], [x + w * .34, y + h], [x - w * .56, y + h * .95], [x - w * 1.0, y + h * .68], [x - w * .78, y + h * .25], [x, y]] }
+    const all = (P, a, sag, order, front) => ({ P, sag, k: 46, cross: true, strings: [], rest: order.map(k => a[k][0] + 4), loops: a.map(([i, l]) => ({ a: i, b: i + 8, at: l[0] })), front: { c: RUST, parts: [{ l: [a[front][0], a[front][0] + 8] }] },
+      fields: a.map(([i], k) => ({ c: [RUST, WHITE, MARI][(k - front + 3) % 3], parts: [{ l: [i, i + 8] }] })).filter((_, k) => k !== front) })
+    if (f) { const a = loop(.13, .10, .50, .62, 1), c = loop(.47, .02, .64, .94, 1), d = loop(.90, .06, .60, .74, 1)
+      return all([[X(-.3), Y(.02)], ...a, ...c, ...d, [X(1.3), Y(-.02)]], [[1, a], [10, c], [19, d]], 8, [1, 0, 2], 1) }
+    const a = loop(.37, .16, .72, .62, 1), c = loop(.92, .36, .92, .53, 1), d = loop(.80, -.07, .86, .46, -1)
+    return all([[X(.02), Y(-.18)], [X(.10), Y(.02)], ...a, [X(.64), Y(.20)], ...c, [X(1.36), Y(.30)], [X(1.36), Y(.0)], ...d, [X(.60), Y(-.18)]], [[2, a], [12, c], [23, d]], 15, [0, 2, 1], 0)
   },
   contact({ W, bot, b, wide }) {
     const y = v => b.y + b.h * v, w = wide ? 1 : 0
-    const P = w ? [[-70, y(.30)], [W * .08, y(.33)], [W * .20, y(.47)], [W * .37, y(.55)], [W * .55, y(.47)], [W * .625, y(.27)], [W * .50, y(.15)], [W * .355, y(.24)], [W * .36, y(.50)], [W * .50, y(.68)], [W * .67, y(.69)], [W * .80, y(.55)], [W * .90, y(.42)], [W + 70, y(.46)]]
-      : [[-60, y(.24)], [W * .12, y(.30)], [W * .34, y(.50)], [W * .58, y(.42)], [W * .62, y(.18)], [W * .40, y(.10)], [W * .28, y(.30)], [W * .40, y(.56)], [W * .66, y(.66)], [W * .86, y(.50)], [W + 60, y(.46)]]
-    return { P, loose: 1, sag: 6, k: 26, rest: [w ? 9.6 : 8], cross: true,
-      strings: [{ P: w ? [[-60, y(.36)], [W * .2, y(.50)], [W * .37, y(.62)], [W * .55, y(.71)], [W * .72, y(.68)], [W * .88, y(.47)], [W + 60, y(.50)]] : [[-60, y(.3)], [W * .3, y(.56)], [W * .62, y(.68)], [W * .9, y(.52)], [W + 60, y(.5)]], w: .5, floor: true },
-        { P: [[-60, y(.98)], [W * .16, y(.80)], [W * .42, y(.86)], [W * .70, y(.99)], [W + 60, y(.80)]], w: .35, floor: true }],
+    const P = w ? [[-70, y(.20)], [W * .12, y(.33)], [W * .30, y(.38)], [W * .52, y(.24)], [W * .72, y(.17)], [W * .84, y(.27)], [W * .77, y(.42)], [W * .60, y(.45)], [W * .43, y(.53)], [W * .39, y(.68)], [W * .50, y(.79)], [W * .66, y(.80)], [W * .82, y(.66)], [W * .92, y(.56)], [W + 70, y(.60)]]
+      : [[-60, y(.12)], [W * .18, y(.24)], [W * .50, y(.16)], [W * .80, y(.12)], [W * .88, y(.27)], [W * .62, y(.38)], [W * .30, y(.42)], [W * .20, y(.57)], [W * .40, y(.70)], [W * .66, y(.72)], [W * .88, y(.56)], [W + 60, y(.54)]]
+    return { P, loose: 1, sag: 0, k: 26, rest: [w ? 10.6 : 8.6],
+      strings: [{ P: w ? [[-60, y(.30)], [W * .14, y(.45)], [W * .33, y(.58)], [W * .52, y(.60)], [W * .74, y(.56)], [W * .90, y(.42)], [W + 60, y(.34)]] : [[-60, y(.3)], [W * .3, y(.50)], [W * .62, y(.52)], [W * .9, y(.40)], [W + 60, y(.34)]], w: .5, floor: true },
+        { P: [[-60, y(1.0)], [W * .16, y(.84)], [W * .42, y(.93)], [W * .70, y(1.0)], [W + 60, y(.82)]], w: .35, floor: true }],
       fields: [{ c: RUST, parts: [{ e: 0 }, { v: [[W + 90, bot + 160], [-90, bot + 160]] }] }, { c: MARI, parts: [{ e: 1 }, { v: [[W + 90, bot + 160], [-90, bot + 160]] }] }] }
   }
 }
@@ -121,13 +122,13 @@ export function createWorld(canvas, { reduced = false } = {}) {
   const r0 = rng(SEED); for (let i = 0; i < N; i++) { wide[i] = 1 + .13 * Math.sin(i * .13) + .08 * Math.sin(i * .41 + 2); jl[i] = (r0() - .5) * .3; jr[i] = (r0() - .5) * .3 }
   for (const j of [jl, jr]) for (let k = 0; k < 2; k++) for (let i = 1; i < N - 1; i++) j[i] = (j[i - 1] + j[i] * 2 + j[i + 1]) / 4
   const ball = { s: N * .1, v: 0, a: 0, r: 30, x: 0, y: 0, held: false }
-  let A = 0, B = 0, held = null, release = null, awake = 1, loud = 0, energy = 1e3, cost = { step: 0, draw: 0, n: 0 }, last = null, seamD = new Float64Array(41), seamV = new Float64Array(41)
+  let A = 0, B = 0, held = null, release = null, awake = 1, loud = 0, energy = 1e3, alone = 0, cost = { step: 0, draw: 0, n: 0 }, last = null, seamD = new Float64Array(41), seamV = new Float64Array(41)
 
   /* ---------- room, and building the figures into it ---------- */
   function layout(o) {
     const first = !ready || o.w !== W || Math.abs(o.h - H) > 140; W = o.w; H = o.h; dpr = Math.min(2, window.devicePixelRatio || 1)
     const cw = Math.round(W * dpr), ch = Math.round(H * dpr); if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch }
-    lw = W >= 900 ? clamp(Math.min(W * .019, H * .032), 15, 30) : clamp(W * .036, 11, 17); ball.r = lw * (W >= 900 ? 1.75 : 1.6)
+    lw = W >= 900 ? clamp(Math.min(W * .019, H * .032), 15, 30) : clamp(Math.min(W * .036, H * .026), 9, 17); ball.r = lw * (W >= 900 ? 1.75 : 1.6)
     top0 = 0; fixed = o.fixed || [...document.querySelectorAll('nav a')].map(a => a.getBoundingClientRect()).filter(r => r.width && r.top < H).map(r => ({ x: r.x, y: r.y, w: r.width, h: r.height })).filter(() => getComputedStyle(document.querySelector('nav')).position === 'fixed')
     for (const r of fixed) if (r.w > W * .9 && r.y <= 1 && r.h < H * .2) top0 = r.y + r.h
     { const c = fixed.filter(r => r.w < W * .5 && r.y < H * .3); nav = c.length && !top0 ? { t: Math.min(...c.map(r => r.y)), r: Math.max(...c.map(r => r.x + r.w)) + 20, b: Math.max(...c.map(r => r.y + r.h)) + lw / 2 + 24 } : null }
@@ -146,7 +147,7 @@ export function createWorld(canvas, { reduced = false } = {}) {
     else if (w0) { s.sticky = true; b = { x: 0, y: un.b + 44, w: W, h: H - un.b - 44 } }
     else { // the widest gap down the page, near the start of the section
       s.sticky = false; const g = []; let y = s.top + 4; for (const r of [...s.solids].sort((a, b) => a.y - b.y)) { if (r.y - y > 40) g.push([y, r.y]); y = Math.max(y, r.y + r.h) } g.push([y, s.top + s.height])
-      const near = g.filter(v => v[0] < s.top + H * 1.2), v = near.reduce((a, c) => Math.min(c[1] - c[0], H * .7) > Math.min(a[1] - a[0], H * .7) + 4 ? c : a, near[0]), last = v[1] >= s.top + s.height - 2, foot = last ? 26 : 30 + ball.r
+      const near = g.filter(v => v[0] < s.top + H * 1.2), v = near.reduce((a, c) => Math.min(c[1] - c[0], H * .7) > Math.min(a[1] - a[0], H * .7) + 4 ? c : a, near[0]), last = v[1] >= s.top + s.height - 2, foot = (last ? 22 : 30) + ball.r
       b = { x: 0, y: v[0] + 32, w: W, h: Math.max(60, v[1] - v[0] - 32 - foot), fit: true }; s.stages = s.id === 'projects' ? g.filter(c => c[0] >= v[0] && c[1] - c[0] > H * .3 && Math.abs(c[1] - c[0] - v[1] + v[0]) < H * .12) : [v]; s.k = 0; s.first = v; s.stage = v; s.direct = v[0] <= Math.min(...s.solids.map(r => r.y), 1e9)
     }
     // the menu keeps its corner: a figure on that side comes down from below it
@@ -161,9 +162,7 @@ export function createWorld(canvas, { reduced = false } = {}) {
     const fc = f.cross ? faces(f.x, f.y) : null; f.ties = fc ? fc.cross.map(c => [Math.round(c[0]), Math.round(c[1])]) : []
     if (f.coil) { const c = f.coil, n = sp.o.length, L = [0]; for (let i = 1; i < n; i++) L.push(L[i - 1] + Math.hypot(sp.o[i][0] - sp.o[i - 1][0], sp.o[i][1] - sp.o[i - 1][1])); const at = t => L[clamp(Math.round(c.from + t * c.n), 0, n - 1)] / L[n - 1] * (N - NT - 1) + NT; c.at = at; c.i0 = at(0); f.per = 1 / c.turns; f.fields = [{ coil: 1 }] }
     else if (f.fields === 'net') { f.fields = fc.list.map((e, k) => ({ c: [SKY, RUST, WHITE, KHAKI, SKY, WHITE, RUST][k % 7], face: e.run })) }
-    else if (f.fields === 'loops') f.fields = fc.list.map((e, k) => ({ c: [RUST, MARI, WHITE][k % 3], face: e.run }))
-    else for (const p of f.fields) for (const e of p.parts) if (Array.isArray(e.l)) e.l = e.l.map(k => mix(f.key[k | 0], f.key[Math.min(f.key.length - 1, (k | 0) + 1)], k % 1))
-    if (s.id === 'contact') for (const e of fc.list) f.fields.push({ c: SKY, face: e.run })
+    else for (const p of f.front ? [...f.fields, f.front] : f.fields) for (const e of p.parts) if (Array.isArray(e.l)) e.l = e.l.map(k => mix(f.key[k | 0], f.key[Math.min(f.key.length - 1, (k | 0) + 1)], k % 1))
     // strings: each point is tied to the piece of line nearest to it
     f.str = f.strings.map((d, k) => { const o = resample(spline(d.P, 8).o, [], 46), tie = new Int16Array(46), wt = new Float64Array(46)
       for (let j = 0; j < 46; j++) { let m = 1e9; for (let i = 0; i < N; i += 2) { const h = Math.hypot(f.x[i] - o.x[j], f.y[i] - o.y[j]); if (h < m) { m = h; tie[j] = i } } wt[j] = d.w * Math.exp(-m / (H * .45)); const h = hand(o.x[j] + o.y[j], k * 3 + i) * (w0 ? 1 : .5); o.y[j] += h }
@@ -300,14 +299,15 @@ export function createWorld(canvas, { reduced = false } = {}) {
     if (A !== B) { for (let i = 1; i < 40; i++) { const x = -80 + (W + 160) * i / 40, w = Math.exp(-(((x - ball.x) / (W * .16)) ** 2)); seamV[i] += (-70 * seamD[i] + 2600 * (seamD[i - 1] + seamD[i + 1] - 2 * seamD[i]) - 5 * seamV[i] + w * 1100 - clamp(inp.vel || 0, -2600, 2600) * Math.sin(Math.PI * i / 40)) * dt } for (let i = 1; i < 40; i++) seamD[i] = clamp(seamD[i] + seamV[i] * dt, -H * .2, H * .2) }
     else { seamD.fill(0); seamV.fill(0) }
     if (e < 60 && !moving && !held && !P.down) { const d = 1 - dt * 3.2 * (1 - e / 90); for (let i = 0; i < N; i++) { vx[i] *= d; vy[i] *= d } ball.v *= d; for (const s of S[A].fig.str) for (let n = 0; n < 92; n++) s.v[n] *= d }
-    energy = e; const quiet = e < 2.2 && !moving && !held && !P.down && Math.abs(inp.vel || 0) < 1 && !(P.on && P.type !== 'touch' && lean > 0 && lean < 1); awake = quiet ? Math.max(0, awake - dt * 2.5) : 1
+    alone = moving || held || P.down || Math.abs(inp.vel || 0) > 1 || speed > 3 ? 0 : alone + dt; if (alone > 9 && e < 200) { const d = Math.max(0, 1 - dt * (alone - 8) * 3); for (let i = 0; i < N; i++) { vx[i] *= d; vy[i] *= d } ball.v *= d }
+    energy = e; const still = alone > 11; const quiet = (e < 2.2 || still) && !moving && !held && !P.down && Math.abs(inp.vel || 0) < 1 && !(P.on && P.type !== 'touch' && lean > 0 && lean < 1); awake = quiet ? Math.max(0, awake - dt * 2.5) : 1
     if (!awake) { vx.fill(0); vy.fill(0) }
     cost.step += (performance.now() - t0 - cost.step) * .01
   }
   const sFy = new Float64Array(N), sFq = new Float64Array(92)
   function solidsNow(inp) { const o = []; if (inp.front) return o; for (const k of A === B ? [A] : [A, B]) for (const r of S[k].solids) { const y = r.y - inp.scroll; if (y < H + 60 && y + r.h > -60) o.push([r.x, y, r.x + r.w, y + r.h]) } if (top0 || S[A].id !== 'home' || (A !== B && where.t > .45)) for (const r of fixed) o.push([r.x, r.y, r.x + r.w, r.y + r.h]); return o }
   function expel(i, boxes) { // words are solid: a point that gets into them goes back out on the side it belongs to
-    const m = lw * .5 + 16 + (Math.abs(i - ball.s) < 5 ? ball.r : 0), x = px[i], y = py[i], X = tx[i], Y = ty[i]
+    const m = lw * .5 + 16 + (Math.abs(i - ball.s) < 5 ? ball.r * .6 : 0), x = px[i], y = py[i], X = tx[i], Y = ty[i]
     for (const b of boxes) { const l = b[0] - m, r = b[2] + m, t = b[1] - m, o = b[3] + m; if (x > l && x < r && y > t && y < o) {
       const side = X <= l ? 0 : X >= r ? 1 : Y <= t ? 2 : Y >= o ? 3 : -1, k = side >= 0 ? side : [x - l, r - x, y - t, o - y].reduce((a, v, n, q) => v < q[a] ? n : a, 0)
       if (k < 2) { px[i] = k ? r : l; vx[i] *= Math.abs(vx[i]) < 200 ? 0 : -.25 } else { py[i] = k === 3 ? o : t; vy[i] *= Math.abs(vy[i]) < 200 ? 0 : -.25 } } }
@@ -400,9 +400,13 @@ export function createWorld(canvas, { reduced = false } = {}) {
     // the last word: whatever the line is up to, it passes behind the calm round the words and never through them
     if (!f) { g.save(); const m = 7; for (const b of solidsNow(inp)) but(() => g.rect(b[0] - m, b[1] - m, b[2] - b[0] + m * 2, b[3] - b[1] + m * 2)) }
     ribbon(0, N - 1); if (f) { vn = 0; const n = 70; for (let p = 0; p < 2; p++) for (let k = 0; k <= n; k++) { const q = p ? n - k : k, x = -60 + (W + 120) * q / n, i = q * 5; put(x, front(f, x) + (p ? 1 : -1) * lw / 2 * wide[i] * (1 + (p ? jr[i] : jl[i]))) } if (trace()) { g.fillStyle = INK; g.fill() } }
+    for (const i of A === B ? [A] : [A, B]) { const F = S[i].fig, q = F.front, up = i === B && A !== B; if (!q || (A !== B && away(q, i)) || (f && i === B)) continue
+      const [a, b] = q.parts[0].l, lim = f ? x => front(f, x) : x => where.Y + seamY(x); g.save(); if (A !== B && !release) { region(up ? lim : null, up ? null : lim); g.clip() }
+      field(q, i, 0); g.restore(); ribbon(Math.max(0, Math.floor(a) - 1), Math.min(N - 1, Math.ceil(b) + 1)) }
     drawBall(); if (!f) g.restore(); cost.draw += (performance.now() - t0 - cost.draw) * .05
   }
-  function drawBall() { const R = ball.r, O = k => { vn = 0; for (let i = 0; i < 22; i++) { const a = i / 22 * TAU, m = k * (1 + .035 * Math.sin(a * 2 + 1) + .022 * Math.sin(a * 5)); put(Math.cos(a) * m, Math.sin(a) * m) } trace(); g.fill() }; g.save(); g.translate(ball.x, ball.y); g.rotate(ball.a); g.fillStyle = INK; O(R + lw * .42); g.fillStyle = RUST; O(R); g.fillStyle = INK; g.beginPath(); g.ellipse(R * .42, -R * .12, R * .2, R * .26, .5, 0, TAU); g.fill(); g.restore() }
+  function drawBall() { const R = ball.r, O = k => { vn = 0; for (let i = 0; i < 22; i++) { const a = i / 22 * TAU, m = k * (1 + .035 * Math.sin(a * 2 + 1) + .022 * Math.sin(a * 5)); put(Math.cos(a) * m, Math.sin(a) * m) } trace(); g.fill() }; g.save(); g.translate(ball.x, ball.y); g.rotate(ball.a); g.fillStyle = INK; O(R + lw * .42); g.fillStyle = RUST; O(R); g.save(); g.clip(); const cut = [[-1.1, .30], [-.55, .12], [-.1, .20], [.4, .02], [1.1, .10]].map(p => [p[0] * R, p[1] * R]); g.beginPath(); g.moveTo(-R * 1.2, R * 1.3); for (const p of cut) g.lineTo(p[0], p[1]); g.lineTo(R * 1.2, R * 1.3); g.closePath(); g.fillStyle = KHAKI; g.fill()
+    vn = 0; const h = lw * .2; cut.forEach((p, k) => put(p[0], p[1] - h * (1 + .3 * Math.sin(k * 2.1)))); [...cut].reverse().forEach((p, k) => put(p[0], p[1] + h * (1 + .3 * Math.cos(k * 1.7)))); trace(); g.fillStyle = INK; g.fill(); g.restore(); g.restore() }
 
   /* ---------- the visitor ---------- */
   const wake = () => { awake = 1 }

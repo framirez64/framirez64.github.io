@@ -4,7 +4,8 @@ import { createPassage } from './passage.js'
 
 const STEP = 1 / 120
 const MAX_STEPS = 8
-const TAP = { move: 9, ms: 320, hold: 200 } // a touch that stays inside this is a press; anything else is a scroll
+const LEAN = 3.2 // how far everything leans towards a hand that waits, in the world's own units: 1 is barely visible
+const TAP = { move: 9, ms: 320, hold: 320 } // a finger that moves sooner than this scrolls; one that rests is holding, and may then stir the paint
 
 const html = document.documentElement
 const canvas = document.getElementById('world')
@@ -98,7 +99,7 @@ function read(dt) {
   p.sp = Math.hypot(p.vx, p.vy)
   p.held = p.down ? p.held + dt : 0
   p.still = p.on && p.sp < 40 ? p.still + dt : 0
-  p.lean = p.still > 0.4 && !p.down ? Math.min(1, p.lean + dt * 1.1) : Math.max(0, p.lean - dt * 7)
+  p.lean = p.still > 0.4 && !p.down ? Math.min(LEAN, p.lean + dt * 1.3) : Math.max(0, p.lean - dt * 9)
 }
 
 function advance(dt) {
@@ -124,7 +125,7 @@ function frame(t) {
     askCursor = false
     html.style.cursor = pointer.grabbed ? 'grabbing' : pointer.on && pointer.type === 'mouse' && !overWords && world.grab(pointer.x, pointer.y) ? 'grab' : ''
   }
-  const busy = passage.moving() || input.vel || pointer.down || pointer.sp || (pointer.on && pointer.type === 'mouse' && pointer.lean < 1)
+  const busy = passage.moving() || input.vel || pointer.down || pointer.sp || (pointer.on && pointer.type === 'mouse' && pointer.lean < LEAN)
   quiet = busy ? 0 : quiet + 1
   if (quiet > 20 && quiet % 10 === 0 && !world.state().awake) return
   raf = requestAnimationFrame(frame)
@@ -286,7 +287,7 @@ addEventListener('touchstart', e => {
   } else touch.timer = setTimeout(() => { if (touch) press(false) }, TAP.hold)
   wake()
 }, { passive: false })
-addEventListener('touchmove', e => { if (touch?.grabbed) e.preventDefault() }, { passive: false })
+addEventListener('touchmove', e => { if (touch && pointer.down && e.cancelable) e.preventDefault() }, { passive: false })
 addEventListener('touchend', () => { if (touch) endTouch(performance.now() - touch.at < TAP.ms) })
 addEventListener('touchcancel', () => { if (touch) endTouch(false) })
 function endTouch(tap) {
@@ -310,7 +311,7 @@ let again = 0
 function remeasure() {
   clearTimeout(again)
   again = setTimeout(() => {
-    if (passage.busy()) return remeasure()
+    if (passage.moving()) return remeasure() // the page may still be shaking from the strike
     // a section you landed on stays landed on when fonts or pictures arrive
     const i = stops.findIndex(y => Math.abs(y - scrollY) < 3)
     measure()
@@ -341,7 +342,7 @@ world.event('arrive', { id: ids[Math.round(input.at)], index: Math.round(input.a
 show()
 
 window.study = {
-  state: () => ({ ...world.state(), running: !!raf, passage: passage.state(), at: +input.at.toFixed(3), now, scroll: Math.round(scrollY) }),
+  state: () => ({ ...world.state(), ...(calm.matches && { awake: false }), running: !!raf, passage: passage.state(), at: +input.at.toFixed(3), now, scroll: Math.round(scrollY) }),
   /** For checking: stops the clock and moves it on by hand. `tick()` without a number lets it run again. */
   tick(seconds) {
     slowly = seconds !== undefined

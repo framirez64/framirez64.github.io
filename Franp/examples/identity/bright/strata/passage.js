@@ -20,6 +20,7 @@ const CRUSH = 46, CREEP = .13     // a footing's strength falls to a third in th
 const STIFF = 150                 // how hard the slabs are to push into each other, as a frequency
 const CELL = 16                   // the grid the break is planned on
 const OVER = 110                   // the slabs reach this far past the sides of the screen, so their ends don't show at once
+const SAG = 7                      // pixels the whole picture sinks while the break runs, before it gives
 const FIRST = .62, LATER = .95, HURRY = 2.4 // pace: the first slip of a visit, the ones after, and one that is in the way
 const SEEN = 'strata-slip-seen'
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x
@@ -30,7 +31,7 @@ function random(s) { return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s 
 
 /** The cheapest way over the grid from a start to wherever `done` says. Words cost a lot, so it goes round them if it can. */
 function route(cols, rows, cost, start, done) {
-  const n = cols * rows, best = new Float32Array(n).fill(1e9), prev = new Int32Array(n).fill(-1), heap = []
+  const n = cols * rows, best = new Float64Array(n).fill(1e9), prev = new Int32Array(n).fill(-1), heap = []
   const push = (c, i) => { let k = heap.length; heap.push([c, i]); while (k) { const p = k - 1 >> 1; if (heap[p][0] <= c) break; heap[k] = heap[p]; k = p } heap[k] = [c, i] }
   const pop = () => {
     const top = heap[0], end = heap.pop(); if (!heap.length) return top
@@ -56,14 +57,15 @@ function plan(W, H, x0, y0, solids, rand) {
   // it crosses the side with more room: downwards from a link high on the screen, upwards from one at the foot of it
   const low = y0 > H * .55, far = x0 > W / 2 ? -1 : 1, down = low ? -far : far, room = far < 0 ? x0 : W - x0
   const slope = clamp((low ? y0 - H * .2 : (H - y0) * .72) / Math.max(room, 1), .34, 1.15)
-  const cols = Math.ceil(W / CELL), rows = Math.ceil(H / CELL), cost = new Float32Array(cols * rows)
+  const cols = Math.ceil(W / CELL), rows = Math.ceil(H / CELL), cost = new Float64Array(cols * rows)
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     const x = (c + .5) * CELL, y = (r + .5) * CELL, off = (y - y0 - (x - x0) * down * slope) / Math.hypot(1, slope) / 130
     cost[r * cols + c] = 1 + off * off * .6 + rand() * .7
   }
+  // a cell counts as words if its middle is within 5 px of them, so a narrow gap between two lines stays open
   for (const s of solids) {
-    const a = Math.max(0, Math.floor((s.x - 10) / CELL)), b = Math.min(cols - 1, Math.floor((s.x + s.w + 10) / CELL)), c = Math.max(0, Math.floor((s.y - 6) / CELL)), d = Math.min(rows - 1, Math.floor((s.y + s.h + 6) / CELL))
-    for (let r = c; r <= d; r++) for (let q = a; q <= b; q++) cost[r * cols + q] += 45
+    const a = Math.max(0, Math.ceil((s.x - 5) / CELL - .5)), b = Math.min(cols - 1, Math.floor((s.x + s.w + 5) / CELL - .5)), c = Math.max(0, Math.ceil((s.y - 5) / CELL - .5)), d = Math.min(rows - 1, Math.floor((s.y + s.h + 5) / CELL - .5))
+    for (let r = c; r <= d; r++) for (let q = a; q <= b; q++) cost[r * cols + q] += 200
   }
   const start = clamp(y0 / CELL | 0, 0, rows - 1) * cols + clamp(x0 / CELL | 0, 0, cols - 1)
   const mid = i => [(i % cols + .5) * CELL, ((i / cols | 0) + .5) * CELL], inside = (x, y, m) => solids.some(s => x > s.x - m && x < s.x + s.w + m && y > s.y - m && y < s.y + s.h + m)
@@ -181,7 +183,8 @@ class Slip {
       const w = canvas.width, h = canvas.height, o = Math.round(OVER * scale), pic = document.createElement('canvas'); pic.width = w + 2 * o; pic.height = h; pic.style.cssText = `position:absolute;left:${-o / scale}px;top:0;width:${W + 2 * o / scale}px;height:${tall}px`
       const c = pic.getContext('2d'); c.drawImage(canvas, 0, 0, 2, h, 0, 0, o + 1, h); c.drawImage(canvas, w - 2, 0, 2, h, o + w - 1, 0, o + 1, h); c.drawImage(canvas, o, 0)
       c.translate(o, 0); c.scale(scale, scale); c.fillStyle = BLACK
-      el.append(pic, k ? old : old.cloneNode(true)); this.root.append(el)
+      const lip = document.createElement('div'); lip.style.cssText = `position:absolute;left:${-OVER}px;right:${-OVER}px;top:-14px;height:16px;background:${BLACK}` // its top edge, seen as it sags
+      el.append(lip, pic, k ? old : old.cloneNode(true)); this.root.append(el)
       return { el, c }
     })
     document.body.insertBefore(this.root, document.querySelector('[data-slip]') || null) // an older one is still in front
@@ -215,6 +218,7 @@ class Slip {
     const { upper, lower, plane } = shapes(this.points, this.W, this.H, this.rand)
     Object.assign(this, { upper, lower, plane, phase: 'fall' }); this.times.broke = this.real
     this.line(1e9)
+    upper.y = lower.y = SAG
     // the ground was under load: letting go throws the slabs apart a little
     const j = this.H * .09; upper.vx = plane.n[0] * j + plane.s[0] * j; upper.vy = plane.n[1] * j + plane.s[1] * j; lower.vy = j * .4
     const x = lower.outline.map(p => p[0]), a = Math.min(...x), b = Math.max(...x); this.feet = [a + (b - a) * .12, b - (b - a) * .12]
@@ -249,7 +253,7 @@ class Slip {
     this.slid += Math.abs((U.vx - L.vx) * S[0] + (U.vy - L.vy) * S[1]) * h
     // the lower slab's footings held both; they crush as they sink
     for (const f of this.feet) {
-      const rx = (f - L.cx) * cl, sink = L.y + rx * sl; push(L, rx, 0, 0, -(U.m + L.m) * g / 2 * .93 * Math.exp(-Math.max(0, sink) / CRUSH - this.since / CREEP) * (sink > -30))
+      const rx = (f - L.cx) * cl, sink = L.y - SAG + rx * sl; push(L, rx, 0, 0, -(U.m + L.m) * g / 2 * .93 * Math.exp(-Math.max(0, sink) / CRUSH - this.since / CREEP) * (sink > -30))
     }
     this.since += h; move(U, h, g); move(L, h, g)
     // the sides of the cut hold them in, loosely
@@ -288,7 +292,7 @@ class Slip {
   get clear() { return this.phase === 'break' ? 0 : this.phase === 'fall' ? clamp(Math.min(top(this.upper), top(this.lower)), 0, this.H) : this.H }
 
   draw() {
-    if (this.phase === 'break') this.line()
+    if (this.phase === 'break') { this.line(); this.slabs[1].el.style.transform = `translateY(${(SAG * clamp(this.progress / .16, 0, 1) ** 2).toFixed(2)}px)` }
     else if (this.phase === 'heal') this.root.style.opacity = this.tips.some(p => p.at > 0) ? '' : 0
     else if (this.phase === 'fall') for (const { el, body: b } of this.slabs) el.style.transform = `translate(${b.x.toFixed(1)}px,${b.y.toFixed(1)}px) rotate(${b.a.toFixed(4)}rad)`
   }

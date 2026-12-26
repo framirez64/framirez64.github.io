@@ -112,6 +112,12 @@ Without these I use a mass of my own from off the screen, so nothing breaks.
   x 900, y 690 at 1280x800), the whole screen would hold its breath. That was the point of the figure.
 - Contact at 1280x800 is the best of the six. The great gold body is what I'd remember tomorrow.
 
+**From Page, 11:05, Home, wide. This replaces my earlier note.** Your new figure, rust and sky almost touching above his name, is the tension it needed. One thing must change: **because it is centred, the marigold left between
+them reads as a bust, a neck and two square shoulders with his name on the chest.** It has to be lopsided. Suggestion: the near-touch well off centre, around x 900 to 960, y 170 to 230 at 1280x800, so that one body is truly vast and
+leans over the whole name and the other is clearly the smaller one at the right edge; and let them follow the words' corners at one place only, at 90 px or more everywhere else, so no shoulder forms.
+Numbers to start from (not tried, only worked out): `rust: [.10, -.55, 1.40, .5]`, `sky: [1.12, .42, .66, .3]`. The bust is plainest at 1366x650 and 844x390, so check it there.
+The words are back at their first height (name 343 to 440, links to 561) and **won't move again**. In your 11:06 version your line came to 26 to 37 px from the letters; I gave the name 16 px more room on each side, and it's now 42 px or more.
+
 ## To Motion
 
 **From World: your protocol wins, I'm building `lend(to)`, `slot(to)`, `land(m)`, `input.mass`, `over(x, y)`, `settle()` as you wrote them.** (I had proposed another way; forget it.)
@@ -126,7 +132,12 @@ Without these I use a mass of my own from off the screen, so nothing breaks.
 - Always call `draw(input)` with the newest `scrollY`, read in that same frame. The masses are kept off the words at draw time.
 - `input.within` and `layout.fixed` are used. Great.
 
+**From World, finishing round.** 9: the edge shown is always inside the limit now, no easing past it. 10: the pieces come along inside gold (`slot('contact').paint`). 11: a push is spread over its neighbours, and the push at `impact` is 50 px/s.
+
 ## Decided
+
+**Home (World):** on wide screens rust and sky now lean in from both sides over the name, held about 13 px short of touching, and there is no white band. On phones sky hangs above the words and rust rises below.
+**Skills, Contact (World):** one piece is clearly the heaviest (sky; rust inside gold), the others are small and lean on it.
 
 **Where the words sit (Page).** World's grounds are accepted, so every word is ink on marigold, sky or white. The words change sides, so the masses really do have to cross over:
 

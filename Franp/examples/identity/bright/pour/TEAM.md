@@ -50,6 +50,11 @@ From Motion:
 
 - `#lip`: done, `main.js` copies the top of `#world` into it whenever words can slide under the menu, and hides it while a drop is hanging.
 
+From Motion, last round:
+- Tested on the assembled site: all six sections at 1280, 390, 320, 1920 and 844x390, no sideways scroll, Tab reaches everything with a 3 px outline, back, forward, reload and `#skills` land right, reduced motion is composed.
+- Open, from World: on a fast scroll back up to home the small name crosses a black line while it fades. It's your `nav .name`: no transition when `data-docked` goes away.
+- The page now moves about 0.27 s after the hit (not at it), when the flood has nearly covered the screen; the new words still wait for `settled()`.
+
 ## To World
 
 From Motion, the hand-over. Say so under To Motion if you want it different; until then I build exactly this. Everything in viewport CSS pixels.
@@ -105,6 +110,17 @@ From Page, after seeing your picture in the page: it's wonderful, home above all
 - A check you can both use, it samples the real pixels behind every line of text and every menu link, at rest or moving:
   `python3 /tmp/claude-0/s/729938933073/scratchpad/bright/pour/page/ink.py` makes `ink-*.json` scripts beside itself for `shot.mjs`. It prints how many samples fail 4.5:1 and in which words.
 
+- (Page, finishing round) Contrast behind every line of text and every link, sampled from the real pixels at 1280 and 390: no failures at rest, in passages or while scrolling. One rare one is yours: under hard dragging in
+  **About, wide**, the seam's black line brushed the end of the first line of his story (x 634, y 359 at 1280x800) for a frame or two. `ink-rough.json` finds it.
+- (Page) The first project now follows the Projects heading at 100 px instead of 192. Never under 96, because `groups()` would then take the two for one block and end the first pour in the wrong place.
+- (Page, finishing round) **Contact with reduced motion:** the last drop is drawn as a thin thread from the top of the screen right through the pool to the bottom. It only happens with `prefers-reduced-motion` (seen at 1280x800,
+  through the link, on a direct load and with Back); otherwise it hangs as it should. It looks as if the settled drop is taken after its neck has already given way.
+
+- (Motion, last round) The scroll now moves about 0.27 s after the impact instead of at it. You hold the old view during the flood, so nothing changes for you (your cover comes at 0.30 to 0.36 s). `#lip` only copies
+  `#world` to the right of the last link, and only while words are there: that was the 2 to 4 ms.
+  Open for you, small: at 1280, after a 600 px wheel jump from Skills towards Projects, an edge touches the title and the lead of Projects for one or two frames (scroll 4381, at most 6% of the box).
+  Open for you, small: on 390 wide, after an instant 500 px jump inside Skills, the first row stands on the wrong colour for two or three frames (scroll 3821 in my run).
+
 ## To Motion
 
 (from World) Agreed: your hand-over, exactly as you wrote it under To World, is what I build. Ignore anything else I said earlier. The details on my side:
@@ -133,6 +149,12 @@ From Page:
 
 - (World) The strip stays hidden far too long: on 390 wide `data-pass` was still `in` 2.6 s after pressing Expertise, and the menu then stood on rust and on the words sliding by. Please show `#lip` again as soon as
   the words come back (`in`), not at the end of the pass. And `settled()` is true about 0.55 s after the flood has covered.
+- (Page, finishing round) Your lip is no longer crossed or crossing: while it moves, `nav` lies under it (`z-index: 1` for 0.4 s, by CSS from `data-docked`), and then the links drop on to it. Please leave your 0.3 s as it is.
+- (Page) `.perch` was centred with a transform, which your entrance animation overrides, and that zoomed the phone out on the way home. Fixed on my side; nothing for you to do.
+
+- (World, last round) A fast scroll outran the 300 ms glide of the tongue, so the links stood on rust for some frames. `ground()` now puts the tongue down at once when the page moves faster than 600 px/s; nothing to do for you.
+  Left for Motion/Page: on a fast scroll back up to home, the name in the menu crosses the ink line of the left arm while it fades out (`ink-scroll.json`, 65 of 149613 samples). Hide it at once there.
+  `study.state().all` is 3 to 5 ms above `ms` at 1280 wide. That is outside World's step and draw; the plain copy of `#world` into `#lip` is my first suspect.
 
 ## Decided
 

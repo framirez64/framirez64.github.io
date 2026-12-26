@@ -73,7 +73,8 @@ function address() { if (location.hash.slice(1) !== now && !(now === ids[0] && !
 
 // ---- the words have weight too: a hard landing jolts them, and they settle -------------------
 
-const jolt = { y: 0, v: 0 }
+// The menu is the bed everything comes down on, so it takes the blow too: down only, as nothing lies under it to lift it.
+const jolt = { y: 0, v: 0 }, bed = nav && getComputedStyle(nav).position === 'fixed' ? nav : null
 function kick(v) { if (!calm.matches) { jolt.v = clamp(jolt.v + v, -420, 420); wake() } }
 function settle(dt) {
   if (!jolt.y && !jolt.v) return
@@ -104,6 +105,7 @@ function frame(t) {
   if (n) seen = y
   if (went && !passage.going) { address(); remember() }
   main.style.transform = jolt.y ? `translateY(${jolt.y.toFixed(2)}px)` : ''
+  if (bed) bed.style.transform = jolt.y > .1 ? `translateY(${(jolt.y * .8).toFixed(2)}px)` : ''
   input.scroll = y; input.at = where(y) // the words are where the browser has them now
   world.draw(input); passage.draw()
   if (busy > 0 || pointer.down || passage.going || input.vel || jolt.y || jolt.v || world.state().awake) { if (!document.hidden) raf = requestAnimationFrame(frame) }
@@ -174,13 +176,17 @@ function track(e) {
 }
 const spotNow = () => ({ x: pointer.x, y: pointer.y, vx: pointer.vx, vy: pointer.vy, held: pointer.held, type: pointer.type })
 
-function press(x, y) {
-  pointer.down = true; pointer.held = 0; hand.x = pointer.x = x; hand.y = pointer.y = y
-  world.event('press', spotNow())
+const RESTED = 170 // milliseconds
+function take(x, y) {
   holding = !!world.grab(x, y)
   if (holding) { root.dataset.holding = ''; world.event('grab', spotNow()) }
   wake()
   return holding
+}
+function press(x, y, grab = true) {
+  pointer.down = true; pointer.held = 0; hand.x = pointer.x = x; hand.y = pointer.y = y
+  world.event('press', spotNow())
+  if (grab) take(x, y); else wake()
 }
 function release() {
   if (!pointer.down) return
@@ -202,12 +208,22 @@ addEventListener('pointerdown', e => {
 })
 // a drag on the picture shouldn't select the words around it
 addEventListener('mousedown', e => { if (pointer.down && !calm.matches) { e.preventDefault(); getSelection()?.removeAllRanges(); document.activeElement?.blur?.() } })
+// A finger that swipes scrolls. One that rests first, or goes sideways, takes hold.
+let finger = null
 addEventListener('touchstart', e => {
   if (calm.matches || !ready) return
-  if (e.touches.length > 1) return release()
+  if (e.touches.length > 1) { finger = null; return release() }
   if (words(e.target)) return
-  const t = e.touches[0]; pointer.on = true; pointer.type = 'touch'
-  if (press(t.clientX, t.clientY) && e.cancelable) e.preventDefault()
+  const t = e.touches[0]; finger = { x: t.clientX, y: t.clientY, t: e.timeStamp }
+  pointer.on = true; pointer.type = 'touch'; press(t.clientX, t.clientY, false)
+}, { passive: true })
+addEventListener('touchmove', e => {
+  if (holding) { if (e.cancelable) e.preventDefault(); return }
+  passage?.hurry()
+  if (!finger || !pointer.down || e.touches.length > 1) return
+  const t = e.touches[0], dx = Math.abs(t.clientX - finger.x), dy = Math.abs(t.clientY - finger.y), f = finger; if (dx + dy < 3) return
+  finger = null
+  if (e.cancelable && (e.timeStamp - f.t > RESTED || dx > dy * 1.3) && take(f.x, f.y)) e.preventDefault()
 }, { passive: false })
 addEventListener('pointerup', e => { if (e.isPrimary) release() })
 addEventListener('pointercancel', e => { if (e.isPrimary) release() })
@@ -216,7 +232,6 @@ document.addEventListener('pointerleave', () => { pointer.on = false; pointer.vx
 addEventListener('blur', release)
 addEventListener('contextmenu', e => { if (holding) e.preventDefault() })
 addEventListener('wheel', () => passage?.hurry(), { passive: true })
-addEventListener('touchmove', () => passage?.hurry(), { passive: true })
 addEventListener('keydown', e => {
   if (e.key === 'Escape') { if (passage?.going) passage.escape(); else release() }
   else if (/^(Arrow(Up|Down)|Page(Up|Down)|Home|End| )$/.test(e.key)) passage?.hurry()

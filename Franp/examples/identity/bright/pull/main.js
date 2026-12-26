@@ -155,7 +155,7 @@ addEventListener('wheel', () => { if (passage.active) passage.release(); wake() 
 addEventListener('keydown', e => { if (e.key === 'Escape' && passage.active) passage.release(); wake() })
 
 /* ---------- the visitor's hand ---------- */
-let held = false, waiting = 0, pressed = false, lastMove = 0, id0 = null
+let held = false, maybe = null, waiting = 0, pressed = false, lastMove = 0, id0 = null
 const free = t => !t?.closest?.('a, button, input, summary, [data-solid], nav')   // the words keep their own behaviour
 const grabs = (x, y) => { try { return !!world?.grab?.(x, y) } catch (e) { console.error(e); return false } }
 function press() { clearTimeout(waiting); waiting = 0; if (pressed) return; pressed = true; pointer.down = true; pointer.held = 0; tell('press', { x: pointer.x, y: pointer.y }) }
@@ -172,6 +172,7 @@ function move(e) {
   pointer.on = true; pointer.type = e.pointerType || 'mouse'; pointer.x = e.clientX; pointer.y = e.clientY
 }
 function letGo(e) {
+  maybe = null
   if (waiting) { if (e?.type === 'pointerup') press(); clearTimeout(waiting); waiting = 0 }   // a tap is a press and a release at once
   if (pressed || held) tell('release', { x: pointer.x, y: pointer.y, vx: pointer.vx, vy: pointer.vy, held: pointer.held })
   pressed = held = false; pointer.down = false; id0 = null; cursor('')
@@ -188,13 +189,26 @@ addEventListener('pointerdown', e => {
   if (e.pointerType === 'mouse' && e.button) return
   pointer.on = pointer.on && e.pointerType === 'mouse'; move(e); wake(); id0 = e.pointerId
   if (passage.active && e.pointerType !== 'mouse' && !e.target.closest?.('a[href^="#"]')) passage.release()
-  if (!passage.active && free(e.target) && grabs(e.clientX, e.clientY)) { held = true; press(); tell('grab', { x: e.clientX, y: e.clientY }); cursor('held') }
-  else if (e.pointerType === 'mouse') press()
-  else waiting = setTimeout(press, 110)              // a finger that is about to scroll isn't pressing
+  if (e.pointerType === 'mouse') { if (!hold(e)) press(); return }
+  maybe = { x: e.clientX, y: e.clientY, target: e.target }
+  waiting = setTimeout(() => { if (!hold()) press() }, 150)   // a finger that is about to scroll neither presses nor takes hold
 })
+/** Take hold of the mass under the pointer, if there is one. */
+function hold(e = pointer) {
+  const target = e.target ?? maybe?.target; maybe = null
+  if (held || passage.active || !free(target) || !grabs(pointer.x, pointer.y)) return false
+  held = true; press(); tell('grab', { x: pointer.x, y: pointer.y }); cursor('held'); return true
+}
+// Fingers: a swipe up or down always scrolls, wherever it starts. Resting on a mass, or pulling it sideways, takes hold of it; sideways over the ground is a sweep.
+root.style.touchAction = 'pan-y pinch-zoom'
 addEventListener('mousedown', e => { if (held) e.preventDefault() })                                   // no text selection while dragging a mass
-addEventListener('touchstart', e => { if (held && e.cancelable) e.preventDefault() }, { passive: false }) // and no scrolling
-addEventListener('touchmove', e => { if (held && e.cancelable) e.preventDefault() }, { passive: false })
+addEventListener('touchmove', e => {
+  if (maybe && e.touches.length === 1) {
+    const dx = Math.abs(e.touches[0].clientX - maybe.x), dy = Math.abs(e.touches[0].clientY - maybe.y)
+    if (dy > 6 && dy >= dx) { maybe = null; clearTimeout(waiting); waiting = 0 } else if (dx > 6) hold()
+  }
+  if (held && e.cancelable) e.preventDefault()
+}, { passive: false })
 addEventListener('contextmenu', e => { if (held) e.preventDefault() })
 addEventListener('pointerup', e => { if (e.pointerId === id0) letGo(e) })
 addEventListener('pointercancel', e => { if (e.pointerId === id0) letGo(e) })

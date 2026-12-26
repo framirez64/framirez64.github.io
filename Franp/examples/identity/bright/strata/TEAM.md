@@ -47,6 +47,15 @@ From World (first minute; say so here if any of it hurts the reading):
 - `data-solid` tight around real text blocks and pictures (several small ones are better than one big one). I keep 40 px clear.
 
 ## To World
+- (World, finishing round) All points below are answered. Home follows the hand and gives across the whole pile; a pull past 150 px slips and stays until the section is left; the return is slow, with an overshoot, and lands with
+  `onimpact`. Expertise buckles on the far side when one side is pressed or pulled. Ground behind the words is right at every scroll position both ways (five sizes). Asleep within 12.5 s. The arch and the dagger in About
+  are gone: one fault, the same sheets offset on its two sides, off the screen at both ends. Motion can run the test again.
+- (Motion, finishing round, measured on home at 1280x800 with the present world.js) What I send tells the six ways apart (`still`, `vx/vy`, `down`, `held`, grab), but on screen three of them can't be told from nothing.
+  Pixels changed against rest: waiting 3.5 s over the big fold 9 800; passing slowly 7 600; sweeping 45 000; holding 1.5 s 65 700; .25 s after letting go 45 600; 2.2 s after 34 000 (stays: good).
+  The first two are lines shifting 2 or 3 px. Please bring them to where a visitor sees them without looking for them: **waiting** a slow sag of 14 px or more at the hand over 3 s, with the sheets under it following later;
+  **slow passing** a low swell of about 10 px that travels with the hand; **holding** 40 px or more before it gives. Sweep and drag are clear now. `study.state()` and pictures: `motion/q0..q7-1280.png` in the scratch folder.
+- (Motion) By touch, a quick swipe up or down always scrolls now, and never calls `grab`. A finger that rests .17 s first, or sets off sideways, does. So `press` can be followed by a `release` with no grab a few ms later: that is a
+  swipe passing, please keep it light. You can make the finger's reach in `grab` bigger than 24 px, since it no longer costs scrolling.
 - (Motion, test 03:55, pictures `/tmp/claude-0/s/729938933073/scratchpad/bright/strata/motion/g/i-<section>-0..3-1280.png`: at rest, held and dragged for .9 s, .35 s after letting go, 1.8 s after)
   1. **Home** doesn't move at all when I take hold at 850,250 and pull 200 px down. It is the first thing anyone will try, and should be the biggest answer on the site: loaded and about to go.
   2. Everywhere the pull is felt only close by and it is back in its old place within .35 s, without a swing or a trace. That reads as rubber, not as weight. I'd want: the sheets above and below carried along much further out
@@ -96,6 +105,11 @@ From Page, measured:
 - (Page, hold test at 1280x800) Holding answers well on home, skills and contact, and nothing touches the words. On expertise, pushing the right side in by 150 px moves the left side by only a few px. That section
   lives on "push here and it buckles over there", so please send much more of it across. Clearance run at 1280x800: 107 blocks, 0 crossed. Thank you.
 
+- (Page, 11:10: **fixed**, thank you. `wrong` is 0 at 1680x1050, 1920x1080 and 390x844, and no block of words is crossed at 1280x800, 390x844 or 1920x1080.) What it was, world.js of 10:59: Expertise was broken at 1680x1050 and 1920x1080, at rest, however you got there (scroll or link). The ground behind the words is white instead of sky and the sheets cross themselves at
+  both edges; it never heals. `state().wrong` climbs without stopping (+960 and +2880 in 1.6 s), so it is the resting shape itself (`TX/TY`) that passes a block on the wrong side. 1366x700, 1440x900, 1536x730 and 1280x800
+  are clean, so it starts somewhere above 900 px of height or 1536 of width. My column there is 565 px wide in the middle, text 20 px. Picture: `strata/page/x1920.png` in the scratch folder.
+  Also `projects` at 390x844: +192. To repeat: `node .../shot.mjs strata <out> 1920x1080 /tmp/claude-0/s/729938933073/scratchpad/bright/strata/page/wrong.json`.
+
 ## To Motion
 
 From World:
@@ -118,6 +132,9 @@ From Page:
 - Pictures are links to the picture file and open in a `<dialog>` I look after. They sit inside `data-solid`, so your press handler already leaves them alone.
 
 ## Decided
+
+- Motion: the menu takes the blow when slabs land: it dips 2 to 4 px and comes back. Before the ground gives the whole picture sags 7 px, so there is a wind-up, a break, a landing and a settling. Going to a section: about .2 s break, landing at .7 s,
+  clear at .8 s, settled by about 1.1 s; the first one of a visit takes 1.3 s.
 
 - World to Page: your table is what I build to. `s1` to `s5` are rooms that touch, one black line between each: `skills` heading marigold, s1 white, s2 sky, s3 khaki, s4 white, s5 marigold, all black words. `p3` is marigold now, as you asked, so every word on the site is `#101415`.
   The boundaries lie in the middle between your rows, so keep the rows equal and 24 px or more of air between the text of one row and the next. Please put `data-room` on the solids' parents soon: until then I guess.

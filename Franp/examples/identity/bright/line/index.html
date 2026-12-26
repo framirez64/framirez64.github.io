@@ -111,9 +111,9 @@
       <p class="ask">What if an assistant planned around your goals?</p>
       <div class="pictures four">
         <a href="../shared/img/eidolon-4.webp"><span class="tall"><img src="../shared/img/eidolon-4.webp" width="624" height="1018" alt="Meal ideas the assistant made: Greek salad and lentil soup, each with its ingredients and what it is good for."></span></a>
-        <a href="../shared/img/eidolon-1.webp"><span class="signin"><img src="../shared/img/eidolon-1.webp" width="1200" height="635" alt="The sign-in page: one field for a username or secret key, and no email or password."></span></a>
-        <a href="../shared/img/eidolon-2.webp"><span class="menu"><img src="../shared/img/eidolon-2.webp" width="1200" height="604" alt="The first page, with its side menu open and buttons for daily plans, meals, sleep cycles, emotions, library and notes."></span></a>
         <a href="../shared/img/eidolon-3.webp"><span class="library"><img src="../shared/img/eidolon-3.webp" width="1200" height="564" alt="My Library: a place to upload a PDF, with one programming book already in it."></span></a>
+        <a href="../shared/img/eidolon-1.webp"><span class="signin"><img src="../shared/img/eidolon-1.webp" width="1200" height="635" alt="The sign-in page: one field for a username or secret key, and no email or password."></span></a>
+        <a href="../shared/img/eidolon-2.webp"><span class="menu"><img src="../shared/img/eidolon-2.webp" width="1200" height="604" alt="The side menu, open over the first page, with Edit Profile and Sign Out."></span></a>
       </div>
       <p>An AI assistant that makes daily plans and meals from your goals, interests and hobbies, and helps you track sleep and mood. There's no email or phone number attached to an account: you sign in with a private key that only you hold. A personal library lets you upload what you're reading and open it anywhere. Note-taking is in development.</p>
       <p class="made"><b>Built with</b> React, Vite, Firebase, Google Gemini, NOSTR and Figma. Still being worked on.</p>
@@ -170,10 +170,12 @@
     var links = document.querySelectorAll('nav a'), first = document.querySelector('#home .links'), bar = document.querySelector('meta[name="theme-color"]')
     function follow() {
       links.forEach(function (a) { if (a.hash === '#' + h.dataset.now) a.setAttribute('aria-current', 'location'); else a.removeAttribute('aria-current') })
-      first.inert = h.dataset.now !== 'home'
+      first.inert = !!h.dataset.now && h.dataset.now !== 'home'
       bar.content = h.dataset.now === 'home' ? '#f8b51e' : '#101415'
     }
     new MutationObserver(follow).observe(h, { attributes: true, attributeFilter: ['data-now'] }); follow()
+    // If the painting never starts, the page stands on its own: flat grounds, and the menu always there.
+    addEventListener('load', function () { setTimeout(function () { if (!window.study) h.removeAttribute('data-now') }, 1500) })
   })(document.documentElement)
 
   // A picture's frame is the line's black. Pressed, the black runs out over the whole screen with the picture in it; closed, it runs back.

@@ -49,7 +49,7 @@ export function createPassage({ canvas, world, input, tell }) {
     if (run) return again({ id, link, x, y, jump })
     size()
     const lent = dress(safe(() => world?.lend?.(id))), mine = lent ? null : own(x), body = lent ?? mine.from
-    const m = { x: body.x, y: body.y, z: 1, vx: body.vx || 0, vy: body.vy || 0, vz: 0, a: body.angle, w: body.spin || 0, e: 0, ve: 0, dir: 0, f: 0, vf: 0 }
+    const m = { x: body.x, y: body.y, z: 1, vx: body.vx || 0, vy: body.vy || 0, vz: 0, a: body.angle, w: body.spin || 0, e: 0, ve: 0, dir: 0, f: 0, vf: 0, ux: 0, uy: 0 }
     run = {
       id, from, jump, link, lx: x, ly: y, body, lent: !!lent, mine, m, phase: 'pull', time: 0, since: 0, t: 0, pace: seen ? 1.12 : .86, turn: 1,
       home: { x: body.x, y: body.y, a: body.angle }, ground: cloth(body, lent ? rest(id) : null), tug: { x: 0, y: 0, vx: 0, vy: 0 },
@@ -113,6 +113,7 @@ export function createPassage({ canvas, world, input, tell }) {
     if (speed > 40) m.dir = near(m.dir * 2, Math.atan2(m.vy, m.vx) * 2) / 2
     const loose = r.phase === 'pull' ? 1 : clamp((1 - m.z) / .22, 0, 1)
     m.vf += ((loose - m.f) * 700 - 2 * (r.phase === 'pull' ? .6 : 1) * 26.5 * m.vf) * dt; m.f += m.vf * dt
+    { const g = Math.min(1, speed / 900) * (1 - Math.exp(-dt * 16)); m.ux += (m.vx / (speed || 1) - m.ux) * g; m.uy += (m.vy / (speed || 1) - m.uy) * g }   // the way it is going, kept when it slows
     // the ground: each point hauled by the one before
     let px = m.x, py = m.y, ps = 1 / m.z, pa = m.a
     for (let i = 0; i < TRAIL; i++) {
@@ -140,7 +141,7 @@ export function createPassage({ canvas, world, input, tell }) {
   }
   /** The screen is hidden: the page changes underneath, and the mass takes the shape it has over there. */
   function cross(r) {
-    loosen(); r.link = null; r.phase = 'leave'; r.since = 0; r.jumped = r.id
+    loosen(); r.link = null; r.phase = 'leave'; r.since = 0; r.jumped = r.id; r.swapped = false
     r.jump(); if (run !== r) return
     const other = r.lent && rest(r.id)?.fill !== r.body.fill && relay(r)
     tell('impact', { to: r.id, x: r.m.x, y: r.m.y, vx: r.m.vx, vy: r.m.vy })
@@ -157,9 +158,9 @@ export function createPassage({ canvas, world, input, tell }) {
     safe(() => world.land({ x: m.x, y: m.y, angle: m.a, vx: 0, vy: 0, spin: 0, r: Float64Array.from(form(r)) }))
     const b = dress(safe(() => world.lend(r.id))); if (!b) { r.lent = false; r.mine = own(r.lx); r.body = r.mine.from; return true }
     const to = rest(r.id) ?? b, side = to.x > W / 2 ? -1 : 1, z = .7, k = Math.max(W, H) * 1.5 / b.size
-    r.body = b; r.ground = was.fill
+    r.body = b; r.ground = was.fill; r.swapped = true
     for (const c of r.trail) Object.assign(c, { x: W / 2, y: H / 2, s: k, a: m.a, vx: 0, vy: 0, vs: 0, va: 0 })
-    Object.assign(m, { x: W / 2 + side * (W / 2 + b.size / z * 1.1), y: mix(H / 2, to.y, .5), z, vx: -side * W * 2.2, vy: 0, vz: 0, a: b.angle, w: 0, e: 0, ve: 0, f: 1, vf: 0 })
+    Object.assign(m, { x: W / 2 + side * (W / 2 + b.size / z * 1.1), y: mix(H / 2, to.y, .5), z, vx: -side * W * 2.2, vy: 0, vz: 0, a: b.angle, w: 0, e: 0, ve: 0, f: 1, vf: 0, ux: -side, uy: 0 })
     return true
   }
   function land(r) {
@@ -203,7 +204,9 @@ export function createPassage({ canvas, world, input, tell }) {
   function sheet(r) {                               // what is stretched between the mass and the points that follow it
     cloud.length = 0; const m = r.m, now = form(r)
     place(now, m.x, m.y, .8 / m.z, m.a, m.e, m.dir)
-    for (const c of r.trail) place(now, c.x, c.y, .96 * c.s, c.a, 0, 0)
+    // it hangs behind: where the sheet is larger than the mass, all that is over lies on the far side, a crescent and never a ring
+    const u = Math.hypot(m.ux, m.uy) || 1, back = r.phase === 'pull' ? 0 : 1.4 * clamp(r.since / (r.swapped ? .4 : .12), 0, 1)
+    for (const c of r.trail) { const d = back * r.body.size * Math.max(0, c.s - 1 / m.z); place(now, c.x - m.ux / u * d, c.y - m.uy / u * d, .96 * c.s, c.a, 0, 0) }
     cloud.sort((p, q) => p[0] - q[0] || p[1] - q[1])
     const turn = (o, p, q) => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]), lo = [], hi = []
     for (const p of cloud) { while (lo.length > 1 && turn(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p) }

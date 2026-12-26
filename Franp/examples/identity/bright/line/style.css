@@ -122,7 +122,8 @@ html[data-now="home"] nav { visibility: hidden; }
 .pictures .tall img { position: absolute; left: 0; top: 9px; height: 100%; object-fit: cover; object-position: 0 0; }
 .signin, .menu, .library { aspect-ratio: 1.8; }
 .signin img, .menu img, .library img { position: absolute; width: 272.7%; left: -86.4%; top: -16.4%; }
-.menu img { left: -82%; top: -9%; }
+/* The rest of this one is dimmed, so it comes last and shows only the menu that dims it. */
+.menu img { width: 363%; left: 5px; top: 5px; }
 .library img { left: -85.7%; top: -21%; }
 
 /* The whole picture, on a field of the same black. */
@@ -219,8 +220,8 @@ figcaption { flex: none; max-width: 38rem; text-align: center; text-wrap: balanc
     background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 9' preserveAspectRatio='none'%3E%3Cpath d='M0 0H400V4C386 7 371 7.6 352 6 331 4.2 312 2.6 288 3.4 262 4.3 247 7.8 221 8 196 8.2 178 4.6 151 4.2 127 3.8 109 6.4 84 6.2 58 6 47 2.8 26 3 14 3.2 8 4.6 0 5.6Z' fill='%23101415'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
   }
   nav ul { display: flex; flex-wrap: wrap; justify-content: space-between; }
-  nav a { font-size: clamp(.75rem, 3.6vw, .9375rem); line-height: 24px; padding: 13px 0; --under: 11px; }
-  nav a:focus-visible { outline-color: var(--marigold); outline-offset: -6px; }
+  nav a { font-size: clamp(.75rem, 3.6vw, .9375rem); line-height: 24px; margin: 0 -5px; padding: 13px 5px; background-origin: content-box; --under: -2px; }
+  nav a:focus-visible { outline-color: var(--marigold); outline-offset: -4px; }
   .full { display: none; }
 
   section { padding: calc(var(--band) + 44px) max(var(--side), env(safe-area-inset-right)) 90px max(var(--side), env(safe-area-inset-left)); }

@@ -101,9 +101,9 @@
     </div>
     <ul class="shots" data-solid>
       <li><a href="../shared/img/eidolon-4.webp"><img src="../shared/img/eidolon-4.webp" width="624" height="1018" fetchpriority="low" decoding="async" alt="Eidolon’s assistant page with meal ideas: a Greek salad, a lentil soup and a baked salmon, each with its ingredients."></a></li>
-      <li><a href="../shared/img/eidolon-1.webp"><img src="../shared/img/eidolon-1.webp" width="1200" height="635" fetchpriority="low" decoding="async" alt="Eidolon’s sign-in page: one field for a username or secret key, and a button to create an account."></a></li>
-      <li><a href="../shared/img/eidolon-2.webp"><img src="../shared/img/eidolon-2.webp" width="1200" height="604" fetchpriority="low" decoding="async" alt="The assistant’s start page with its side menu open, and buttons for a daily plan, meals, sleep, emotions, the library and notes."></a></li>
-      <li><a href="../shared/img/eidolon-3.webp"><img src="../shared/img/eidolon-3.webp" width="1200" height="564" fetchpriority="low" decoding="async" alt="Eidolon’s library page: a box for uploading a PDF, and one book already in the library."></a></li>
+      <li><a href="../shared/img/eidolon-1.webp"><span class="part" style="--z:3.5;--x:.501;--y:.236"><img src="../shared/img/eidolon-1.webp" width="1200" height="635" fetchpriority="low" decoding="async" alt="Eidolon’s sign-in page: one field for a username or secret key, and a button to create an account."></span></a></li>
+      <li><a href="../shared/img/eidolon-3.webp"><span class="part" style="--z:2.3;--x:.4975;--y:.3"><img src="../shared/img/eidolon-3.webp" width="1200" height="564" fetchpriority="low" decoding="async" alt="Eidolon’s library page: a box for uploading a PDF, and one book already in the library."></span></a></li>
+      <li><a href="../shared/img/eidolon-2.webp"><span class="part top" style="--z:1.5;--x:.334"><img src="../shared/img/eidolon-2.webp" width="1200" height="604" fetchpriority="low" decoding="async" alt="The assistant’s start page with its side menu open, and buttons for a daily plan, meals, sleep, emotions, the library and notes."></span></a></li>
     </ul>
   </article>
 
@@ -162,8 +162,8 @@
   const show = n => {
     i = (n + set.length) % set.length
     const from = set[i].querySelector('img')
-    big.src = set[i].href; big.alt = from.alt; big.width = from.width; big.height = from.height
-    big.style.setProperty('--ratio', from.getAttribute('width') / from.getAttribute('height'))
+    big.src = set[i].href; big.alt = from.alt
+    for (const k of ['width', 'height']) big.setAttribute(k, from.getAttribute(k))
     for (const b of steps) b.hidden = set.length < 2
   }
   document.addEventListener('click', e => {

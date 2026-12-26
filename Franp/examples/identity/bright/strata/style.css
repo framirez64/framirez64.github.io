@@ -93,7 +93,11 @@ section .shots{display:grid;gap:14px 12px;width:100%;margin-top:1.9em}
 .shots a{cursor:zoom-in}
 @media(hover:hover) and (pointer:fine){.shots a:hover::before{inset:-4px}}
 .shots img{position:relative;width:100%;height:100%;object-fit:cover}
-#p1 .shots{grid-template-columns:278fr 288fr}
+/* a tile that shows only the part of the screen that says something; pressed, it opens whole */
+.shots .part{display:block;position:relative;height:100%;overflow:hidden;background:var(--white)}
+.shots .part img{position:absolute;left:50%;top:50%;width:calc(var(--z)*100%);height:auto;max-width:none;transform:translate(calc(var(--x)*-100%),calc(var(--y)*-100%))}
+.shots .top img{top:0;transform:translateX(calc(var(--x)*-100%))}
+#p1 .shots{grid-template-columns:278fr 288fr;grid-template-rows:repeat(3,minmax(0,1fr))}
 #p1 li:first-child{grid-row:span 3}
 #p2 .shots{grid-template-columns:1.259fr .8874fr}
 
@@ -145,7 +149,7 @@ section .shots{display:grid;gap:14px 12px;width:100%;margin-top:1.9em}
   .beds>div{grid-template-columns:1fr;min-height:0;padding:1.9em 0}
   #contact{--top:calc(12*var(--vh))}
 }
-@media(max-width:600px){#contact .also{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,6.9em),1fr));gap:.1em .8em;max-width:18em}}
+@media(max-width:600px){#contact .also{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,6.9em),1fr));gap:.1em .8em;max-width:min(100%,18em)}}
 @media(max-width:380px){#menu{padding-inline:12px}#menu ul{margin:0 -3px}#menu a{padding:0 3px;font-size:.8125rem}}
 /* very large text on a phone: the links keep to one row and slide */
 @media(max-width:19.9em){#menu ul{overflow-x:auto;scrollbar-width:none}}

@@ -48,51 +48,53 @@ const SCENE = [0, 1, 2, 3, 3, 3, 3, 3, 3, 4, 5, 6, 7], LAST = 7;      // the pic
 // for every picture a group is seen in, a few guide boundaries as shares of the screen, [where between first and last, points].
 const TOP = SKY;
 const PILE = [
-  { col: [WHITE, INK, RUST, INK, GOLD],      line: [10, 8, 8, 8, 8], mark: [0, 0, 1, 0, 0] },   // over home
-  { col: [INK, SKY, RUST, INK, WHITE],       line: [8, 8, 11, 8, 8], mark: [0, 1, 0, 0, 0] },  // home to about
-  { col: [RUST, GOLD, INK, WHITE, RUST, SKY], line: [10, 9, 8, 8, 9, 13], mark: [0, 0, 0, 0, 0, 0] }, // about to expertise
-  { col: [INK, RUST, WHITE, GOLD],           line: [8, 8, 10, 14], mark: [0, 1, 0, 0] },       // expertise to skills
-  { col: [WHITE, SKY, KHAKI, WHITE, GOLD],   line: [12, 10, 12, 9, 12], mark: [0, 0, 0, 0, 0], rows: true }, // the five beds of skills
-  { col: [INK, RUST, SKY, WHITE],            line: [8, 8, 10, 13], mark: [0, 0, 1, 0] },       // skills to the first project
-  { col: [INK, GOLD, RUST, SKY],             line: [8, 8, 11, 13], mark: [0, 1, 0, 0] },
-  { col: [INK, WHITE, RUST, GOLD],           line: [8, 8, 11, 13], mark: [0, 0, 1, 0] },
-  { col: [INK, SKY, WHITE],                  line: [8, 8, 13], mark: [0, 0, 0] },              // last project to contact
-  { col: [GOLD],                             line: [13], mark: [0] },                          // under contact: a calm bed,
-  { col: [INK, RUST, INK, WHITE, SKY],       line: [8, 8, 8, 8, 10], mark: [0, 1, 0, 0, 0] },  // and in it what stood over his name, lying down
+  { col: [WHITE, INK, RUST, INK, GOLD],               line: [10, 8, 8, 8, 8] },        // over home
+  { col: [INK, SKY, WHITE, RUST, INK, GOLD, WHITE],   line: [8, 8, 9, 11, 8, 8, 12] }, // home to about
+  { col: [RUST, GOLD, INK, WHITE, RUST, SKY],         line: [10, 9, 8, 8, 9, 13] },    // about to expertise
+  { col: [INK, RUST, WHITE, GOLD],                    line: [8, 8, 10, 14] },          // expertise to skills
+  { col: [WHITE, SKY, KHAKI, WHITE, GOLD],            line: [12, 10, 12, 9, 12] },     // the five beds of skills
+  { col: [INK, RUST, SKY, WHITE],                     line: [8, 8, 10, 13] },          // skills to the first project
+  { col: [INK, RUST, SKY],                            line: [8, 8, 13] },              // three slabs, white, sky and marigold, with a thin seam between
+  { col: [WHITE, RUST, GOLD],                         line: [12, 10, 13] },
+  { col: [INK, SKY, WHITE],                           line: [8, 8, 13] },              // last project to contact
+  { col: [GOLD],                                      line: [13] },                    // under contact: a calm bed,
+  { col: [INK, RUST, INK, WHITE, SKY],                line: [8, 8, 8, 8, 10] },        // and in it what stood over his name, lying down
 ];
 const ROUND = 30;                       // px from a corner where it starts to turn
-const FAULT = y => .165 + .14 * y;      // the clean break in About
+const FAULT = y => .165 + .14 * y, EDGE = y => .425 - .015 * y;      // the clean break in About, and the cut edge of the block beside the words
 const WIDE = [
   { 0: [[0, [[-.2, -.9], [.9, -.8], [.80, .02], [.92, .20], [1.2, .34]]], [.36, [[-.2, -.7], [.60, -.6], [.45, .13], [.66, .36], [1.2, .66]]], [1, [[-.2, -.5], [.21, -.4], [.12, .18], [.455, .475], [1.2, .99]]]] },
   { 0: [[0, [[-.2, 1.4], [.5, 1.25], [.58, .97], [.80, .80], [1.2, .72]]], [1, [[-.2, 1.7], [.5, 1.7], [.72, 1.25], [.86, 1.02], [1.2, .98]]]],
-    1: [[0, [[-.2, .56], [FAULT(.02), .02], [FAULT(-.26), -.26], [.4, -.8], [1.2, -.9]]], [1, [[-.2, 1.16], [FAULT(.60), .60], [FAULT(.32), .32], [.42, -.14], [1.2, -.3]]]] },
-  { 1: [[0, [[-.2, 1.36], [FAULT(.78), .78], [FAULT(.50), .50], [.325, .33], [.405, .40], [.435, 1.2], [1.2, 1.3]]], [1, [[-.2, 1.9], [FAULT(1.5), 1.5], [FAULT(1.22), 1.22], [.31, 1.12], [.35, 1.16], [.36, 1.7], [1.2, 1.9]]]],
-    2: [[0, [[-.5, 2.8], [-.2, .98], [-.04, .8], [-.2, .58], [-.04, .36], [-.2, .12], [.1, -.5], [.9, -.5], [1.22, .0], [1.0, .30], [1.22, .60], [1.02, .88], [1.2, 1.1], [1.5, 2.8]]],
-        [1, [[.10, 2.6], [.10, 1.0], [.265, .8], [.11, .60], [.265, .36], [.11, .12], [.3, -.14], [.7, -.14], [.92, .02], [.735, .30], [.93, .60], [.735, .88], [.9, 1.1], [.88, 2.6]]]],
-    3: [[0, [[-1, -1.6], [-.9, -1.5], [-.6, -1.6], [-.5, -1.7], [-.4, -1.7], [-.2, -1.7], [.1, -1.7], [.9, -1.7], [1.2, -1.6], [1.3, -1.5], [1.4, -1.4], [1.5, -1.3], [1.6, -1.2], [1.9, -1]]],
-        [1, [[-.9, -.6], [-.7, -.8], [-.4, -.9], [-.3, -1], [-.2, -1], [-.1, -1.1], [.3, -1.1], [.7, -1.1], [1, -1], [1.1, -.9], [1.2, -.8], [1.3, -.7], [1.4, -.6], [1.6, -.4]]]] },
+    1: [[0, [[-.2, .52], [FAULT(.03), .03], [FAULT(-.21), -.21], [EDGE(-.52), -.52], [EDGE(-.8), -.8], [1.2, -1]]], [1, [[-.2, 2.05], [FAULT(1.42), 1.42], [FAULT(1.18), 1.18], [EDGE(.99), .99], [EDGE(-.3), -.3], [1.2, -.4]]]] },
+  { 1: [[0, [[-.2, 1.3], [.3, 1.2], [.7, 1.25], [1.2, 1.3]]], [1, [[-.2, 1.9], [.3, 1.8], [.7, 1.8], [1.2, 1.9]]]],
+    2: [[0, [[-.5, 1.42], [-.25, 1.05], [-.02, .87], [-.12, .70], [-.06, .62], [-.26, .34], [.02, .06], [-.1, -.5], [1.1, -.5], [1.03, .11], [1.13, .25], [.93, .50], [1.10, .67], [1.05, .76], [1.25, 1.05], [1.5, 1.42]]],
+        [.45, [[-.2, 1.4], [-.12, 1.06], [.08, .87], [.06, .69], [.10, .61], [-.13, .34], [.17, .08], [.0, -.4], [1, -.4], [.95, .10], [1.06, .25], [.80, .51], [.93, .67], [.88, .75], [1.08, 1.04], [1.3, 1.4]]],
+        [1, [[.05, 1.38], [.05, 1.06], [.255, .86], [.175, .69], [.225, .60], [.045, .33], [.262, .09], [.2, -.2], [.8, -.2], [.79, .10], [.92, .25], [.738, .52], [.85, .67], [.775, .76], [.95, 1.04], [.95, 1.38]]]],
+    3: [[0, [[-1, -1.6], [-.95, -1.5], [-.8, -1.6], [-.7, -1.6], [-.6, -1.6], [-.5, -1.7], [-.4, -1.7], [-.2, -1.7], [1.2, -1.7], [1.3, -1.6], [1.4, -1.5], [1.5, -1.4], [1.6, -1.4], [1.7, -1.3], [1.8, -1.2], [1.9, -1]]],
+        [1, [[-.9, -.6], [-.8, -.8], [-.6, -.9], [-.5, -1], [-.4, -1], [-.3, -1], [-.2, -1.1], [-.1, -1.1], [1.1, -1.1], [1.2, -1], [1.3, -.9], [1.4, -.8], [1.45, -.8], [1.5, -.7], [1.6, -.6], [1.7, -.4]]]] },
   { 2: [[0, [[-.2, 1.3], [.5, 1.3], [1.2, 1.3]]], [1, [[-.2, 1.8], [.5, 1.8], [1.2, 1.8]]]],
     3: [[0, [[-.2, -.9], [.66, -.9], [.80, -.22], [.93, -.10], [1.2, -.5]]], [1, [[-.2, -.2], [.50, -.2], [.64, .22], [.88, .36], [1.2, -.05]]]] },
   { 3: [[0, [[-.2, 0], [.5, 0], [.68, .24], [.88, .31], [1.2, -.1]]], [1, [[-.2, 0], [.52, 0], [.68, .15], [.88, .2], [1.2, .02]]]] },
   { 3: [[0, [[-.2, 1.1], [.46, 1.12], [.62, 1.5], [1.2, 1.5]]], [1, [[-.2, 1.5], [.3, 1.6], [.5, 2.0], [1.2, 2.1]]]],
     4: [[0, [[-.2, -1.1], [.6, -1], [.9, -.7], [1.2, -.7]]], [1, [[-.2, -.35], [.3, -.3], [.6, -.2], [1.2, -.12]]]] },
-  { 4: [[0, [[-.2, .60], [-.05, .50], [.30, .38], [.445, .86], [.50, 1.6], [1.2, 1.8]]], [1, [[-.2, .98], [-.1, .95], [.10, .88], [.17, 1.2], [.3, 2], [1.2, 2.2]]]],
-    5: [[0, [[-.2, -.8], [.82, -.7], [.90, -.35], [1.0, -.1], [1.2, .0], [1.4, .02]]], [1, [[-.2, -.3], [.60, -.3], [.63, .06], [.80, .33], [1.2, .52], [1.4, .55]]]] },
-  { 5: [[0, [[-.2, 1.3], [.50, 1.2], [.60, .66], [.92, .47], [1.2, .56]]], [1, [[-.2, 1.9], [.7, 1.8], [.80, 1.12], [1, .95], [1.2, 1.02]]]],
-    6: [[0, [[-.2, -.02], [-.04, -.1], [.1, -.6], [.5, -.8], [1.2, -.9]]], [1, [[-.2, .72], [.20, .56], [.40, .16], [.41, -.3], [1.2, -.4]]]] },
-  { 6: [[0, [[-.2, .60], [.24, .69], [.40, .92], [.44, 1.4], [1.2, 1.5]]], [1, [[-.2, 1.1], [.02, 1.12], [.1, 1.3], [.3, 1.9], [1.2, 2]]]],
+  { 4: [[0, [[-.2, .58], [-.05, .53], [.27, .39], [.435, .92], [.49, 1.6], [1.2, 1.8]]], [1, [[-.2, .66], [-.05, .61], [.215, .50], [.355, .94], [.41, 1.6], [1.2, 1.9]]]],
+    5: [[0, [[-.2, -.8], [.70, -.7], [.74, -.3], [.75, .0], [.89, .19], [1.2, .32]]], [1, [[-.2, -.3], [.56, -.35], [.575, -.1], [.60, .10], [.80, .37], [1.2, .52]]]] },
+  { 4: [[0, [[-.2, .63], [-.05, .64], [.15, .69], [.265, 1.05], [.4, 1.8], [1.2, 2]]], [1, [[-.2, .73], [-.05, .74], [.10, .78], [.19, 1.1], [.3, 2], [1.2, 2.2]]]],
+    5: [[0, [[-.2, 1.4], [.48, 1.3], [.585, .74], [.90, .47], [1.2, .55], [1.4, .56]]], [1, [[-.2, 1.7], [.56, 1.6], [.665, .88], [.93, .60], [1.2, .68], [1.4, .7]]]],
+    6: [[0, [[-.2, .44], [.12, .30], [.27, -.05], [.3, -.6], [.6, -.8], [1.2, -.9]]], [1, [[-.2, .66], [.19, .50], [.40, .12], [.41, -.3], [.7, -.4], [1.2, -.4]]]] },
+  { 6: [[0, [[-.2, .58], [.23, .70], [.40, .93], [.44, 1.4], [1.2, 1.5]]], [1, [[-.2, .86], [.10, .90], [.2, 1.1], [.4, 1.9], [1.2, 2]]]],
     7: [[0, [[-.2, -.7], [.3, -.65], [.6, -.6], [.9, -.6], [1.2, -.5]]], [1, [[-.2, -.3], [.3, -.28], [.6, -.25], [.9, -.2], [1.2, -.2]]]] },
   { 7: [[0, [[-.2, .57], [.2, .60], [.6, .57], [1.2, .50]]], [1, [[-.2, 1.0], [.3, 1.0], [.7, 1.0], [1.2, 1.0]]]] },
   { 7: [[0, [[-.2, 1.05], [1.25, 1.02], [.13, .84], [.10, .74], [.5, .69], [1.2, .60]]], [1, [[-.2, 1.3], [1.7, 1.2], [.80, .845], [.78, .80], [1, .785], [1.2, .77]]]] },
 ];
-const SHARES = [[0, .14, .24, .74, 1], [0, .13, .52, .84, 1], [0, .26, .5, .62, .78, 1], [0, .3, .82, 1], [0, .25, .5, .75, 1], [0, .3, .4, 1], [0, .1, .62, 1], [0, .16, .3, 1], [0, .2, 1], [0], [0, .16, .62, .74, 1]];
+const SHARES = [[0, .16, .21, .87, 1], [0, .05, .27, .35, .58, .63, 1], [0, .30, .45, .54, .80, 1], [0, .13, .82, 1], [0, .25, .5, .75, 1], [0, .14, .4, 1], [0, .3, 1], [0, .45, 1], [0, .1, 1], [0], [0, .09, .64, .69, 1]];
 // On a phone the words are as wide as the screen and the picture is the open ground above them (on Contact, below).
-const BREAK = y => .33 + .42 * y;
+const RIFT = x => .205 - .115 * x;
 const TALL = [
-  { 0: [[0, [[-.3, -.9], [1.3, -.8], [.86, .03], [1.08, .16], [1.5, .2]]], [.36, [[-.3, -.7], [1.1, -.6], [.42, .13], [.74, .33], [1.5, .40]]], [1, [[-.3, -.35], [.62, -.4], [-.02, .17], [.46, .53], [1.5, .62]]]] },
-  { 1: [[0, [[-.4, .12], [BREAK(-.06), -.06], [BREAK(-.24), -.24], [.9, -.5], [1.5, -.6]]], [1, [[-.4, .36], [BREAK(.27), .27], [BREAK(.10), .10], [.9, .0], [1.5, -.08]]]] },
+  { 0: [[0, [[-.3, -.9], [1.3, -.8], [.86, .03], [1.08, .16], [1.5, .2]]], [.36, [[-.3, -.7], [1.1, -.6], [.42, .13], [.74, .33], [1.5, .40]]], [1, [[-.3, -.35], [.62, -.4], [-.02, .17], [.42, .50], [1.5, .62]]]] },
+  { 1: [[0, [[-.6, .325], [-.22, .325], [-.06, RIFT(-.06)], [.18, RIFT(.18)], [.42, -.12], [2, -.6]]], [1, [[-.6, .325], [1.2, .325], [1.36, RIFT(1.36)], [1.60, RIFT(1.60)], [1.8, -.12], [2.2, -.2]]]] },
   { 2: [[0, [[-.6, .33], [-.3, .29], [-.08, .235], [-.28, .13], [-.08, .03], [-.2, -.5], [1.2, -.5], [1.08, .0], [1.28, .10], [1.08, .215], [1.3, .29], [1.7, .33]]],
-        [1, [[-.3, .335], [.12, .33], [.37, .235], [.17, .13], [.38, .02], [.3, -.2], [.72, -.2], [.63, .0], [.84, .10], [.61, .215], [.86, .325], [1.4, .335]]]] },
+        [1, [[-.3, .335], [.29, .325], [.36, .235], [.17, .13], [.38, .02], [.3, -.2], [.72, -.2], [.63, .0], [.84, .10], [.61, .215], [.69, .325], [1.4, .335]]]] },
   { 3: [[0, [[-.3, -.6], [.5, -.4], [.66, -.02], [.94, .06], [1.4, -.3]]], [1, [[-.3, -.16], [.16, -.12], [.42, .22], [.86, .30], [1.4, .02]]]] },
   { 3: [[0, [[-.2, 0], [.5, 0], [.7, .006], [1.2, 0]]], [1, [[-.2, 0], [.52, 0], [.7, .006], [1.2, 0]]]] },
   { 4: [[0, [[-.3, -.6], [.3, -.5], [.74, -.02], [1.4, .08]]], [1, [[-.3, -.12], [.06, -.06], [.42, .27], [1.4, .34]]]] },
@@ -103,17 +105,22 @@ const TALL = [
   { 7: [[0, [[-.3, 1.05], [1.6, 1.0], [.08, .84], [.05, .74], [.5, .69], [1.6, .62]]], [1, [[-.3, 1.3], [2.2, 1.2], [.76, .83], [.74, .79], [1.1, .775], [1.6, .76]]]] },
 ];
 
+// A phone on its side: hardly any open ground over the words, so the folds lie lower and Contact's sheets stand at the side.
+const SHORT = TALL.map((G, i) => i === 2 ? { 2: [[0, [[-.3, -.4], [.15, -.25], [.4, -.5], [.62, -.25], [.85, -.45], [1.4, -.3]]], [1, [[-.3, .10], [.15, .23], [.4, .03], [.62, .23], [.85, .06], [1.4, .2]]]] }
+  : i === 9 ? { 7: [[0, [[-.3, 1.5], [.72, 1.4], [.86, .46], [1.4, .30]]], [1, [[-.3, 1.9], [.8, 1.8], [.95, .8], [1.4, .7]]]] }
+  : i === 10 ? { 7: [[0, [[-.3, 1.7], [.80, 1.6], [.91, .70], [1.4, .52]]], [1, [[-.3, 2.4], [.92, 2.2], [1.03, 1.2], [1.4, 1.0]]]] } : G);
+
 export function createWorld(canvas, { reduced = false } = {}) {
   const g = canvas.getContext('2d', { alpha: false }) || canvas.getContext('2d'), life = rng(11);
   let W = 1280, H = 800, dpr = 1, floor = 800, set = WIDE, rooms = [], scenes = [], rowsY = null;
-  const strands = []; PILE.forEach((G, gi) => G.col.forEach((c, i) => strands.push({ g: gi, i, n: G.col.length, col: c, line: G.line[i], mark: G.mark[i] })));
+  const strands = []; PILE.forEach((G, gi) => G.col.forEach((c, i) => strands.push({ g: gi, i, n: G.col.length, col: c, line: G.line[i] })));
   // how many rooms lie above each boundary: room r is over strand s when r < s.over
   { const over = [0, 1, 2, 3, 0, 9, 10, 11, 12, 13, 13]; for (const S of strands) S.over = S.g === 4 ? 4 + S.i : over[S.g]; }
   const NS = strands.length, N = NS * M, F = () => new Float32Array(N);
-  const X = F(), Y = F(), VX = F(), VY = F(), TX = F(), TY = F(), OX = F(), OY = F(), EX = F(), EY = F(), AX = F(), AY = F(), NX = F(), NY = F(), GAP = F();
+  const X = F(), Y = F(), VX = F(), VY = F(), TX = F(), TY = F(), OX = F(), OY = F(), EX = F(), EY = F(), AX = F(), AY = F(), NX = F(), NY = F(), GAP = F(), WX = F(), WY = F();
   const first = []; { let s = 0; for (const G of PILE) { first.push(s); s += G.col.length; } first.push(s); }
   let lies = [], ra = 0, lastScroll = null, laid = false, lo = 0, hi = NS, asleep = false, quiet = 0, idle = 0, creaks = 0, time = 0, cost = 0, costN = 0, bad = 0;
-  let held = null, given = false, slip = 0, slipV = 0, peak = 0, shown = '', opened = false, finger = false, api = null;
+  let held = null, given = false, slip = 0, slipV = 0, peak = 0, shown = '', opened = false, finger = false, api = null, loose = 0, landing = null, home = 0, squeeze = 0, gone = false;
   let sliding = false; const SX = F(), SY = F();             // which way the two sides of the break slide
 
   /* ---- how the sheets lie ---- */
@@ -145,6 +152,7 @@ export function createWorld(canvas, { reduced = false } = {}) {
     for (let i = 0; i < R.length; i++) { const n = R[i + 1], a = R[i].y1 - e; if (!n || c <= a) return R[i].k; const b = Math.max(a + 60, n.y0 + e); if (c < b) return lerp(R[i].k, n.k, smooth(0, 1, (c - a) / (b - a))); }
     return R[R.length - 1].k;
   }
+  const crack = () => W < 900 ? [-.1 * W, RIFT(-.1) * H, 1.1 * W, RIFT(1.1) * H] : [FAULT(-.08) * W, -.08 * H, FAULT(1.08) * W, 1.08 * H];
   const steep = () => lerp(.2, .03, ra / LAST);
   function aim(scroll) {
     ra = where(scroll); lo = NS; hi = 0; const tie = k => { const S = scenes[k]; return S ? .3 * clamp(S.rest - scroll, -.5 * H, .5 * H) : 0; };
@@ -153,13 +161,13 @@ export function createWorld(canvas, { reduced = false } = {}) {
       const k = clamp(Math.floor(ra), L.k0, L.k1), q = Math.min(L.k1, k + 1), A = L.at[k], B = L.at[q], t = clamp(ra - k, 0, 1) * (q > k), off = lerp(tie(k), tie(q), t) + (ra > L.k1 ? -(ra - L.k1) * 1.3 * H : ra < L.k0 ? (L.k0 - ra) * 1.1 * H : 0);
       for (let i = s0 * M, o = 0; i < s1 * M; i++, o += 2) { TX[i] = lerp(A[o], B[o], t); TY[i] = lerp(A[o + 1], B[o + 1], t) + off; } }
     if (rowsY) { const s0 = first[4], u = clamp(ra - 3, -1, 1), A = lies[4].at[3]; if (hi > s0 && lo < first[5]) for (let r = 0; r < 5; r++) for (let j = 0, i = (s0 + r) * M, o = r * M * 2; j < M; j++, i++, o += 2) { TX[i] = A[o]; TY[i] = rowsY[r] - scroll + A[o + 1] * (1 - Math.abs(u) * .6); } }
-    const near = Math.max(0, 1 - Math.abs(ra - 1) * 2.5); if (near) { const B = W < 900 ? BREAK : FAULT, ux = (B(1) - B(0)) * W, l = Math.hypot(ux, H); for (const gi of [1, 2]) { const C = lies[gi].at[1]?.corners; if (!C || C.length < 3 || hi <= first[gi]) continue; for (let s = first[gi]; s < first[gi + 1]; s++) for (let j = 0, i = s * M; j < M; j++, i++) { const u = near * (j <= C[0] ? -.45 : j < C[1] ? 0 : 1) * Math.exp(-(((TX[i] / W - B(TY[i] / H)) / .3) ** 2)); SX[i] = u * ux / l; SY[i] = u * H / l; } } }
+    const near = Math.max(0, 1 - Math.abs(ra - 1) * 2.5); if (near) { const [x0, y0, x1, y1] = crack(), l = Math.hypot(x1 - x0, y1 - y0), ux = (x1 - x0) / l, uy = (y1 - y0) / l, C = lies[1].at[1].corners; if (hi > first[1]) for (let s = first[1]; s < first[2]; s++) for (let j = 0, i = s * M; j < M; j++, i++) { const d = ((TX[i] - x0) * uy - (TY[i] - y0) * ux) / (Math.min(W, H) * .5), u = near * (j <= C[0] ? -.5 : j < C[1] ? 0 : j > C[2] ? 0 : 1) * Math.exp(-d * d); SX[i] = u * ux; SY[i] = u * uy; } }
     else if (sliding) { SX.fill(0); SY.fill(0); slip = slipV = 0; } sliding = near > 0;
     AX.set(TX); AY.set(TY); clear(TX, TY, scroll, steep(), true);
     for (let q = 0; q < 2; q++) { for (let s = lo; s < hi; s++) for (let j = 1, i = s * M + 1; j < M - 1; j++, i++) { let m = 0; for (let k = Math.max(-j, -3); k <= Math.min(M - 1 - j, 3); k++) m = Math.max(m, Math.abs(TX[i + k] - AX[i + k]) + Math.abs(TY[i + k] - AY[i + k])); if (m < 4) continue;      // where words have pushed a sheet aside it bends, it doesn't crumple
         const f = Math.min(.5, m / 60); EX[i] = f * ((TX[i - 1] + TX[i + 1]) / 2 - TX[i]); EY[i] = f * ((TY[i - 1] + TY[i + 1]) / 2 - TY[i]); TX[i] += EX[i]; TY[i] += EY[i]; }
       clear(TX, TY, scroll, steep(), true); }
-    normals();
+    pass(scroll); normals();
   }
   function normals() {
     for (let s = lo; s < hi; s++) for (let j = 0, i = s * M; j < M; j++, i++) { const p = j ? i - 1 : i, q = j < M - 1 ? i + 1 : i, dx = TX[q] - TX[p], dy = TY[q] - TY[p], l = Math.hypot(dx, dy) || 1; NX[i] = -dy / l; NY[i] = dx / l;
@@ -168,24 +176,34 @@ export function createWorld(canvas, { reduced = false } = {}) {
   /* ---- words are solid ---- */
   // A boundary that belongs over a block of words may be above it or beside it, never under it, and the other way about.
   // The room a block needs is a blunt wedge, steeper higher up the page, not a box.
-  function clear(PX, PY, scroll, tilt, soft) { const side = soft ? PX : TX;
+  function clear(PX, PY, scroll, tilt, soft) { const live = PX === X; const side = soft ? PX : TX;
     for (const R of rooms) { if (!R.s.length || R.y0 - scroll > H * 1.5 || R.y1 - scroll < -H * .6) continue;
       for (const q of R.s) { const y0 = q.y - scroll, y1 = y0 + q.h; if (y0 > H * 1.4 || y1 < -H * .4) continue; const cx = q.x + q.w / 2;
         for (let s = lo; s < hi; s++) { const S = strands[s], over = S.over <= R.k, bed = S.g === 4 || (R.k >= 3 && R.k <= 8);
-          const far = over ? first[S.g + 1] - 1 - s : s - first[S.g], m = soft ? bed ? 16 : 46 + 9 * Math.min(4, far) : bed ? 12 : 34, tl = bed ? .02 : tilt;
+          const far = over ? first[S.g + 1] - 1 - s : s - first[S.g], m = soft ? bed ? 20 : 46 + (S.g === 1 ? 1 : 9) * Math.min(4, far) : bed ? 17 : 36, tl = bed ? .02 : tilt;
           const xl = q.x - m, xr = q.x + q.w + m, ey = over ? y0 - m : y1 + m;
           for (let i = s * M, e = i + M; i < e; i++) { const v = over ? PY[i] - ey : ey - PY[i]; if (v < -tl * 900) continue;
-            const left = q.left && (!q.right || side[i] < cx), u = left ? PX[i] - xl : xr - PX[i], eu = q.left || q.right ? u + tl * clamp(v, 0, 520) : 1e9, ev = v + tl * clamp(u, 0, 900); if (eu <= 0 || ev <= 0) continue;
-            if (eu < ev) { PX[i] += left ? -eu : eu; if (!soft && (left ? VX[i] > 0 : VX[i] < 0)) VX[i] *= -.1; } else { PY[i] += over ? -ev : ev; if (!soft && (over ? VY[i] > 0 : VY[i] < 0)) VY[i] *= -.1; } }
+            const left = q.left && (!q.right || side[i] < cx), u = left ? PX[i] - xl : xr - PX[i], eu = (left ? q.left && (q.right || PX[i] < q.x + q.w) : q.right && (q.left || PX[i] > q.x)) ? u + tl * clamp(v, 0, 520) : 1e9, ev = v + tl * clamp(u, 0, 900); if (eu <= 0 || ev <= 0) continue;
+            if (eu < ev) { PX[i] += left ? -eu : eu; if (live && (left ? VX[i] > 0 : VX[i] < 0)) VX[i] *= -.1; } else { PY[i] += over ? -ev : ev; if (live && (over ? VY[i] > 0 : VY[i] < 0)) VY[i] *= -.1; } }
           for (let c = 0; c < 2; c++) { if (c ? !q.right : !q.left) continue; const cxx = c ? xr : xl;                 // and no stretch between two nodes may cut the corner
             for (let i = s * M, e = i + M - 1; i < e; i++) { const a = PX[i] - cxx, b = PX[i + 1] - cxx; if (a * b >= 0) continue; const t = a / (a - b), y = PY[i] + (PY[i + 1] - PY[i]) * t, dy = over ? y - ey : ey - y; if (dy <= 0 || dy > H * 1.5) continue;
               const dx = PX[i + 1] - PX[i], dY = PY[i + 1] - PY[i], l = Math.hypot(dx, dY) || 1, h = dy * Math.abs(dx) / l, nx = (c ? 1 : -1) * Math.abs(dY) / l, ny = (over ? -1 : 1) * Math.abs(dx) / l; PX[i] += nx * h; PX[i + 1] += nx * h; PY[i] += ny * h; PY[i + 1] += ny * h; } } } } }
   }
 
+  // Each block of words must lie in its own sheet: a line straight up from it crosses every boundary above it an odd number of times, the others an even number.
+  function under(PX, PY, s, x, y) { let odd = false; for (let i = s * M, e = i + M - 1; i < e; i++) if ((PX[i] > x) !== (PX[i + 1] > x) && PY[i] + (PY[i + 1] - PY[i]) * (x - PX[i]) / (PX[i + 1] - PX[i]) < y) odd = !odd; return odd; }
+  function pass(scroll) {                // a bed that has gone round a block on the wrong side is laid straight past it on the right one
+    for (let t = 0; t < 3; t++) { let any = false; for (const R of rooms) for (const q of R.s) { const y0 = q.y - scroll, y1 = y0 + q.h; if (y0 > H * 1.1 || y1 < -H * .1) continue; const x = q.x + q.w / 2, y = (y0 + y1) / 2, l = q.x - 40, r = q.x + q.w + 40;
+        for (let s = lo; s < hi; s++) { const S = strands[s], over = S.over <= R.k; if (under(TX, TY, s, x, y) === over) continue; any = true; const ey = over ? y0 - 40 - 7 * (first[S.g + 1] - 1 - s) : y1 + 40 + 7 * (s - first[S.g]);
+          for (let i = s * M, e = i + M; i < e; i++) { const cross = i < e - 1 && (TX[i] > x) !== (TX[i + 1] > x) && (over ? TY[i] + TY[i + 1] > 2 * ey : TY[i] + TY[i + 1] < 2 * ey); if (cross) { TX[i] = clamp(TX[i], l, r); TX[i + 1] = clamp(TX[i + 1], l, r); TY[i] = TY[i + 1] = ey; } else if (TX[i] > l && TX[i] < r && (over ? TY[i] > ey : TY[i] < ey)) TY[i] = ey; } } }
+      if (!any) return; clear(TX, TY, scroll, steep(), false); } }
+  function right(scroll) { for (const R of rooms) for (const q of R.s) { const y0 = q.y - scroll; if (y0 > H || y0 + q.h < 0) continue; const y = clamp(y0 + q.h / 2, Math.min(4, y0 + q.h - 1), Math.max(H - 4, y0 + 1));
+    for (let s = lo; s < hi; s++) for (const f of [.02, .5, .98]) { const x = q.x + q.w * f, want = strands[s].over <= R.k; if (under(X, Y, s, x, y) === want) continue; for (let i = s * M; i < s * M + M; i++) { X[i] = TX[i]; Y[i] = TY[i]; VX[i] = VY[i] = OX[i] = OY[i] = 0; } } } }
+
   /* ---- layout ---- */
   function layout(o) {
     W = o.w; H = o.h; dpr = o.dpr || Math.min(2, globalThis.devicePixelRatio || 1); const cw = Math.round(W * dpr), ch = Math.round(H * dpr); if (Math.abs(canvas.width - cw) > 1 || Math.abs(canvas.height - ch) > 1) { canvas.width = cw; canvas.height = ch; }
-    dpr = canvas.width / W; set = W < 900 ? TALL : WIDE; rooms = ROOMS.map((id, k) => ({ id, k, s: [] })); floor = H;
+    dpr = canvas.width / W; set = W < 900 ? H < 520 ? SHORT : TALL : WIDE; rooms = ROOMS.map((id, k) => ({ id, k, s: [] })); floor = H;
     for (const q of o.fixed || []) if (q.y > H * .5) floor = Math.min(floor, q.y);
     for (const sec of o.sections || []) { const S = (sec.solids || []).filter(q => q.w > 0 && q.h > 0 && !q.fixed); for (const q of sec.solids || []) if (q.fixed && q.y > H * .5) floor = Math.min(floor, q.y);
       const named = S.some(q => q.room && q.room !== sec.id && ROOMS.includes(q.room)), put = (id, q) => rooms[ROOMS.indexOf(id)]?.s.push(q);
@@ -213,24 +231,28 @@ export function createWorld(canvas, { reduced = false } = {}) {
   function step(dt, input) {
     const t0 = performance.now(), scroll = input.scroll || 0; time += dt; follow(scroll); if (reduced) { asleep = true; return; }
     for (let i = lo * M; i < hi * M; i++) { EX[i] = X[i] - TX[i] - OX[i] - SX[i] * slip; EY[i] = Y[i] - TY[i] - OY[i] - SY[i] * slip; }
+    loose = Math.max(0, loose - dt / 2.6); const soft = 1 - .62 * smooth(0, .5, loose), KK = K * soft, AL = ALONG * soft, AC = ACROSS * soft, C0 = lerp(3, 7.5, smooth(.38, 1, soft));
     for (let s = lo; s < hi; s++) { const up = s > lo ? -M : 0, dn = s < hi - 1 ? M : 0;
-      for (let j = 0, i = s * M; j < M; j++, i++) { const l = j ? i - 1 : i, r = j < M - 1 ? i + 1 : i, ex = EX[i], ey = EY[i], d = Math.hypot(ex, ey), k = d * K > PULL ? PULL / d : K, c = lerp(7.5, 2, smooth(40, 220, d));
-        AX[i] = -k * ex - c * VX[i] + ALONG * (EX[l] + EX[r] - 2 * ex) + ACROSS * (EX[i + up] + EX[i + dn] - 2 * ex) + 9 * (VX[l] + VX[r] - 2 * VX[i]);
-        AY[i] = -k * ey - c * VY[i] + ALONG * (EY[l] + EY[r] - 2 * ey) + ACROSS * (EY[i + up] + EY[i + dn] - 2 * ey) + 9 * (VY[l] + VY[r] - 2 * VY[i]); } }
-    bulk(); hands(dt, input);
-    let fast = 0; for (let i = lo * M; i < hi * M; i++) { VX[i] += AX[i] * dt; VY[i] += AY[i] * dt; const v = Math.abs(VX[i]) + Math.abs(VY[i]); if (v > 6000) { VX[i] *= 6000 / v; VY[i] *= 6000 / v; } if (v > fast) fast = v; X[i] += VX[i] * dt; Y[i] += VY[i] * dt; if (!(X[i] - X[i] === 0 && Y[i] - Y[i] === 0)) { bad++; X[i] = TX[i]; Y[i] = TY[i]; VX[i] = VY[i] = 0; } }
+      for (let j = 0, i = s * M; j < M; j++, i++) { const l = j ? i - 1 : i, r = j < M - 1 ? i + 1 : i, ex = EX[i], ey = EY[i], d = Math.hypot(ex, ey), k = d * KK > PULL ? PULL / d : KK, c = lerp(C0, 2, smooth(40, 220, d));
+        AX[i] = -k * ex - c * VX[i] + AL * (EX[l] + EX[r] - 2 * ex) + AC * (EX[i + up] + EX[i + dn] - 2 * ex) + 9 * (VX[l] + VX[r] - 2 * VX[i]);
+        AY[i] = -k * ey - c * VY[i] + AL * (EY[l] + EY[r] - 2 * ey) + AC * (EY[i + up] + EY[i + dn] - 2 * ey) + 9 * (VY[l] + VY[r] - 2 * VY[i]); } }
+    bulk(); buckle(input); hands(dt, input);
+    WX.set(X); WY.set(Y); const calm = idle > 8.8 ? Math.exp(-(idle - 8.8) * 8 * dt) : 1; for (let i = lo * M; i < hi * M; i++) { VX[i] = (VX[i] + AX[i] * dt) * calm; VY[i] = (VY[i] + AY[i] * dt) * calm; const v = Math.abs(VX[i]) + Math.abs(VY[i]); if (v > 6000) { VX[i] *= 6000 / v; VY[i] *= 6000 / v; } X[i] += VX[i] * dt; Y[i] += VY[i] * dt; if (!(X[i] - X[i] === 0 && Y[i] - Y[i] === 0)) { bad++; X[i] = TX[i]; Y[i] = TY[i]; VX[i] = VY[i] = 0; } }
     for (let s = lo; s < hi - 1; s++) for (let i = s * M; i < s * M + M; i++) { const nx = NX[i], ny = NY[i], q = i + M, o = GAP[i] - (X[q] - X[i]) * nx - (Y[q] - Y[i]) * ny; if (o > 0) { const h = Math.min(o, 40) * .5; X[i] -= nx * h; Y[i] -= ny * h; X[q] += nx * h; Y[q] += ny * h; } }
-    clear(X, Y, scroll, steep() * .5, false);
+    clear(X, Y, scroll, steep() * .5, false); clear(X, Y, scroll, steep() * .5, false); right(scroll);
     rest(dt); let sum = 0, cnt = 0; for (let i = lo * M; i < hi * M; i += 3) if (X[i] > 0 && X[i] < W && Y[i] > 0 && Y[i] < H) { sum += Math.abs(VX[i]) + Math.abs(VY[i]); cnt++; }
     const m = cnt ? sum / cnt : 0; if (m > peak) peak = m; else if (peak > 420 && m < peak * .4) { api.onimpact?.(clamp(peak / 2200, .15, 1)); peak = 0; } else peak *= 1 - dt;
-    if (fast > 2) quiet = 0; else quiet += dt; asleep = quiet > 1 && idle > 8.8; cost += performance.now() - t0; costN++;
+    let fast = 0; for (let i = lo * M; i < hi * M; i++) { const v = Math.abs(X[i] - WX[i]) + Math.abs(Y[i] - WY[i]); if (v > fast) fast = v; } fast /= dt;      // how far things really moved, not how hard they push
+    if (fast > 3 + Math.max(0, idle - 8.8) * 12) quiet = 0; else quiet += dt; asleep = idle > 8.8 && (quiet > 1 || idle > 12.5); cost += performance.now() - t0; costN++;
   }
   function bulk() {                       // a sheet keeps its bulk: pressed in one place, it swells everywhere else
     for (let s = lo; s < hi - 1; s++) { let q = 0; const a = s * M; for (let i = a; i < a + M; i++) q += (EX[i + M] - EX[i]) * NX[i] + (EY[i + M] - EY[i]) * NY[i]; q *= 260 / M;
       for (let i = a; i < a + M; i++) { const fx = NX[i] * q, fy = NY[i] * q; AX[i] += fx; AY[i] += fy; AX[i + M] -= fx; AY[i + M] -= fy; } }
   }
-  function rest(dt) {                    // left alone: dents creep back, the break closes slowly, and now and then something gives a little
-    idle += dt; if (idle > 1.6) { const r = 13 * dt; let any = 0; for (let i = lo * M; i < hi * M; i++) { const d = Math.hypot(OX[i], OY[i]); if (!d) continue; const k = d <= r ? 0 : 1 - r / d; OX[i] *= k; OY[i] *= k; any = 1; } if (any) quiet = 0; }
+  function rest(dt) {                    // what has slipped stays until the visitor leaves the section; the break closes slowly, and now and then something gives a little
+    idle += dt; if (Math.abs(ra - home) > .45) { home = Math.round(ra); gone = true; }
+    if (gone) { const r = 260 * dt; let any = false; for (let i = lo * M; i < hi * M; i++) { const d = Math.hypot(OX[i], OY[i]); if (!d) continue; const k = d <= r ? 0 : 1 - r / d; OX[i] *= k; OY[i] *= k; any = true; } gone = any; if (any) quiet = 0; }
+    if (landing && (landing.t -= dt) < 0) { const l = landing; landing = null; shock(l.x, l.y, 260, 0, 300 * l.k, 240 * l.k); api.onimpact?.(l.k); }
     if (slipV || slip) { const pull = idle > 1.6 ? -7 * slip : 0, grip = 240; slipV += pull * dt; const f = grip * dt; slipV = Math.abs(slipV) <= f ? 0 : slipV - Math.sign(slipV) * f; slip = clamp(slip + slipV * dt, -90, 90); if (Math.abs(slip) === 90) slipV *= -.2; if (idle > 1.6 && !slipV) slip = Math.abs(slip) < 12 * dt ? 0 : slip - Math.sign(slip) * 12 * dt; if (slip) quiet = 0; }
     if (creaks < 3 && idle > 2.4 + creaks * 2.6) { creaks++; for (let t = 0; t < 30; t++) { const s = lo + (life() * (hi - lo) | 0), j = 5 + (life() * (M - 10) | 0), i = s * M + j; if (X[i] < 30 || X[i] > W - 30 || Y[i] < 30 || Y[i] > floor - 30) continue;
       const way = life() < .5 ? -1 : 1; for (let k = -5; k <= 5; k++) { const q = i + k, w = Math.exp(-k * k / 8), a = q % M ? q - 1 : q, dx = X[q] - X[a], dy = Y[q] - Y[a], l = Math.hypot(dx, dy) || 1; VX[q] += way * w * 130 * dx / l; VY[q] += way * w * 130 * dy / l; OX[q] += NX[q] * w * 5; OY[q] += NY[q] * w * 5; } break; } }
@@ -240,12 +262,18 @@ export function createWorld(canvas, { reduced = false } = {}) {
     const r = Math.min(W, H) * .26; for (let i = lo * M; i < hi * M; i++) { const dx = X[i] - x, dy = Y[i] - y, w = Math.exp(-(dx * dx + dy * dy) / (r * r)); if (w < .02) continue; const k = Math.min(1, 100 / (1 + Math.hypot(OX[i], OY[i] + 52 * w))); OX[i] = (OX[i] + dx * .1 * w) * k; OY[i] = (OY[i] + 52 * w) * k; }
     shock(x, y, r * 1.5, 0, 420, 260); slipV += 230 * (x < W * .3 ? -1 : 1); api.onimpact?.(.35);
   }
+  function buckle(input) {               // Expertise: what is pressed in on one side makes the folds on the other side deepen and give
+    const near = 1 - Math.abs(ra - 2) * 2.5; if (near <= 0 || hi <= first[2] || lo > first[2]) return; const a = first[2], last = first[3] - 1; let L = 0, R = 0, nl = 0, nr = 0, ml = 0, mr = 0;
+    for (let i = last * M; i < last * M + M; i++) { if (TY[i] < 0 || TY[i] > H || TX[i] < 0 || TX[i] > W) continue; if (TX[i] < W / 2) { L += EX[i]; ml += TX[i]; nl++; } else { R -= EX[i]; mr += TX[i]; nr++; } } if (!nl || !nr) return; L /= nl; R /= nr; ml /= nl; mr /= nr;
+    const p = input.pointer, press = p?.on && p.down && !held?.moved ? 34 * smooth(.1, 1.2, p.held || 0) : 0, want = (press ? press * (p.x < W / 2 ? 1 : -1) : 0) + clamp((L - R) * 1.6, -45, 45); squeeze += (want - squeeze) * .035; const q = Math.abs(squeeze) * near; if (q < .3) return;
+    for (let s = a; s <= last; s++) for (let i = s * M, l = last * M; i < s * M + M; i++, l++) { const left = TX[l] < W / 2; if (left === squeeze > 0 || TY[l] < -40 || TY[l] > H + 40) continue; const fold = clamp((TX[l] - (left ? ml : mr)) / (W * .07), -1, 1), out = left ? -1 : 1; AX[i] += q * (430 * fold + 90 * out); AY[i] += q * 60 * Math.sin(TY[l] / H * 9); }
+  }
   function hands(dt, input) {
     const p = input.pointer; if (!p) return; finger = p.type === 'touch' || p.type === 'pen'; if (!p.on && !p.down) return; const v = Math.hypot(p.vx, p.vy); if (v > 15 || p.down) { quiet = 0; idle = 0; creaks = 0; }
     if (held && Math.hypot(p.x - held.x, p.y - held.y) > 14) held.moved = true;
     if (held?.moved) {                    // hold of one sheet: it comes with the hand, heavier the further it goes, and brings the others
-      const dx = p.x - held.x, dy = p.y - held.y, d = Math.hypot(dx, dy), k = 1 / (1 + d / (Math.min(W, H) * .5)); held.t = Math.hypot(p.vx, p.vy) < 40 && d > 50 ? held.t + dt : 0;
-      for (let s = Math.max(lo, held.s - 4); s < Math.min(hi, held.s + 5); s++) for (let j = Math.max(0, held.j - 14); j <= Math.min(M - 1, held.j + 14); j++) { const i = s * M + j, w = Math.exp(-((j - held.j) ** 2) / held.w - (s - held.s) ** 2 / 12); if (w < .02) continue; AX[i] += 4200 * w * (dx * k * w - EX[i]) - 40 * w * VX[i]; AY[i] += 4200 * w * (dy * k * w - EY[i]) - 40 * w * VY[i]; if (held.t > .7) { OX[i] = clamp(OX[i] + EX[i] * w * dt * .5, -80, 80); OY[i] = clamp(OY[i] + EY[i] * w * dt * .5, -80, 80); } }
+      const dx = p.x - held.x, dy = p.y - held.y, d = Math.hypot(dx, dy), k = 1 / (1 + d / (Math.min(W, H) * .5)); held.d = d;
+      for (let s = Math.max(lo, held.s - 7); s < Math.min(hi, held.s + 8); s++) for (let j = Math.max(0, held.j - 26); j <= Math.min(M - 1, held.j + 26); j++) { const i = s * M + j, w = Math.exp(-((j - held.j) ** 2) / held.w - (s - held.s) ** 2 / 20); if (w < .02) continue; AX[i] += 4200 * w * (dx * k * w - EX[i]) - 40 * w * VX[i]; AY[i] += 4200 * w * (dy * k * w - EY[i]) - 40 * w * VY[i];  }
       return; }
     const sweep = smooth(500, 1800, v), R = lerp(95, 180, sweep), f = lerp(6, 15, sweep) * Math.min(1, 2600 / (v + 1)), rest = p.down ? 0 : smooth(.3, 3.5, p.still || 0) * 3000, h = p.held || 0, press = p.down ? 5000 + 8000 * smooth(0, 1.1, h) : 0;
     if (!p.down) given = false; else if (h > 1.15 && !given) { given = true; give(p.x, p.y); }
@@ -255,7 +283,9 @@ export function createWorld(canvas, { reduced = false } = {}) {
   function event(name, data = {}) {
     wake(); const x = data.x ?? W / 2, y = data.y ?? H, k = data.strength ?? data.v ?? .5;
     if (name === 'press' && !held) shock(x, y, 130, 0, 190, 150);
-    else if (name === 'release') { if (held?.moved) { const p = held; held = null; shock(x, y, 150, clamp(data.vx || 0, -1500, 1500) * .3, clamp(data.vy || 0, -1500, 1500) * .3); slipV += (y - p.y) * .9; } else { held = null; shock(x, y, 150, 0, -120, -60 * Math.min(2, data.held || 0)); } }
+    else if (name === 'release') { if (held?.moved) { const p = held, k = clamp((p.d || 0) / 260, 0, 1); held = null; loose = 1; landing = { t: .42, x, y, k: .15 + .55 * k };
+      if (p.d > 150) for (let i = lo * M; i < hi * M; i++) { const e = Math.hypot(EX[i], EY[i]), q = .42 * Math.min(1, 160 / (e + 1)); OX[i] = clamp(OX[i] + EX[i] * q, -110, 110); OY[i] = clamp(OY[i] + EY[i] * q, -110, 110); }     // pulled too far: it slips, and stays
+      shock(x, y, 150, clamp(data.vx || 0, -1500, 1500) * .3, clamp(data.vy || 0, -1500, 1500) * .3); slipV += (y - p.y) * .9; } else { held = null; shock(x, y, 150, 0, -120, -60 * Math.min(2, data.held || 0)); } }
     else if (name === 'impact') { if (data.kind === 'break') shock(x, y, 420, 0, 260 * k, 300 * k); else { slipV += 260 * k; for (let i = lo * M; i < hi * M; i++) { const deep = clamp(Y[i] / H, 0, 1); VY[i] += k * 340 * (.35 + .65 * deep) * (.7 + .5 * wob(X[i] / 160, 9)) * Math.exp(-(((X[i] - x) / W) ** 2)); } } }
     else if (name === 'go') { held = null; OX.fill(0); OY.fill(0); }
   }
@@ -263,13 +293,13 @@ export function createWorld(canvas, { reduced = false } = {}) {
     if (reduced || !laid) return false; const reach = finger ? 24 : 170; let best = reach, at = -1;
     for (const R of rooms) for (const q of R.s) { const t = q.y - lastScroll; if (x > q.x - 12 && x < q.x + q.w + 12 && y > t - 12 && y < t + q.h + 12) return false; }
     if (y > floor) return false; for (let i = lo * M; i < hi * M; i++) { const d = Math.hypot(X[i] - x, Y[i] - y); if (d < best) { best = d; at = i; } } if (at < 0) return false;
-    held = { s: at / M | 0, j: at % M, x, y, w: 70, t: 0 }; wake(); return true;
+    held = { s: at / M | 0, j: at % M, x, y, w: 150, t: 0 }; wake(); return true;
   }
 
   /* ---------- painting ---------- */
   // Every boundary is drawn as a smooth curve through its nodes, a little off true, always off in the same places. The black is laid beside it by the same hand.
   const Q = 3, pts = new Float32Array((M * Q + 1) * 2), raw = new Float32Array(M * 2);
-  function edge(s) { const a = s * M; let L = 0; for (let j = 0; j < M; j++) { const i = a + j; if (j) L += Math.hypot(X[i] - X[i - 1], Y[i] - Y[i - 1]); const e = 6 * wob(j * .23, s * 3 + 1) + 2.2 * wob(j * .71, s + 40); raw[2 * j] = X[i] + NX[i] * e; raw[2 * j + 1] = Y[i] + NY[i] * e; }
+  function edge(s) { const a = s * M; let L = 0; for (let j = 0; j < M; j++) { const i = a + j; if (j) L += Math.hypot(X[i] - X[i - 1], Y[i] - Y[i - 1]); const e = (strands[s].g === 4 ? .45 : 1) * (6 * wob(j * .23, s * 3 + 1) + 2.2 * wob(j * .71, s + 40)); raw[2 * j] = X[i] + NX[i] * e; raw[2 * j + 1] = Y[i] + NY[i] * e; }
     let n = 0; for (let j = 0; j < M - 1; j++) { const p = 2 * (j ? j - 1 : 0), q = 2 * j, r = q + 2, t = 2 * Math.min(M - 1, j + 2); for (let k = 0; k < Q; k++) { const u = k / Q, u2 = u * u, u3 = u2 * u, a0 = -.4 * u3 + .8 * u2 - .4 * u, a1 = 1.6 * u3 - 2.6 * u2 + 1, a2 = -1.6 * u3 + 2.2 * u2 + .4 * u, a3 = .4 * u3 - .4 * u2; pts[n++] = a0 * raw[p] + a1 * raw[q] + a2 * raw[r] + a3 * raw[t]; pts[n++] = a0 * raw[p + 1] + a1 * raw[q + 1] + a2 * raw[r + 1] + a3 * raw[t + 1]; } }
     pts[n++] = raw[2 * M - 2]; pts[n++] = raw[2 * M - 1]; return n; }
   // One stroke for each limb of a fold, run a little past the corner, the way a hand does it.
@@ -282,11 +312,10 @@ export function createWorld(canvas, { reduced = false } = {}) {
       a = b; }
   }
   function breakLine() {                  // the fault, drawn where the sheets are really broken
-    const w = 1 - Math.abs(ra - 1) * 4; if (w <= .05) return; let m = 0, n = 0, sx = 0, sy = 0, xy = 0, yy = 0;
-    for (const gi of [1, 2]) { const C = lies[gi].at[1]?.corners; if (C && C.length > 3 && hi > first[gi]) for (let s = first[gi]; s < first[gi + 1]; s++) for (const c of [C[0], C[1]]) { const i = s * M + c; if (Y[i] < -H * .4 || Y[i] > H * 1.2) continue; n++; sx += X[i]; sy += Y[i]; xy += X[i] * Y[i]; yy += Y[i] * Y[i]; } }
-    if (n < 4) return; const k = (n * xy - sx * sy) / (n * yy - sy * sy || 1), b = (sx - k * sy) / n, len = (1 - w) * .5;      // one straight stroke through all the broken ends
-    const put = () => { if (m > 6) oilstick(g, run.subarray(0, m), 24 * Math.min(1, w * 1.8), 77); m = 0; };
-    for (let y = lerp(-40, H * .5, len * 2), e = lerp(H + 40, H * .5, len * 2); y < e; y += 24) { const x = b + k * y; let hit = false; for (const r of [0, 1, 2]) for (const q of rooms[r].s) { const t = q.y - lastScroll; if (x > q.x - 44 && x < q.x + q.w + 44 && y > t - 44 && y < t + q.h + 44) hit = true; } if (hit) put(); else { run[m++] = x; run[m++] = y; } } put();
+    const w = 1 - Math.abs(ra - 1) * 3; if (w <= .05 || lo > first[1] || hi <= first[1]) return; const C = lies[1].at[1].corners; let ox = 0, oy = 0, n = 0;
+    for (let s = first[1]; s < first[2]; s++) for (const c of [C[0], C[1]]) { const i = s * M + c; if (X[i] < 0 || X[i] > W || Y[i] < 0 || Y[i] > H) continue; ox += X[i] - TX[i] - SX[i] * slip; oy += Y[i] - TY[i] - SY[i] * slip; n++; } if (n) { ox /= n; oy /= n; }
+    const [x0, y0, x1, y1] = crack(); let m = 0; const put = () => { if (m > 6) oilstick(g, run.subarray(0, m), (W < 900 ? 15 : 20) * Math.min(1, w * 1.6), 77); m = 0; };
+    for (let k = 0; k <= 40; k++) { const x = lerp(x0, x1, k / 40) + ox, y = lerp(y0, y1, k / 40) + oy; let hit = false; for (const r of [0, 1, 2]) for (const q of rooms[r].s) { const t = q.y - lastScroll; if (x > q.x - 44 && x < q.x + q.w + 44 && y > t - 44 && y < t + q.h + 44) hit = true; } if (hit) put(); else { run[m++] = x; run[m++] = y; } } put();
   }
   function draw(input) {
     const t0 = performance.now(); follow(input.scroll || 0); g.setTransform(dpr, 0, 0, dpr, 0, 0);

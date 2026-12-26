@@ -30,6 +30,7 @@ const SOAK = 0.14 // s before a bead starts
 
 const FIRST = { drop: 1.02, flood: 1.1 } // speed of the fall, length of the flood in seconds
 const LATER = { drop: 1.62, flood: 0.62 }
+const COVER = 0.27 // s from the hit until next to nothing of the old picture is left
 const SEEN = 'pour-seen'
 
 const BLACK = '#101415'
@@ -139,7 +140,7 @@ class Chain {
         all += vol[i]
       }
       middle /= all
-      rush = RUSH * Math.min(1250, speed / all) ** 2
+      rush = RUSH * Math.min(1250, speed / all) ** 2 * clamp((60 - z[n] + z[0]) / 26, 0, 1) // but it stays one drop, however far it falls
     }
 
     // momentum, with viscosity on the left-hand side: a tridiagonal system
@@ -395,12 +396,12 @@ class Crown {
     this.seed = env.rand() * TAU
     this.wall = []
     for (let i = 0; i < RIM; i++) {
-      const a = ((i + (env.rand() - 0.5) * 0.4) / RIM) * TAU, long = i % 2 === 0
+      const a = ((i + (env.rand() - 0.5) * 0.4) / RIM) * TAU, long = i % 2 === 0, sheds = long && env.rand() < 0.7
       this.wall.push({
         a, long, r: this.base, z: 0,
         vr: (300 + env.rand() * 100) * force,
-        vz: (500 + env.rand() * 130 + (long ? 150 : 0)) * force,
-        sheds: long && env.rand() < 0.62 ? 0.07 + env.rand() * 0.07 : Infinity,
+        vz: (500 + env.rand() * 130 + (sheds ? 150 : long ? 70 : 0)) * force,
+        sheds: sheds ? 0.07 + env.rand() * 0.07 : Infinity,
         size: 3.4 + env.rand() * env.rand() * 5,
       })
     }
@@ -418,7 +419,7 @@ class Crown {
         // the tip of a tongue lets go and keeps the speed it had
         p.sheds = Infinity
         const s = this.scale, c = Math.cos(p.a), k = Math.sin(p.a)
-        shed({ x: this.x + c * p.r * s, y: this.y + (k * p.r * TILT - p.z) * s, vx: c * p.vr * s * 1.15, vy: (k * p.vr * TILT - p.vz * 1.12) * s, r: p.size * s, colour: this.colour, t: 0 })
+        shed({ x: this.x + c * p.r * s, y: this.y + (k * p.r * TILT - p.z) * s, vx: c * p.vr * s * 1.15, vy: (k * p.vr * TILT - p.vz * 1.12) * s, r: p.size * s, s, colour: this.colour, t: 0 })
         p.vz *= 0.72
       }
     }
@@ -438,16 +439,23 @@ class Crown {
     const line = Math.min(ink, peak * 0.3)
     // the lip: blunt tongues with a low sag between them. Angles run from the right, round the front, to the left and back.
     const at = (a, r, z) => [x + Math.cos(a) * r * s, y + (Math.sin(a) * r * TILT - z) * s]
+    // seen edge-on, at the two sides, tongues would fold into slivers: there the sheet is drawn as one even wall
+    const shown = wall.map((p, i) => {
+      const a = wall[(i + RIM - 1) % RIM], b = wall[(i + 1) % RIM], face = smooth(Math.abs(Math.sin(p.a)) * 1.5 - 0.25)
+      const z = (a.z + b.z + 2 * p.z) / 4, even = (a.r + b.r + 2 * p.r) / 4
+      const h = z + (p.z - z) * face, out = even + (p.r - even) * face
+      return { a: p.a, long: p.long, z: h, r: this.base + (out - this.base) * smooth(h / 16) } // what has fallen back is liquid again
+    })
     const lip = [], front = []
     for (let i = 0; i < RIM; i++) {
-      const p = wall[i]
+      const p = shown[i]
       const w = p.long ? 0.42 * (TAU / RIM) : 0
       const pts = p.long ? [at(p.a - w, p.r, p.z * 0.97), at(p.a, p.r, p.z), at(p.a + w, p.r, p.z * 0.97)] : [at(p.a, p.r, p.z * 0.86)]
       lip.push(...pts)
       if (i <= RIM / 2) front.push(...(i === 0 ? pts.slice(1) : i === RIM / 2 ? pts.slice(0, 2) : pts))
     }
     const n = 9
-    for (let i = n; i >= 0; i--) front.push(at((i / n) * Math.PI, Math.min(this.base, wall[0].r), i === 0 || i === n ? 0 : -1))
+    for (let i = n; i >= 0; i--) front.push(at((i / n) * Math.PI, Math.min(this.base, shown[0].r + 2), i === 0 || i === n ? 0 : -1))
     fill(ctx, swell(lip, line, this.seed), BLACK)
     fill(ctx, swell(front, line, this.seed + 2), BLACK)
     // looking down into it: dark, under a rim as thick as the sheet
@@ -456,7 +464,7 @@ class Crown {
     ctx.beginPath()
     loop(ctx, lip)
     ctx.clip()
-    const thick = Math.min(9 * s, peak * 0.2)
+    const thick = Math.min(9 * s, peak * 0.2) + 34 * s * smooth(1 - peak / (26 * s)) // and it closes as the sheet comes down
     fill(ctx, lip.map(([a, b]) => [x + (a - x) * 0.94, b + thick]), BLACK)
     ctx.restore()
     fill(ctx, front, this.colour)
@@ -499,6 +507,8 @@ export function createPassage(given) {
   let coarse = 0
   let drawn = false
   let wait = 0
+  let moving = null // the jump of the page, waiting for cover
+  let sinceHit = 0
 
   const self = {
     from: null, to: null, t: null,
@@ -542,6 +552,7 @@ export function createPassage(given) {
       pace = first ? FIRST : LATER
       const ready = drops.find((d) => d.tease && !d.spent && d.link === link)
       for (const d of drops) if (d !== ready) d.spent = true
+      moving = null // passed over on the way to somewhere else
       if (!self.active || hit) self.from = from
       self.to = id
       self.t = 0
@@ -572,6 +583,7 @@ export function createPassage(given) {
     /** Be there already. */
     finish() {
       if (!self.active) return
+      moving?.()
       if (!hit) page.move(self.to, aim.y, aim.how)
       drops = []
       crowns = []
@@ -603,6 +615,8 @@ export function createPassage(given) {
 
       if (self.active && hit) {
         self.t = Math.min(1, self.t + real / length)
+        sinceHit += real
+        if (moving && (sinceHit > COVER || self.t >= 1)) moving()
         if (self.t >= 1) arrive()
       }
       // the liquid may need a little longer than planned to clear the place for the words
@@ -642,8 +656,8 @@ export function createPassage(given) {
     const y = d.floor
     given.world.event('impact', { x: d.x, y, vx: 0, vy: l.vy, r: l.r, area: l.area, mass: l.area, colour: d.colour, from: self.from, to: self.to, main })
     // as high as there is room for under the menu
-    const room = Math.sqrt((2 * GRAVITY * Math.max(20, y - ceiling - 40)) / d.scale)
-    const force = Math.min((main ? 1.25 : 0.6) * clamp(l.vy / 1300, 0.7, 1.35), room / 800)
+    const room = Math.sqrt(Math.max(20, y - ceiling - 30) / (100 * d.scale))
+    const force = Math.min((main ? 1.25 : 0.6) * clamp(l.vy / 1300, 0.95, 1.35), room)
     crowns.push(new Crown(d.x, y, d.colour, d.scale, force, env))
     if (!main) return
     // the page moves on, and the links with it: what was left hanging has gone back into them
@@ -651,13 +665,19 @@ export function createPassage(given) {
     hit = true
     length = pace.flood
     self.t = 0
-    page.move(self.to, aim.y, aim.how)
+    // The page moves once the flood has all but covered the screen: some browsers drop a frame on a long jump, and then
+    // what shows is the page's own ground, which is the flood's colour.
+    const { to } = self, { y: end, how } = aim
+    sinceHit = 0
+    moving = () => { moving = null; page.move(to, end, how) }
     page.knock?.(d.x, y, clamp(l.area * l.vy * 1.6e-5, 40, 190))
   }
 
   function fly(b, dt) {
     b.t += dt
-    b.vy += GRAVITY * 0.85 * 1.4 * dt
+    b.vy += GRAVITY * 0.9 * b.s * dt
+    // once the flood has passed over it there is nothing left for it to stand out from
+    if (hit && self.t > 0.4 * (LATER.flood / length)) { b.r *= 1 - 26 * dt; if (b.r < 1.5) b.done = true }
     b.x += b.vx * dt
     b.y += b.vy * dt
     if (b.x < -40 || b.x > env.w + 40 || b.y > env.h + 40) return void (b.done = true)
@@ -673,6 +693,7 @@ export function createPassage(given) {
     page.enter()
   }
   function arrive() {
+    moving?.()
     const id = self.to
     wait = 0
     self.from = self.to = self.t = null

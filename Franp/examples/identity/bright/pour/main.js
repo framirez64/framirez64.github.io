@@ -32,7 +32,9 @@ const sections = IDS.map((id) => document.getElementById(id)).filter(Boolean)
 const has = (id) => sections.some((s) => s.id === id)
 let W = innerWidth
 let H = innerHeight
+let words = [] // every box of words, page pixels
 let tops = [] // where each section starts, page pixels
+let menuEnd = 0 // where the last link ends
 let menuBottom = 0 // the crown's droplets stay below the menu
 
 const pointer = { on: false, type: 'mouse', x: W / 2, y: H / 2, vx: 0, vy: 0, down: false, held: 0, still: 0 }
@@ -52,6 +54,7 @@ function measure() {
     return { id: s.id, top: r.y, height: r.h, solids: [...s.querySelectorAll('[data-solid]')].map((e) => ({ kind: e.dataset.solid, ...box(e, y0) })).filter(shown) }
   })
   tops = list.map((s) => s.top)
+  words = list.flatMap((s) => s.solids)
   // anything pinned to the screen, such as the menu, in viewport pixels
   const fixed = [...document.querySelectorAll('nav[data-solid], nav [data-solid], header[data-solid]')]
     .filter((e) => !e.closest('main'))
@@ -59,7 +62,8 @@ function measure() {
     .filter(shown)
   lipBox = null
   perch = nav ? parseFloat(getComputedStyle(nav).marginTop) || 0 : 0
-  menuBottom = fixed.reduce((m, r) => (r.y < H / 3 ? Math.max(m, r.y + r.h) : m), 0)
+  menuEnd = document.querySelector('nav li:last-child a')?.getBoundingClientRect().right ?? W
+  menuBottom = nav?.offsetHeight ?? 0 // where it is pinned, which is where it is once a drop has landed
   world.layout({ w: W, h: H, docH: root.scrollHeight, sections: list, fixed })
   passage?.resize(W, H, menuBottom)
   readScroll(0)
@@ -442,9 +446,10 @@ function drawLip() {
   if (!lip) return
   if (world.blank || !canvas.width) return
   // all the way down or all the way up: its edge never rests across the links
-  const want = input.scroll >= perch - 1 ? perch : 0
+  const want = input.scroll >= perch - 8 ? perch : 0
   const now = performance.now()
-  lipAt = lipAt < 0 || reduced.matches ? want : lipAt + clamp(want - lipAt, -1, 1) * Math.min(Math.abs(want - lipAt), (perch * Math.min(now - lipSeen, 40)) / 300)
+  lipAt = lipAt < 0 || reduced.matches ? want : lipAt + Math.sign(want - lipAt) * Math.min(Math.abs(want - lipAt), (perch * Math.min(now - lipSeen, 40)) / 300)
+  if (Math.abs(want - lipAt) < 0.5) lipAt = want
   lipSeen = now
   lipBox ||= { w: lip.offsetWidth, h: lip.offsetHeight }
   const { w, h } = lipBox
@@ -456,10 +461,12 @@ function drawLip() {
   lipCtx.setTransform(k, 0, 0, k, 0, 0)
   world.ground?.(lipCtx, w, h, lipAt)
   // beside that tongue the picture itself covers the words, down to the same height, once the menu is pinned
-  if (input.scroll >= perch) {
-    const down = h - 19
+  const down = h - 19
+  const from = Math.floor(menuEnd)
+  if (input.scroll >= perch && from < w - 120 && words.some((b) => b.x + b.w > from && b.y < input.scroll + down && b.y + b.h > input.scroll)) {
     lipCtx.globalCompositeOperation = 'destination-over'
-    lipCtx.drawImage(canvas, 0, 0, canvas.width, (down * canvas.width) / W, 0, 0, w, down)
+    const z = canvas.width / W
+    lipCtx.drawImage(canvas, from * z, 0, (w - from) * z, down * z, from, 0, w - from, down)
     lipCtx.globalCompositeOperation = 'source-over'
   }
 }
@@ -507,7 +514,7 @@ function tick(now) {
     const quiet = !passage.active && !passage.busy && (lipAt === 0 || lipAt === perch) && !knocked.length && !pointer.down && !input.vel && !world.state().awake
     stillFrames = quiet ? stillFrames + 1 : 0
   }
-  if (stillFrames < 2) wake()
+  if (stillFrames < 2 && !frame && !document.hidden) frame = requestAnimationFrame(tick)
 }
 function wake() {
   if (document.hidden) return

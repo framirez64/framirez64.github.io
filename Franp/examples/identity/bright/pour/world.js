@@ -178,7 +178,7 @@ class Fluid {
 export function createWorld(canvas, { reduced = false } = {}) {
   const ctx = canvas.getContext('2d', { alpha: false })
   const fluid = new Fluid(), o2 = [0, 0]
-  let W = 0, H = 0, docH = 0, dpr = 1, unit = 1, narrow = false, navDoc = 0, menuEnd = 0
+  let W = 0, H = 0, docH = 0, dpr = 1, unit = 1, narrow = false, navDoc = 0, menuEnd = 0, pace = 0, rushed = false
   let S = 0, lastS = 0, sections = [], boxes = [], bodies = [], drips = [], order = [], N = 0
   let px, py, vx, vy, hx, hy, ax, ay, nx, ny, tx, ty, iw, mo, soft
   let flood = null, arrival = null, hole = null, held = null, now = 0, quiet = 0, awake = true, energy = 0, ticks = 0, loose = []
@@ -345,13 +345,14 @@ export function createWorld(canvas, { reduced = false } = {}) {
     }
     body('river', 'rust', make(0), { away: make(1), z: 6, seed: 7, slack: 1.2, weight: (x, y) => (y > K.y0 + 30 && x > W * .5 ? .8 : 1.2) })
     if (!a.side) for (let i = 1; i < A.length; i++) {
-      const y0 = A[i - 1].y1 + CALM + 20, y1 = A[i].y0 - CALM - 20, h = y1 - y0; if (h < 130) continue
+      const y0 = A[i - 1].y1 + CALM + 9, y1 = A[i].y0 - CALM - 9, h = y1 - y0; if (h < 80) continue
       // two bodies lying against each other, right across the screen
+const flip = (P) => (i & 1 ? P : P.map(([x, y, c]) => [W - x, y, c]))
       const under = (t) => [[W + 60, y0 + h * .4, 1], [W * .7, y0 + h * .46], [W * .44, y0 + h * .6], [W * (.24 + t * .2), y0 + h * .82], [W * (.36 + t * .15), y0 + h * .97], [W * .62, y0 + h * .93], [W * .84, y0 + h * .985], [W + 60, y0 + h * .95, 1]]
-      body('caught', 'marigold', under(0), { away: under(1), z: 5.5, seed: 12, slack: 1.3 })
+      body('caught', i & 1 ? 'marigold' : 'rust', flip(under(0)), { away: flip(under(1)), z: 5.5, seed: 12, slack: 1.3 })
       const lean = (t) => [[W + 60, y0, 1], [W * .8, y0 + h * .05], [W * .56, y0 + h * (.2 + t * .08)], [W * .33, y0 + h * (.27 + t * .08)], [W * .14, y0 + h * .46], [-60, y0 + h * .5, 1], [-60, y0 + h * .9, 1], [W * .1, y0 + h * .88], [W * .28, y0 + h * .73], [W * .5, y0 + h * .66], [W * .72, y0 + h * .69], [W * .88, y0 + h * .57], [W + 60, y0 + h * .56, 1]]
-      body('lean', 'rust', lean(0), { away: lean(1), z: 6, seed: 9, slack: 1.2, weight: () => 1.15 })
-      body('c', 'black', [[W * .94, y0 + h * .2], [W * .76, y0 + h * .27], [W * .6, y0 + h * .4], [W * .36, y0 + h * .47], [W * .22, y0 + h * .62]], { open: true, z: 7, ink: 1.1, seed: 13 })
+      body('lean', i & 1 ? 'rust' : 'marigold', flip(lean(0)), { away: flip(lean(1)), z: 6, seed: 9, slack: 1.2, weight: () => 1.15 })
+      body('c', 'black', flip([[W * .94, y0 + h * .2], [W * .76, y0 + h * .27], [W * .6, y0 + h * .4], [W * .36, y0 + h * .47], [W * .22, y0 + h * .62]]), { open: true, z: 7, ink: 1.1, seed: 13 })
     }
     if (a.side) {
       // what two bodies catch between them
@@ -404,17 +405,26 @@ export function createWorld(canvas, { reduced = false } = {}) {
     const cols = ['sky', 'rust', 'white'], n = Math.min(3, starts.length); if (!n) return
     if (wide) {
       const ends = starts.map((y, j) => Math.min(first(y).y1 + H * .1, (starts[j + 1] ?? projects.top + projects.height) - H * .02))
-      const lane = (j, y) => { // the ones still running share the room
-        const share = [0, 1, 2].slice(0, n).map((k) => smooth(-H * .55, H * .12, ends[k] - y) * [.8, 1.5, .75][k]), sum = share.reduce((a, b) => a + b, 0) || 1, g = Math.max(sum, 1.45); let x = 0; for (let k = 0; k < j; k++) x += share[k]
-        return { c: room * (x + share[j] / 2 + (g - sum) * .42) / g + W * .006, w: room * Math.max(share[j], .5) / g / 2 }
+      // one stream of three bodies with shared edges: where one swells the others are pinched. Rust carries it, then white. In shares of the room.
+      const o = projects.top, X = (u) => W * .004 + room * u, end = (j) => ends[Math.min(j, n - 1)], V = [-.35, 0, .2, .42, .66, .9, 1.12, 1.36], RL = [.5, .44, .19, -.01, .05, .36, .45, .3], RR = [.8, .74, .57, .56, .86, 1.0, .97, .7], WR = [1.0, 1.0, .93, .82, .93, .97, .99, .94]
+      const read = (T, v, late) => { if (v >= 1.36) return mix(T[7], late(v), smooth(1.36, 1.9, v)); let i = 0; while (i < 6 && V[i + 1] < v) i++; return mix(T[i], T[i + 1], smooth(V[i], V[i + 1], v)) }
+      const bell = (y, m, r) => Math.exp(-(((y - m) / r) ** 2)), after = (y, e) => smooth(e - H * .1, e + H * .4, y)
+      const edges = [
+        (y) => [-.4, read(RL, (y - o) / H, (v) => .34 + .12 * Math.sin(v * 3.4)) + .2 + .1 * bell(y, end(0) - H * .22, H * .22)],
+        (y) => { const v = (y - o) / H, g = after(y, end(0)); return [read(RL, v, (q) => .24 + .15 * Math.sin(q * 3.1 + .6)) + .16 * bell(y, end(0) - H * .22, H * .3) * (1 - g) - .1 * g, read(RR, v, (q) => .7 + .13 * Math.sin(q * 3.7 + 1.4)) + .04 * g] },
+        (y) => { const v = (y - o) / H, g = after(y, end(1)); return [mix(.45, .2 + .13 * Math.sin(v * 3.3), g), mix(read(WR, v, (q) => .92 + .06 * Math.sin(q * 3 + 2)), .74 + .15 * Math.sin(v * 2.8 + 1), g)] }]
+      for (let j = 0; j < n; j++) {
+        const shape = (a) => {
+          const e = end(j) - a * H * .28, y0 = top, y1 = e - H * .2, m = Math.max(4, Math.round((end(j) - top) / (H * .17))), L = [], R = [], q = edges[j]
+          for (let i = 0; i <= m; i++) { const f = i / m, y = mix(y0, y1, f), [l, r] = q(mix(y0, end(j) - H * .2, f)), c = (l + r) / 2, k = a * .3; L.push([j ? X(mix(l, c - .17, k)) : -70, y, i === 0 || (!j && i === m)]); R.push([X(mix(r, c + .17, k)), y, i === 0]) }
+          const l = j ? L[m][0] : -70, r = R[m][0], w = r - l
+          const tip = j ? [[l + w * .02, e - H * .09], [l + w * .27, e - H * .012], [l + w * .52, e], [r - w * .1, e - H * .055]] : [[-70, e - H * .09, 1], [X(.04), e - H * .015], [X(.2), e - H * .005], [r - room * .04, e - H * .09]]
+          return [...L, ...tip, ...R.reverse()]
+        }
+        body('pour' + j, cols[j], shape(0), { away: shape(1), z: [19, 21, 20][j], seed: 31 + j, slack: 1.5, ink: 1.25 })
       }
-      for (let j = n - 1; j >= 0; j--) {
-        const shape = (a) => { const M = [], m = Math.max(5, Math.round((ends[j] - top) / (H * .27))), e = ends[j] - a * H * .3; for (let i = 0; i <= m; i++) { const y = mix(top, e, i / m), L = lane(j, mix(top, ends[j], i / m)), t = i / m, throat = 1 - .34 * smooth(0, .25, t) * smooth(1, .72, t); M.push([L.c + wob[j](i * .62 + j * 7) * room * .06 * smooth(0, .2, t), y, L.w * (.84 * throat + .13 * wob[(j + 1) & 3](i * .55 + 3) + (t > .9 ? .2 : 0)) * (i === m ? .82 : 1)]) } return band(M, 1.05) }
-        body('pour' + j, cols[j], shape(0), { away: shape(1), z: 25 - .1 * j - 5, seed: 31 + j, slack: 1.5, ink: 1.1 })
-        if (j !== 1) continue
-        const S0 = []; for (let i = 0; i < 6; i++) { const y = mix(top + H * .25, top + H * 1.35, i / 5), L = lane(j, y); S0.push([L.c + wob[1](i * .5) * L.w * .3 - L.w * .2, y]) }
-        body('vein' + j, 'black', S0, { open: true, z: 21, ink: 1.25, seed: 41 + j })
-      }
+      const vein = (u, v0, v1, k, seed) => { const P = []; for (let i = 0; i < 8; i++) { const y = o + H * mix(v0, v1, i / 7), [l, r] = edges[1](y); P.push([X(mix(l, r, u + .05 * Math.sin(i))), y]) } body('vein' + seed, 'black', P, { open: true, z: 22, ink: k, seed }) }
+      if (n > 1) { vein(.44, .02, .74, 1.6, 41); vein(.72, .62, 1.16, 1.1, 44) }
     } else for (let j = 0; j < n; j++) { // hanging in the open bands
       const g = first(starts[j]), prev = G[G.indexOf(g) - 1], y1 = g.y0 - CALM - 18, y0 = Math.max(prev ? prev.y1 + CALM + 24 : top, y1 - H * .3), s = j & 1 ? 1 : -1, X = (u) => (s < 0 ? u : 1 - u) * W, h = y1 - y0
       if (h < 40) continue
@@ -428,12 +438,14 @@ export function createWorld(canvas, { reduced = false } = {}) {
   function pool(contact, projects, border, below, B) {
     const s = contact.top, h = contact.height, w = W, free = W - B.x1 - CALM > W * .22, G = projects.groups[projects.groups.length - 1], lowest = G ? G.y1 + CALM + 20 : s - 100
     const T = Math.max(B.y1 + CALM + 30, s + h * .63)
-    const x = free ? (B.x1 + CALM + W) / 2 + W * .05 : W * .82, lineY = Math.max(lowest, s - H * .16), low = Math.min(T, ...contact.solids.filter((b) => b.x + b.w > x - CALM - 44).map((b) => b.y)) - CALM, size = free ? clamp((T - s - h * .13) / 84, 1.4, 4.6) : clamp((low - lineY) / 125, .8, 2.7), reach = free ? s + h * .13 : low - 62 * size, m = 13 * size
+    const x = free ? (B.x1 + CALM + W) / 2 + W * .05 : W * .82, lineY = Math.max(lowest, s - H * .16), low = Math.min(T, ...contact.solids.filter((b) => b.x + b.w > x - CALM - 44).map((b) => b.y)) - CALM, size = free ? clamp((s + h * .8 - s - h * .13) / 108, 1.4, 5) : clamp((low - lineY) / 125, .8, 2.7), reach = free ? s + h * .13 : low - 62 * size, m = 13 * size
     const P = [[-60, lineY, 1], [w * .1, lineY + H * .03], [w * .3, lineY - H * .01], [w * .48, lineY + H * .035], [x - w * .17, Math.min(lineY + H * .06, reach)], [x - m * 2.1, mix(lineY, reach, .5)], [x - m * 1.12, mix(lineY, reach, .84)], [x - m * .95, reach, 1], [x + m * .95, reach, 1], [x + m * 1.1, mix(lineY, reach, .8)], [x + m * 1.9, mix(lineY, reach, .46)], [x + w * .17, lineY + H * .05], [w + 60, lineY + H * .03, 1]].filter((p, i, a) => i === a.length - 1 || p[0] < w + 40)
     body('contact', 'sky', below(P), { z: 30, seed: 61, ground: true, ink: 1.2, weight: (X, Y) => (Math.abs(X - x) < m * 1.3 && Y > reach - 9 ? 0 : 1), plain: (X, Y) => Math.abs(X - x) < m * 1.6 && Y > mix(lineY, reach, .4) })
-    const p = (a) => [[-60, T + h * .06 + a * h * .2, 1], [w * .12, T + h * .075 + a * h * .2], [w * .3, T + h * .045 + a * h * .2], [w * .47, T + h * .05 + a * h * .2], [w * .63, T + h * .012 + a * h * .2], [x, T - h * .02 + a * h * .2], [w * .93, T + h * .004 + a * h * .2], [w + 60, T + h * .03 + a * h * .2, 1], [w + 60, docH + 300, 1], [-60, docH + 300, 1]]
-    body('pool', 'rust', p(0), { away: p(1), z: 31, seed: 63, slack: 1.2, ink: 1.35 })
-    const D = s + h - T, sunk = (a) => { const y = T + D * .6 + a * h * .1, k = 1 - a * .3; return [[x - w * .47 * k, y + D * .02], [x - w * .42 * k, y - D * .1], [x - w * .25 * k, y - D * .1], [x - w * .06, y - D * .2], [x + w * .1, y - D * .17], [x + w * .24, y - D * .06], [w + 90, y - D * .1, 1], [w + 90, y + D * .22, 1], [x + w * .08, y + D * .2], [x - w * .12, y + D * .24], [x - w * .3 * k, y + D * .24], [x - w * .44 * k, y + D * .16]] }
+    const D = s + h - T, bowl = T + D * .45, wide = free ? w * .2 : w * .3, far = free ? T - h * .13 : T
+    const p = (a) => { const d = a * h * .16, f = 1 - a * .8; return [[-60, T + D * .2 + d, 1], [free ? w * .1 : w * .04, T + D * .2 + d], [x - wide * (free ? 2.3 : 2.05), T + D * .13 + d], [x - wide * 1.35, T + D * .01 + d], [x - wide * .82, T + D * .06 + d], [x - wide * .42, mix(T, bowl, .74 * f) + d], [x, bowl - a * D * .3 + d], [x + wide * .4, mix(T, bowl, .66 * f) + d], [x + wide * .74, mix(far, T, .55) + d], [x + wide * 1.05, far + d], [w + 130, far + h * .03 + d, 1], [w + 130, docH + 300, 1], [-60, docH + 300, 1]] }
+    body('pool', 'rust', p(0), { away: p(1), z: 31, seed: 63, slack: 1.2, ink: 1.45 })
+    // what fell before lies in it, bent round the same hollow
+    const sunk = (a) => { const d = a * h * .1; return [[x - wide * 2.15, T + D * .56 + d], [x - wide * 1.9, T + D * .4 + d], [x - wide * 1.3, T + D * .27 + d], [x - wide * .8, T + D * .38 + d], [x - wide * .38, bowl + D * .15 + d], [x, bowl + D * .2 + d], [x + wide * .42, bowl + D * .08 + d], [x + wide * .85, T + D * .16 + d], [w + 130, far + D * .3 + d, 1], [w + 130, T + D * .74 + d, 1], [x + wide * .75, T + D * .74 + d], [x + wide * .3, bowl + D * .45 + d], [x - wide * .1, bowl + D * .49 + d], [x - wide * .6, T + D * .82 + d], [x - wide * 1.2, T + D * .7 + d], [x - wide * 1.8, T + D * .72 + d]] }
     body('sunk', 'marigold', sunk(0), { away: sunk(1), z: 32, seed: 65, slack: 1.5, level: .7 })
     if (T - reach > 150 && reach > lineY + 6) drip(x, reach, size, 'marigold', free ? { full: 17500, every: 5 } : { full: 15500, stays: true })
   }
@@ -448,7 +460,9 @@ export function createWorld(canvas, { reduced = false } = {}) {
   }
   const lipAt = (s) => s + mix(-lip - 50, 0, smooth(navDoc * .55, navDoc * .98, s))
   function rideTo(b, y) { const d = y - (b.ride || 0); if (!d) return; b.ride = y; for (let i = b.i0, e = i + b.n; i < e; i++) { hy[i] += d; py[i] += d }; b.y0 += d; b.y1 += d }
-  function wake() { quiet = 0; awake = true }
+  function wake() { quiet = 0; awake = !reduced }
+  /** Without motion: the settled picture for wherever the page is. */
+  function pose(scroll) { S = scroll; for (const b of bodies) b.on = b.y1 > S - H * .4 && b.y0 < S + H * 1.4; settle() }
 
   function walls() {
     fluid.wall.fill(0)
@@ -465,9 +479,10 @@ export function createWorld(canvas, { reduced = false } = {}) {
   const roomAt = (x, y) => { let d = 1e9; for (const b of boxes) d = Math.min(d, Math.hypot(Math.max(b.x - x, 0, x - b.x - b.w), Math.max(b.y - y, 0, y - b.y - b.h))); return d }
 
   function step(dt, input) {
+    if (reduced) { if (input.scroll !== S) pose(input.scroll); awake = false; return }
     const t0 = performance.now(); now += dt; ticks++; ptr = input.pointer
     const view = flood ? flood.scroll : input.scroll
-    S = view
+    S = view; pace = input.vel
     let ds = S - lastS; lastS = S
     if (ds) wake()
     const p = ptr, X = p.x, Y = p.y + S, speed = Math.hypot(p.vx, p.vy)
@@ -559,7 +574,7 @@ export function createWorld(canvas, { reduced = false } = {}) {
     for (let i = b.i0, e = i + b.n; i < e; i++) { const w = held.w[i]; if (!w) continue; const k = 170 * w * dt; goalX[0] = held.px[i] + gx * w; goalY[0] = held.py[i] + gy * w; const c = out(goalX, goalY, 0, CALM + 4) ? k * .2 : k; vx[i] = (vx[i] + (goalX[0] - px[i]) * c) / (1 + 14 * w * dt); vy[i] = (vy[i] + (goalY[0] - py[i]) * c) / (1 + 14 * w * dt) }
   }
   function grab(x, y) {
-    if (flood) return false
+    if (flood || reduced) return false
     const Y = y + S; if (roomAt(x, Y) < 24) return false
     let best = 1e9, body = null; const on = under(x, Y)[0]
     for (const b of bodies) { if (!b.on || b.fixed || b.open) continue; for (let i = b.i0, e = i + b.n; i < e; i++) { const d = Math.hypot(px[i] - x, py[i] - Y); if (d < best) { best = d; body = b } } }
@@ -577,7 +592,9 @@ export function createWorld(canvas, { reduced = false } = {}) {
     const root = []; for (let i = 0, j = 0; i < make.n; i++, j += 9) if (Math.hypot(make.pts[j] - x, (make.pts[j + 1] - y) * 2) < 15 * s && make.list[make.list.length - 3]?.i0 <= i) root.push(i)
     let left = -1, right = -1; for (const i of root) { const j = i * 9, q = Math.abs(make.pts[j + 1] - (y - 10)); if (q > 9) continue; if (make.pts[j] < x) { if (left < 0 || q < Math.abs(make.pts[left * 9 + 1] - (y - 10))) left = i } else if (right < 0 || q < Math.abs(make.pts[right * 9 + 1] - (y - 10))) right = i }
     const d = { left, right, x, y, s, x0: x, y0: y, colour: C[colour], hang: null, fall: null, wait: every, busy: false, top: y }
-    d.reset = () => { d.hang = new Chain(26, full * .98); d.fall = null; for (let i = 0; i < 2600; i++) d.hang.step(1 / 7000, 900, 5200); d.hang.v.fill(0); d.calm = true }
+    d.reset = () => { // start as heavy as the neck can really carry: one still falling after this long would freeze as a thread in a still picture
+      for (let f = .98; f > .3; f -= .08) { d.hang = new Chain(26, full * f); for (let i = 0; i < 2600; i++) d.hang.step(1 / 7000, 900, 5200); let top = 0; for (const v of d.hang.v) top = Math.max(top, Math.abs(v)); if (top < 40) break }
+      d.fall = null; d.hang.v.fill(0); d.calm = true }
     d.touch = () => { d.wait = Math.min(d.wait, 0) }
     d.step = (dt, p, X, Y) => {
       if (d.y > S + H * 1.3 || d.y < S - H * .5) return
@@ -674,6 +691,7 @@ export function createWorld(canvas, { reduced = false } = {}) {
   }
 
   function event(name, d = {}) {
+    if (reduced) return
     wake()
     if (name === 'press') { held = null; if (flood || roomAt(d.x, d.y + S) < CALM + 18) return; const a = under(d.x, d.y + S), top = a[0], below = a.find((b) => b.colour !== top?.colour); if (top?.fixed) return; hole = { by: 'hand', x: d.x, y: d.y + S, r: 0, v: 0, want: 0, max: 150 * unit, body: top && !top.ground ? top : null, colour: below ? below.colour : top?.colour === C.white ? C.khaki : C.white } }
     else if (name === 'release') { if (held) { const h = held; held = null; if (h.on) for (let i = 0; i < N; i++) if (h.w[i]) { vx[i] += clamp(d.vx || 0, -900, 900) * h.w[i] * .5; vy[i] += clamp(d.vy || 0, -900, 900) * h.w[i] * .5 } } }
@@ -721,7 +739,7 @@ export function createWorld(canvas, { reduced = false } = {}) {
 
   function draw(input) {
     const t0 = performance.now(), see = flood ? flood.scroll : input.scroll
-    if (Math.abs(see - S) > 2 && !awake) { S = see }
+    if (reduced && see !== S) pose(see)
     ctx.setTransform(dpr, 0, 0, dpr, 0, -see * dpr)
     for (const b of order) {
       const seen = b.y1 > see - H * .25 && b.y0 < see + H * 1.25; if (!seen && !(arrival && b.on)) continue
@@ -750,7 +768,10 @@ export function createWorld(canvas, { reduced = false } = {}) {
 
   /** The calm paint under the menu: a heavy tongue of khaki hanging from the top of the glass, as long as the menu. Clear everywhere else. */
   function ground(g, w, h, scroll) {
-    g.clearRect(0, 0, w, h); const y = lipAt(scroll) - scroll; if (y < -h - 8) return
+    g.clearRect(0, 0, w, h)
+    // a fast scroll would outrun its slow way down, and leave the menu standing on the paint
+    if (S < navDoc - 1 || scroll >= navDoc - 1) rushed = false; else if (Math.abs(pace) > 600 && !flood && !arrival) rushed = true
+    const y = rushed ? 0 : lipAt(scroll) - scroll; if (y < -h - 8) return
     const tip = narrow || menuEnd > w - 120 ? w + 120 : menuEnd + 46 * unit, n = 12, base = y + h - 19, up = [], lo = []
     for (let i = 0; i <= n; i++) { const u = i / n, x = mix(-60, tip, u), end = tip > w ? 0 : smooth(.8, 1, u), b = base + wob[0](60 + i * .8) * 5 + sag[i] + end * 3; up.push([x, b]); lo.push([x - 1, b + Math.max(1, 4.6 + 3 * wob[2](20 + i * .9)) * Math.max(.7, unit)]) }
     const over = (P, d) => { g.beginPath(); g.moveTo(-60, -40); g.lineTo(P[0][0], P[0][1]); for (let i = 1; i < P.length; i++) g.quadraticCurveTo(P[i - 1][0], P[i - 1][1], (P[i - 1][0] + P[i][0]) / 2, (P[i - 1][1] + P[i][1]) / 2); const [x, b] = P[P.length - 1], H1 = b - y + 24; g.bezierCurveTo(x + H1 * .42, b + 1, x + H1 * .74 + d, b - H1 * .34, x + H1 * .66 + d, b - H1 * .62); g.quadraticCurveTo(x + H1 * .6 + d, b - H1 * .9, x + H1 * .82 + d, y - 40); g.closePath() }

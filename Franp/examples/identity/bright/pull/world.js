@@ -51,9 +51,9 @@ function cut({ pts, seed }) {            // a smooth curve through the corners, 
 // home is measured over the whole screen. tall (phones): x in screen widths, y and r in units of the gap between words they live in.
 // Each entry: [x, y, r, angle]. A mass that isn't named waits outside.
 const POSTERS = {
-  home: { lead: 'sky', press: 1, balance: 0,
-    wide: { sky: [.97, .36, .80, .3], rust: [.12, 1.02, .56, .5] },
-    tall: { sky: [.95, .22, .86, .3], rust: [.05, .98, .6, .5] } },
+  home: { lead: 'sky', press: 1, balance: 0, apart: 1,
+    wide: { sky: [.24, 0, 1, .3], rust: [1, .4, .3, .5] },                 // placed by the words themselves, in pose()
+    tall: { sky: [.95, .22, .86, .3], rust: [.0, 1.02, .46, .5] } },
   about: { lead: 'gold', press: 0, balance: 0, cross: 1, turn: .8,
     wide: { gold: [.82, .15, .62, .2], rust: [.76, .85, .60, 2.2] },
     tall: { gold: [.16, .36, .62, .2], rust: [.86, .60, .60, 2.2] } },
@@ -61,13 +61,13 @@ const POSTERS = {
     wide: { gold: [.72, .46, .98, .9], rust: [1.04, .47, .665, 2.6] },
     tall: { gold: [.60, .36, 1.0, .9], rust: [.38, .02, .82, 2.6] } },
   skills: { lead: 'sky', press: 1, balance: 1,
-    wide: { sky: [.76, .90, .48, 1.2], rust: [.36, .60, .33, .4], white: [.84, .40, .40, -.25], khaki: [.42, .16, .27, .4], black: [.86, .06, .24, .2] },
-    tall: { sky: [.78, .80, .42, 1.2], rust: [.18, .66, .36, .4], white: [.58, .34, .36, -.2], khaki: [.12, .16, .26, .4], black: [.92, .06, .24, .2] } },
+    wide: { sky: [.80, .86, .66, 1.2], rust: [.34, .27, .27, .4], white: [.92, .13, .30, -.25], khaki: [.62, .06, .13, .4], black: [.27, .575, .125, .2] },
+    tall: { sky: [.74, .70, .60, 1.2], rust: [.14, .40, .28, .4], white: [.62, .02, .26, -.2], khaki: [.30, .10, .12, .4], black: [.10, .86, .11, .2] } },
   projects: { lead: 'sky', press: 1, balance: .3,
     wide: { sky: [], gold: [], rust: [] }, tall: { sky: [], gold: [], rust: [] } },
   contact: { lead: 'gold', press: 1, balance: 0, one: 1,
-    wide: { gold: [.80, .62, .72, .5], rust: [.98, .84, .42, .6], white: [.50, .50, .30, 1.0], khaki: [.86, .30, .17, 1.2], black: [.42, .84, .17, .2] },
-    tall: { gold: [.60, .52, .66, .5], rust: [.86, .74, .40, .6], white: [.40, .40, .32, 1.0], khaki: [.80, .22, .17, 1.2], black: [.36, .80, .18, .2] } },
+    wide: { gold: [.80, .62, .72, .5], rust: [.92, .88, .52, .6], white: [.50, .46, .24, 1.0], khaki: [.84, .24, .12, .7], black: [.34, .78, .12, .9] },
+    tall: { gold: [.60, .52, .66, .5], rust: [.84, .74, .48, .6], white: [.42, .32, .22, 1.0], khaki: [.76, .18, .10, 1.2], black: [.24, .66, .09, .2] } },
 };
 const GROUND = { home: GOLD, about: SKY, expertise: WHITE, skills: GOLD, projects: WHITE, contact: SKY };
 const TRIO = ['sky', 'gold', 'rust'];                                    // Eidolon, Eidolon Desktop, HalGPT
@@ -75,10 +75,10 @@ const TRIO = ['sky', 'gold', 'rust'];                                    // Eido
 export function createWorld(canvas, { reduced = false } = {}) {
   const g = canvas.getContext('2d', { alpha: false });
   let W = 1280, H = 800, dpr = 1, tall = false, M = 40, sections = [], fixed = [], bands = [], ready = false;
-  let clock = 0, idle = 0, calm = 0, bad = 0, ms = 0, spent = 0, last = null, scrollAt = null, press = 1, balance = 0, cross = 0, one = 0, opening = 0, bloom = 1, there = false, lent = null, held = null, kick = 0;
+  let clock = 0, idle = 0, calm = 0, bad = 0, ms = 0, spent = 0, last = null, scrollAt = null, press = 1, balance = 0, cross = 0, one = 0, apart = 0, opening = 0, bloom = 1, there = false, lent = null, held = null, kick = 0;
   const ptr = { x: 0, y: 0, w: 0, vx: 0, vy: 0, on: false, deaf: null, px: 0, py: 0, sx: 0, sy: 0, len: 0, gain: 0 };
 
-  const bodies = ORDER.map((name, i) => { const c = cut(CUTS[name]); return { name, fill: CUTS[name].fill, shape: c.r, ink: c.ink, x: 0, y: 0, vx: 0, vy: 0, a: 0, va: 0, size: 100, m: 1, wait: i % 2 ? -1 : 1, left: 1, hx: 0, hy: 0, ha: 0, hr: 100, r: new Float64Array(N).fill(100), v: new Float64Array(N), lim: new Float64Array(N), px: new Float64Array(N), py: new Float64Array(N), qx: new Float64Array(N), qy: new Float64Array(N), set: false }; });
+  const bodies = ORDER.map((name, i) => { const c = cut(CUTS[name]); return { name, fill: CUTS[name].fill, shape: c.r, ink: c.ink, x: 0, y: 0, vx: 0, vy: 0, a: 0, va: 0, size: 100, m: 1, base: new Float64Array(N).fill(100), low: 1, wait: i % 2 ? -1 : 1, left: 1, hx: 0, hy: 0, ha: 0, hr: 100, r: new Float64Array(N).fill(100), v: new Float64Array(N), lim: new Float64Array(N), px: new Float64Array(N), py: new Float64Array(N), qx: new Float64Array(N), qy: new Float64Array(N), set: false }; });
   const by = Object.fromEntries(bodies.map(b => [b.name, b]));
 
   // ---- the page, as the world sees it ---------------------------------------------------------------------------------------------------
@@ -102,8 +102,7 @@ export function createWorld(canvas, { reduced = false } = {}) {
       bands.push(b);
     };
     sections.forEach((s, i) => {
-      if (i) { const p = sections[i - 1], lo = p.end + M, hi = s.first - M, y = clamp(s.top - 4, Math.min(lo, hi), Math.max(lo, hi)); lay(y, GROUND[s.id] || WHITE, 100 + i * 7, H * .05, 1); }
-      if (s.id === 'home') lay(s.top + Math.max(H * .86, s.end + M * 1.6), WHITE, 5, H * .07, 1);
+      if (i) { const p = sections[i - 1], lo = p.end + M, hi = s.first - M, y = clamp(s.top + (i === 1 ? H * .05 : -4), Math.min(lo, hi), Math.max(lo, hi)); lay(y, GROUND[s.id] || WHITE, 100 + i * 7, H * .05, 1); }
     });
     ready = true; if (!last) last = { scroll: 0, vel: 0, at: 0, pointer: {} }; aim(last); for (const b of bodies) if (!b.set) home(b);
   }
@@ -124,12 +123,12 @@ export function createWorld(canvas, { reduced = false } = {}) {
     const size = q => Math.max(0, Math.min(q.b, scroll + H) - Math.max(q.t, scroll)) * (q.r - q.l); let best = s.spot, most = size(s.spots[best] || s.spots[best = 0]) * 1.25 + 1; s.spots.forEach((q, i) => { const v = size(q); if (v > most) { most = v; best = i; } }); s.spot = best;
   }
   function frame(s, scroll) {                         // its place on the screen; one taller than the screen stays put while the words go by
-    if (s.id === 'home') return { l: 0, r: W, y: -scroll, h: H, side: 1, flat: W < H * .9, S: Math.sqrt(W * H) * .72, stuck: false };
+    if (s.id === 'home') return { l: 0, r: W, y: -scroll, h: H, side: 1, flat: W < H * .9, S: W < H * .9 ? Math.sqrt(W * H) * .72 : W * .57, stuck: false };
     const q = s.spots[s.spot] || s.spots[0], w = q.r - q.l, long = q.b - q.t > H * .92, h = Math.min(q.b - q.t, H), y = long ? clamp(scroll, Math.max(q.t, Math.min(s.top, q.b - H)), Math.max(q.t, q.b - H)) - scroll : q.t - scroll;
     return { l: q.l, r: q.r, y, h, side: q.l <= 0 && q.r < W ? -1 : 1, flat: w > h * 1.15 || q.l <= 0 && q.r >= W, S: Math.sqrt(w * h), stuck: long && Math.abs(y) < 1 };
   }
   function pose(s, name, scroll, within, out) {
-    const P = POSTERS[s.id] || POSTERS.home, F = frame(s, scroll), wide = !F.flat, S = F.S, p = (wide ? P.wide : P.tall)[name], X = t => F.side > 0 ? F.l + t * (F.r - F.l) : F.r - t * (F.r - F.l), Y = t => F.y + t * F.h; out.stuck = F.stuck;
+    const P = POSTERS[s.id] || POSTERS.home, F = frame(s, scroll), wide = !F.flat, S = F.S, p = (wide ? P.wide : P.tall)[name], X = t => F.side > 0 ? F.l + t * (F.r - F.l) : F.r - t * (F.r - F.l), Y = t => F.y + t * F.h; out.stuck = F.stuck; out.low = p?.[4] || 1; out.tilt = p?.[5] || 0;
     if (!p) {                                         // waiting outside, further out than its own size
       const i = ORDER.indexOf(name), size = S * .4, d = by[name].wait; out.x = d > 0 ? W + size * 1.7 : -size * 1.7; out.y = Y(.1 + .8 * ((i * .37) % 1)); out.a = i; out.r = size; return out;
     }
@@ -140,7 +139,13 @@ export function createWorld(canvas, { reduced = false } = {}) {
       r = mix(.34, wide ? .53 : .46, n); a = i * 1.3 + k * .9; const w = wide ? t : t - 1.3; x = (wide ? .76 : .5) + Math.cos(w) * away * sx; y = .47 + Math.sin(w) * away * sy;
     }
     if (s.id === 'expertise' && wide && name === 'rust') { const w = F.r - F.l; r = Math.max(r, .9 * w / S); x = (S * .05 + 1.03 * r * S) / w; }     // whatever the screen, only a sliver of the other is left
-    if (s.id === 'home' && wide && name === 'rust' && W > H * 1.9) { x = -.03; y = .86; r = .62; }
+    if (s.id === 'home' && wide) {                    // one vast mass leans in over the name from the upper left; a small one stands at the right edge, just short of it
+      const T = s.first - s.top - M, right = Math.max(...s.solids.map(q => q.x + q.w)) + M, cx = .22 * W, cy = -.12 * H, wa = .98 * W, wb = T - cy + H * .02, lean = .05;
+      const ra = Math.max(60, W - right) * .98, rb = H * .27, at = W - ra * .3, under = cy + wb * Math.sqrt(1 - ((at - cx) / wa) ** 2) - (at - cx) * lean;
+      out.a = a;
+      if (name === 'sky') { out.x = cx; out.y = F.y + cy; out.r = Math.sqrt(wa * wb); out.low = wb / wa; out.tilt = -lean; } else { out.x = W * 1.01; out.y = F.y + under + rb * .97; out.r = Math.sqrt(ra * rb); out.low = rb / ra; out.tilt = 0; }
+      return out;
+    }
     out.x = X(x); out.y = Y(y); out.r = r * S; out.a = a;
     if (P.turn) {                                     // the pair swings round its common middle as you read
       const names = Object.keys(P.wide), q = (wide ? P.wide : P.tall), cx = names.reduce((t, k) => t + X(q[k][0]), 0) / names.length, cy = names.reduce((t, k) => t + Y(q[k][1]), 0) / names.length, w = (clamp(within, 0, 1) - .0) * P.turn, c = Math.cos(w), z = Math.sin(w), dx = out.x - cx, dy = out.y - cy;
@@ -163,11 +168,12 @@ export function createWorld(canvas, { reduced = false } = {}) {
       const u = (frame(s, sc).flat ? P.tall : P.wide)[b.name], v = f > 0 && (frame(t, sc).flat ? Q.tall : Q.wide)[b.name], q = u && !v ? [s, u] : v && !u ? [t, v] : null;
       if (q) { const F = frame(q[0], sc), d = F.l > 0 ? 1 : F.r < W ? -1 : (q[1][0] ?? .8) > .5 ? 1 : -1; if (d !== b.wait) { b.wait = d; const out = b.hr * 1.7; if (b !== lent && (b.x > W + b.hr || b.x < -b.hr)) { b.x = d > 0 ? W + out : -out; b.vx = 0; } } }     // it waits on the side it will be needed, and goes round out of sight
       pose(s, b.name, sc, wi, A); if (f > 0) { pose(t, b.name, sc, at === j ? wi : 0, B); b.hx = mix(A.x, B.x, f); b.hy = mix(A.y, B.y, f); b.hr = mix(A.r, B.r, f); b.ha = A.a + wrap(B.a - A.a) * f; } else { b.hx = A.x; b.hy = A.y; b.hr = A.r; b.ha = A.a; }
-      b.m = (b.hr / (Math.sqrt(W * H) * .5)) ** 2;
+      b.m = (b.hr / (Math.sqrt(W * H) * .5)) ** 2; b.low = mix(A.low, f > 0 ? B.low : A.low, f); b.tilt = mix(A.tilt, f > 0 ? B.tilt : A.tilt, f);
+      for (let i = 0; i < N; i++) { const c = Math.cos(i * STEP + b.a - b.tilt), z = Math.sin(i * STEP + b.a - b.tilt); b.base[i] = b.shape[i] * b.hr * (b.low === 1 ? 1 : 1 / Math.sqrt(c * c * b.low + z * z / b.low)); }     // spread out low by its own weight, where a picture asks for it
     }
-    press = mix(P.press, Q.press, f); balance = mix(P.balance, Q.balance, f); cross = mix(P.cross || 0, Q.cross || 0, f); one = mix(P.one || 0, Q.one || 0, f);
+    press = mix(P.press, Q.press, f); balance = mix(P.balance, Q.balance, f); cross = mix(P.cross || 0, Q.cross || 0, f); one = mix(P.one || 0, Q.one || 0, f); apart = mix(P.apart || 0, Q.apart || 0, f);
   }
-  function home(b) { b.x = b.hx; b.y = b.hy; b.a = b.ha; b.vx = b.vy = b.va = 0; for (let i = 0; i < N; i++) { b.r[i] = b.shape[i] * b.hr; b.v[i] = 0; } b.set = true; }
+  function home(b) { b.x = b.hx; b.y = b.hy; b.a = b.ha; b.vx = b.vy = b.va = 0; for (let i = 0; i < N; i++) { b.r[i] = b.base[i]; b.v[i] = 0; } b.set = true; }
 
   // ---- the words are solid ----------------------------------------------------------------------------------------------------------------
   const rects = [];
@@ -196,7 +202,7 @@ export function createWorld(canvas, { reduced = false } = {}) {
     for (let i = 0; i < N; i++) tmp[i] = Math.min(out[(i + N - 2) % N], out[(i + N - 1) % N], out[i], out[(i + 1) % N], out[(i + 2) % N]);
     for (let i = 0; i < N; i++) out[i] = (tmp[(i + N - 2) % N] + 4 * tmp[(i + N - 1) % N] + 6 * tmp[i] + 4 * tmp[(i + 1) % N] + tmp[(i + 2) % N]) / 16;
   }
-  const tmp = new Float64Array(N);
+  const tmp = new Float64Array(N), con = new Float64Array(N);
 
   // ---- forces -----------------------------------------------------------------------------------------------------------------------------
   const reach = (b, x, y) => { let t = Math.atan2(y - b.y, x - b.x) - b.a; t = (t % TAU + TAU) % TAU / STEP; const i = t | 0, f = t - i; return b.r[i % N] * (1 - f) + b.r[(i + 1) % N] * f; };
@@ -263,26 +269,28 @@ export function createWorld(canvas, { reduced = false } = {}) {
 
   function edge(b, dt, input) {                        // the soft edge of one mass
     const { r, v, shape } = b; let area = 0, full = 0, live = 0, nx = 0, ny = 0; const S = Math.sqrt(W * H);
-    for (let i = 0; i < N; i++) { area += r[i] * r[i]; full += shape[i] * shape[i]; cosT[i] = Math.cos(i * STEP + b.a); sinT[i] = Math.sin(i * STEP + b.a); }
-    full *= b.hr * b.hr; const swell = 1 + .3 * clamp(1 - area / full, -.3, .45), T = 1500, K = 58, C = 7.5;
+    for (let i = 0; i < N; i++) { area += r[i] * r[i]; full += b.base[i] * b.base[i]; cosT[i] = Math.cos(i * STEP + b.a); sinT[i] = Math.sin(i * STEP + b.a); }
+    const swell = 1 + .3 * clamp(1 - area / full, -.3, .45), T = 1500, K = 58, C = 7.5;
     limit(b.x, b.y, b.a, b.lim); const lean = S * .02;
     const near = bodies.filter(o => o !== b && (o !== lent || there) && Math.hypot(o.x - b.x, o.y - b.y) < (o.hr + b.hr) * 1.35 + 60);
     const on = ptr.on, pr = S * .15, pd = Math.hypot(ptr.x - b.x, ptr.y - b.y), pt = Math.atan2(ptr.y - b.y, ptr.x - b.x), gapAt = on ? pd - reach(b, ptr.x, ptr.y) : 0, hold = on && ptr.w > .01 && held?.b !== b ? ptr.w * Math.exp(-((gapAt / (S * .42)) ** 2)) * smooth(0, b.hr * .35, pd) * K * 2.1 : 0;
+    con.fill(0);
     for (let i = 0; i < N; i++) {
-      const x = b.x + cosT[i] * r[i], y = b.y + sinT[i] * r[i], base = shape[i] * b.hr * swell; let f = K * (base - r[i]) + T * (r[(i + 1) % N] + r[(i + N - 1) % N] - 2 * r[i] - b.hr * (shape[(i + 1) % N] + shape[(i + N - 1) % N] - 2 * shape[i])) - C * v[i];
+      const x = b.x + cosT[i] * r[i], y = b.y + sinT[i] * r[i], base = b.base[i] * swell; let f = K * (base - r[i]) + T * (r[(i + 1) % N] + r[(i + N - 1) % N] - 2 * r[i] - (b.base[(i + 1) % N] + b.base[(i + N - 1) % N] - 2 * b.base[i])) - C * v[i];
       if (x > -300 && x < W + 300 && y > -300 && y < H + 300) for (const o of near) {
-        const gap = Math.hypot(x - o.x, y - o.y) - reach(o, x, y);
+        const gap = Math.hypot(x - o.x, y - o.y) - reach(o, x, y) - apart * S * .02;       // at home they are held just short of touching
         if (one > .01 && (o === by.gold || b === by.gold)) { if (o === by.gold) f -= one * clamp(gap + 26, 0, 80) * 600; if (one > .99) continue; if (gap < 0) f += (1 - one) * Math.max(gap, -60) * 700; }     // come together: the great one holds the others inside itself
-        else if (gap < 0) f += press * Math.max(gap, -60) * 700 / (.4 + b.m / (o.m + .05)) ** .5; else if (press > 0 || cross < .5) f += K * lean * Math.exp(-gap / (S * .03)) * (1 - .9 * Math.exp(-gap / 8));    // nearly touching, they reach for each other
+        else if (gap < 0) con[i] += press * Math.max(gap, -45) * 700 / (.4 + b.m / (o.m + .05)) ** .5; else if (press > 0 || cross < .5) f += K * lean * Math.exp(-gap / (S * .03)) * (1 - .9 * Math.exp(-gap / 8));    // nearly touching, they reach for each other
       }
       if (hold) { const side = wrap(i * STEP + b.a - pt) * r[i] / (S * .17), e = Math.exp(-side * side); if (e > .01) f += hold * e * clamp(pd - r[i], -S * .15, S * .15); }     // someone who waits draws the nearest edge
       if (ptr.len > 1) { const d = away(x, y) / pr; if (d < 2.4) v[i] += Math.exp(-d * d) * ptr.gain * 4.6 * (cosT[i] * ptr.sx + sinT[i] * ptr.sy); }
       v[i] = clamp(v[i] + f * dt, -4000, 4000);
     }
+    for (let k = 0; k < 6; k++) { let q = con[N - 1]; const z = con[0]; for (let i = 0; i < N; i++) { const c = con[i]; con[i] = (q + 2 * c + (i < N - 1 ? con[i + 1] : z)) / 4; q = c; } } for (let i = 0; i < N; i++) v[i] += con[i] * dt;      // a push dents a broad place, not a point
     let pv0 = v[N - 1]; for (let i = 0; i < N; i++) { const q = v[i]; v[i] += .22 * ((pv0 + v[(i + 1) % N]) / 2 - q); pv0 = q; }          // thick stuff: neighbours move together
-    for (let i = 0; i < N; i++) { r[i] += v[i] * dt; const c = b.lim[i]; if (r[i] > c) { if (b.ease > 0) { r[i] += (c - r[i]) * Math.min(1, dt * 22); } else { r[i] = c; } if (v[i] > 0) v[i] = 0; } if (r[i] < 1) { r[i] = 1; if (v[i] < 0) v[i] = 0; } if (!Number.isFinite(r[i])) { bad++; r[i] = base0(b, i); v[i] = 0; } const s = Math.abs(v[i]); if (s > live && s > 1.2) live = s; }
-    for (let i = 0; i < N; i++) { const q = 1 - Math.min(1, b.lim[i] / (shape[i] * b.hr)); if (q > 0) { nx -= cosT[i] * q; ny -= sinT[i] * q; } } b.nx = nx / N; b.ny = ny / N; b.left = Math.min(1, area / full);
-    if (b.ease > 0) b.ease -= dt; if (!Number.isFinite(b.x + b.y + b.a)) { bad++; home(b); } return live;
+    for (let i = 0; i < N; i++) { r[i] += v[i] * dt; const c = b.lim[i]; if (r[i] > c) { r[i] = c; if (v[i] > 0) v[i] = 0; } if (r[i] < 1) { r[i] = 1; if (v[i] < 0) v[i] = 0; } if (!Number.isFinite(r[i])) { bad++; r[i] = base0(b, i); v[i] = 0; } const s = Math.abs(v[i]); if (s > live && s > 1.2) live = s; }
+    for (let i = 0; i < N; i++) { const q = 1 - Math.min(1, b.lim[i] / b.base[i]); if (q > 0) { nx -= cosT[i] * q; ny -= sinT[i] * q; } } b.nx = nx / N; b.ny = ny / N; b.left = Math.min(1, area / full);
+    if (!Number.isFinite(b.x + b.y + b.a)) { bad++; home(b); } return live;
   }
   const base0 = (b, i) => b.shape[i] * (Number.isFinite(b.hr) ? b.hr : 100);
 
@@ -292,7 +300,7 @@ export function createWorld(canvas, { reduced = false } = {}) {
       const top = b.y - sc; if (top < -H * .7 || top > H * 1.7) continue; const { n, d, v, rest } = b, sx = W / n;
       for (let i = 0; i <= n; i++) {
         const x = i * sx, y = top + rest[i] + d[i]; let f = -26 * d[i] - 4.2 * v[i] + 380 * ((d[Math.max(0, i - 1)] + d[Math.min(n, i + 1)]) / 2 - d[i]);
-        for (const o of bodies) { if (o === lent || o.x - o.hr > W + 200 || o.x + o.hr < -200) continue; const dx = o.x - x, dy = o.y - y, e = dx * dx + dy * dy + wide * wide; f += 5.2 * o.m * S * S * .35 * dy / e * (1 + 0 * dx); f += o.vy * .9 * Math.exp(-dx * dx / (o.hr * o.hr)) * Math.exp(-dy * dy / (o.hr * o.hr)); }
+        for (const o of bodies) { if (o === lent || o.x - o.hr > W + 200 || o.x + o.hr < -200) continue; const dx = o.x - x, dy = o.y - y, e = dx * dx + dy * dy + wide * wide; f += (b === bands[0] ? .2 : 1.8) * o.m * S * S * dy / e; f += o.vy * .9 * Math.exp(-dx * dx / (o.hr * o.hr)) * Math.exp(-dy * dy / (o.hr * o.hr)); }
         if (mass) { const dx = mass.x - x, dy = mass.y - y, e = dx * dx + dy * dy + wide * wide; f += 14 * S * S * dy / e + (mass.vy || 0) * 3 * Math.exp(-dx * dx / (wide * wide * 2)); }
         if (ptr.on) { const dx = ptr.x - x, dy = ptr.y - y, e = Math.exp(-(dx * dx) / (S * S * .012)) * Math.exp(-(dy * dy) / (S * S * .05)); f += e * (ptr.w * 34 * dy); }
         if (ptr.len > 1) { const d = away(x, y) / (S * .13); if (d < 2.4) v[i] += Math.exp(-d * d) * ptr.gain * (4 * ptr.sy + 1.8 * Math.sign(y - ptr.y) * Math.abs(ptr.sx)); }
@@ -309,7 +317,7 @@ export function createWorld(canvas, { reduced = false } = {}) {
   }
   const thick = () => clamp(Math.sqrt(W * H) * .0115, 5, 15);
   function outline(b, r, cx, cy, a, k = 1) {          // points of the edge, and of the inside of its line
-    const T = thick() * k; for (let i = 0; i < N; i++) { b.px[i] = cx + Math.cos(i * STEP + a) * r[i]; b.py[i] = cy + Math.sin(i * STEP + a) * r[i]; }
+    const T = thick() * k * clamp(b.hr / (Math.sqrt(W * H) * .17), .5, 1); for (let i = 0; i < N; i++) { b.px[i] = cx + Math.cos(i * STEP + a) * r[i]; b.py[i] = cy + Math.sin(i * STEP + a) * r[i]; }
     for (let i = 0; i < N; i++) { const p = (i + 1) % N, m = (i + N - 1) % N, tx = b.px[p] - b.px[m], ty = b.py[p] - b.py[m], l = Math.hypot(tx, ty) + 1e-6, w = Math.min(T * b.ink[i], r[i] * .5); b.qx[i] = b.px[i] - ty / l * w; b.qy[i] = b.py[i] + tx / l * w; }
   }
   const paper = (c, b) => { c.fillStyle = b.fill; c.beginPath(); trace(c, b.px, b.py); c.fill(); };
@@ -321,10 +329,10 @@ export function createWorld(canvas, { reduced = false } = {}) {
     ground(sc); wall(sc, input.vel);
     const out = []; for (const b of bodies) {
       if (b === lent) continue; if (b.x + b.hr * 1.8 < 0 || b.x - b.hr * 1.8 > W || b.y + b.hr * 1.8 < 0 || b.y - b.hr * 1.8 > H) { b.seen = false; continue; }
-      limit(b.x, b.y, b.a, b.lim); let big = 0, sum = 0, all = 0; for (let i = 0; i < N; i++) { const q = Math.min(b.r[i], b.lim[i]); sum += q * q; all += (b.shape[i] * b.hr) ** 2; }
-      const whole = smooth(.05, .24, sum / all) * (b === by.gold ? 1 : grown()); for (let i = 0; i < N; i++) { shown[i] = whole * (b.ease > 0 ? b.r[i] : Math.min(b.r[i], b.lim[i]));     // too little room between the words: it shrinks away whole
+      limit(b.x, b.y, b.a, b.lim); let big = 0, sum = 0, all = 0; for (let i = 0; i < N; i++) { const q = Math.min(b.r[i], b.lim[i]); sum += q * q; all += b.base[i] ** 2; }
+      const whole = smooth(.05, .24, sum / all) * (b === by.gold ? 1 : grown()); for (let i = 0; i < N; i++) { shown[i] = whole * Math.min(b.r[i], b.lim[i]);     // too little room between the words: it shrinks away whole
         if (shown[i] > big) big = shown[i]; }
-      for (let k = 0; k < 4; k++) { let p = shown[N - 1], z = shown[0]; for (let i = 0; i < N; i++) { const q = shown[i], n = i < N - 1 ? shown[i + 1] : z; shown[i] = (p + 2 * q + n) / 4; p = q; } } if (!(b.ease > 0)) for (let i = 0; i < N; i++) if (shown[i] > b.lim[i]) shown[i] = b.lim[i] * whole;
+      for (let k = 0; k < 8; k++) { let p = shown[N - 1], z = shown[0]; for (let i = 0; i < N; i++) { const q = shown[i], n = i < N - 1 ? shown[i + 1] : z; shown[i] = (p + 2 * q + n) / 4; p = q; } } for (let i = 0; i < N; i++) if (shown[i] > b.lim[i]) shown[i] = b.lim[i] * whole;
       b.seen = big > 14; if (!b.seen) continue; outline(b, shown, b.x, b.y, b.a); out.push(b);
     }
     for (const b of out) { paper(g, b); stick(g, b); }
@@ -373,13 +381,13 @@ export function createWorld(canvas, { reduced = false } = {}) {
   const seat = (to, b, x, y, a, r, hr) => card(b, r, x, y, a, { vx: 0, vy: 0, spin: 0, r, free: b.shape.map(q => q * hr), paint: (c, q = r) => { outline(b, q, 0, 0, 0); paper(c, b); stick(c, b); within(c, to, q, x, y, a); }, ground: GROUND[to] });
   function compose(to) {                               // put section `to` in its resting place, all of it, and remember it
     const s = sectionOf(to), i = sections.indexOf(s), key = keyOf(s), input = { scroll: s.top, vel: 0, at: i, within: Math.min(1, H / 2 / Math.max(1, s.height)), pointer: {} }, was = lent, l = leadOf(to); scrollAt = s.top; lent = null;
-    if (slots[to]?.key === key) { aim(input); for (const q of slots[to].all) { const b = q.b; b.x = q.x; b.y = q.y; b.a = q.a; b.vx = b.vy = b.va = 0; b.r.set(q.r); b.v.fill(0); b.ease = 0; } slots[to].lines.forEach((d, k) => { bands[k].d.set(d); bands[k].v.fill(0); }); }
+    if (slots[to]?.key === key) { aim(input); for (const q of slots[to].all) { const b = q.b; b.x = q.x; b.y = q.y; b.a = q.a; b.vx = b.vy = b.va = 0; b.r.set(q.r); b.v.fill(0); } slots[to].lines.forEach((d, k) => { bands[k].d.set(d); bands[k].v.fill(0); }); }
     else { rest(input, 130); slots[to] = { key, card: seat(to, l, l.x, l.y, l.a, Float64Array.from(l.r), l.hr), all: bodies.map(b => ({ b, x: b.x, y: b.y, a: b.a, r: Float64Array.from(b.r) })), lines: bands.map(b => Float64Array.from(b.d)) }; }
     lent = was; last = input; scrollAt = s.top; return input;
   }
   function land(m) {
     const b = lent; lent = null; there = false; loose = null; idle = 0; if (!b) return; b.x = m.x; b.y = m.y; b.a = m.angle ?? b.a; b.vx = clamp(m.vx || 0, -900, 900); b.vy = clamp(m.vy || 0, -900, 900); b.va = clamp(m.spin || 0, -2, 2);
-    if (m.r?.length === N) for (let i = 0; i < N; i++) b.r[i] = m.r[i]; b.ease = .25; opening = 0;
+    if (m.r?.length === N) for (let i = 0; i < N; i++) b.r[i] = m.r[i]; opening = 0;
   }
 
   function event(name, e = {}) {
@@ -391,7 +399,7 @@ export function createWorld(canvas, { reduced = false } = {}) {
     else if (name === 'go') { held = null; }
     else if (name === 'impact') {
       held = null; compose(e.to); if (POSTERS[e.to]?.one && lent) bloom = 0; ptr.deaf = { x: ptr.x, y: ptr.y }; opening = 0; there = !!lent;
-      if (lent) for (const b of bodies) { if (b === lent) continue; const dx = W / 2 - b.hx, dy = H / 2 - b.hy, d = Math.hypot(dx, dy) + 1; b.vx = dx / d * 160; b.vy = dy / d * 160; }     // they had been falling towards it
+      if (lent) for (const b of bodies) { if (b === lent) continue; const dx = W / 2 - b.hx, dy = H / 2 - b.hy, d = Math.hypot(dx, dy) + 1; b.vx = dx / d * 50; b.vy = dy / d * 50; }     // they had been falling towards it
     }
   }
   function rest(input, n) { const c = calm, k = clock; ptr.w = ptr.vx = ptr.vy = 0; aim(input); for (const b of bodies) if (b !== lent) home(b); for (const b of bands) { b.d.fill(0); b.v.fill(0); } for (let i = 0; i < n; i++) { idle = 60; step(1 / 120, { ...input, vel: 0, pointer: {}, mass: undefined }); } calm = c; clock = k; idle = 0; spent = 0; }
