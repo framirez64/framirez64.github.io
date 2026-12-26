@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Francisco Ramirez</title>
+<link rel="icon" href="data:,">
+<style>
+@font-face { font-family: "Poiret One"; font-display: block;
+  src: url("../../fonts/Archivo,Jost,Poiret_One/Poiret_One/PoiretOne-Regular.ttf") format("truetype"); }
+@font-face { font-family: "Jost"; font-weight: 100 900; font-display: block;
+  src: url("../../fonts/Archivo,Jost,Poiret_One/Jost/Jost-VariableFont_wght.ttf") format("truetype"); }
+:root { --ink: #131210; --cream: #f1ebdd; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+body { background: #8dc63f; color: var(--ink); font-family: Jost, sans-serif;
+  touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#grain { pointer-events: none; }
+#words { position: fixed; left: max(5.2vw, 22px); top: max(6.5vh, 26px); pointer-events: none; }
+h1 { margin: 0 0 0 -.04em; font: 400 clamp(58px, min(8.6vw, 15vh), 132px)/.92 "Poiret One", Jost, sans-serif;
+  letter-spacing: -.015em; -webkit-text-stroke: .012em var(--ink); }
+h1 span { display: block; width: max-content; }
+#words p { margin: 1.1em 0 0; font-size: clamp(17px, 1.45vw, 20px); font-weight: 500; }
+nav { display: flex; gap: clamp(18px, 2vw, 30px); margin-top: .35em; width: max-content; }
+nav a { pointer-events: auto; color: inherit; font-size: clamp(17px, 1.45vw, 20px); font-weight: 500;
+  padding: 10px 0; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .28em; }
+@media (hover: hover) { nav a:hover { text-decoration-thickness: 3px; } }
+a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+#tune { position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom));
+  background: var(--cream); font-size: 14px; font-weight: 500; touch-action: auto; }
+#tune summary { list-style: none; cursor: pointer; padding: 8px 14px; }
+#tune summary::-webkit-details-marker { display: none; }
+#tune form { padding: 2px 14px 14px; width: 232px; }
+#tune label { display: block; margin-top: 8px; }
+#tune input { display: block; width: 100%; margin: 4px 0 0; accent-color: var(--ink); touch-action: none; }
+#tune button { font: inherit; color: var(--cream); background: var(--ink); border: 0; padding: 7px 11px; margin: 14px 6px 0 0; cursor: pointer; }
+</style>
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+<canvas id="grain" aria-hidden="true"></canvas>
+<main id="words">
+  <h1><span>Francisco </span><span>Ramirez</span></h1>
+  <p>AI engineer · Omaha, NE</p>
+  <nav aria-label="Main"><a href="#">About</a><a href="#">Expertise</a><a href="#">Skills</a><a href="#">Projects</a></nav>
+</main>
+<details id="tune"><summary>Tuning</summary>
+  <form>
+    <label>Attention<input type="range" name="attention" min="0" max="2" step="0.01"></label>
+    <label>The sun's pull<input type="range" name="pull" min="0" max="2" step="0.01"></label>
+    <label>Membrane tension<input type="range" name="tension" min="0" max="1" step="0.01"></label>
+    <label>Slowness<input type="range" name="slowness" min="0.4" max="3" step="0.01"></label>
+    <label>Shadow lag<input type="range" name="lag" min="0" max="3" step="0.01"></label>
+    <button type="button" id="reset">Reset</button><button type="button" id="copy">Copy settings</button>
+  </form>
+</details>
+<script>
+'use strict';
+const DEFAULTS = { attention: 1, pull: 1, tension: 0.3, slowness: 1, lag: 1.1 };
+const SEED = 1965;
+const set = { ...DEFAULTS };
+const $ = s => document.querySelector(s);
+const cv = $('#scene'), g = cv.getContext('2d');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const DT = 1 / 120;                  // one fixed step of the visitor's time
+const HIST_EVERY = 10, HIST_N = 480; // the past is kept at 12 Hz for forty seconds
+const COL = 5;                       // width of a column of land
+const SEG = 12;                      // links in each growth
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
+
+const INK = '#131210', CREAM = '#f1ebdd', RED = '#d9442b', MAG = '#e83a8c', YEL = '#f4d20c',
+      GREEN = '#8dc63f', ORG = '#f08a24';
+const C = { sky: GREEN, rings: [YEL, GREEN, YEL], sun: RED, open: CREAM, shade: INK,
+  land: [[ORG, YEL, ORG, YEL], [MAG, RED, MAG, MAG], [RED, INK, RED, INK]] }; // surface, then the strata
+
+let W = 1, H = 1, S = 1, dpr = 1;    // world size, and css px per world unit
+let rnd, layers, grows, P, V, nP, sun, box, calm = false, hist, histHead, histLen, stepN, clock;
+const ptr = { on: false, x: 0, y: 0, px: 0, py: 0, speed: 0, still: 0, hold: null, held: 0 };
+
+function rng(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+/* ---------- the bodies ---------- */
+function build() {
+  rnd = rng(SEED);
+  const tall = H > W;
+  // depth, own time, height of rest, spacing of the masses
+  layers = [
+    { d: .48, yields: .8, time: .42, base: H * (tall ? .69 : .665), a: 9,  roots: tall ? 3 : 5 },
+    { d: .72, yields: 1.35, time: .66, base: H * (tall ? .76 : .755), a: 13, roots: tall ? 3 : 5 },
+    { d: 1, yields: .34, time: 1,   base: H * (tall ? .87 : .885), a: 17, roots: tall ? 4 : 6 },
+  ];
+  nP = 1;
+  for (const L of layers) {
+    L.margin = 16 * L.a; L.n = Math.ceil((W + 2 * L.margin) / L.a) + 1;
+    L.o = nP; nP += L.n;
+    L.p = new Float64Array(L.n); L.q = new Float64Array(L.n); // pressure under the skin, and its rate
+    L.phase = rnd() * 6.28; L.top = new Float64Array(Math.ceil(W / COL)).fill(1e9);
+    L.fx = new Float64Array(L.n); L.fy = new Float64Array(L.n);
+  }
+  grows = [];
+  layers.forEach((L, li) => {
+    for (let k = 0; k < L.roots; k++) {
+      const x = W * (k + .5 + (rnd() - .5) * .75) / L.roots;
+      const len = (120 + 230 * Math.pow(rnd(), 1.3)) * L.d;
+      grows.push({ L, li, node: clamp(Math.round((x + L.margin) / L.a), 1, L.n - 2), len, seg: len / SEG,
+        w: (5 + 5 * rnd()) * L.d, pod: (20 + 20 * rnd()) * L.d * (tall ? 1.3 : 1), stiff: 5 + 8 * rnd(), o: nP, A: 0, F: 0 });
+      nP += SEG + 1;
+    }
+  });
+  P = new Float64Array(nP * 2); V = new Float64Array(nP * 2);
+  for (const L of layers) for (let i = 0; i < L.n; i++) {
+    P[2 * (L.o + i)] = i * L.a - L.margin;
+    P[2 * (L.o + i) + 1] = L.base + Math.sin(i * .235 + L.phase) * 30 * L.d + (rnd() - .5) * 8;
+  }
+  for (const G of grows) for (let i = 0; i <= SEG; i++) {
+    P[2 * (G.o + i)] = P[2 * (G.L.o + G.node)] + (rnd() - .5);
+    P[2 * (G.o + i) + 1] = P[2 * (G.L.o + G.node) + 1] - i * G.seg;
+  }
+  sun = { r: tall ? 78 : 86 };
+  const o = orbit(clock);
+  P[0] = o[0]; P[1] = o[1];
+  hist = Array.from({ length: HIST_N }, () => new Float32Array(nP * 2));
+  histHead = 0; histLen = 0;
+}
+function orbit(t) {
+  const tall = H > W, w = t * 6.283 / 96 + .5;
+  return [W * (tall ? .62 : .7) + Math.cos(w) * W * (tall ? .16 : .13),
+          H * (tall ? .5 : .34) + Math.sin(w) * H * (tall ? .035 : .075)];
+}
+
+/* ---------- the laws ---------- */
+function step() {
+  sense();
+  const h = DT / set.slowness, sub = Math.ceil(h / .0095);
+  for (let s = 0; s < sub; s++) world(h / sub);
+  if (stepN % HIST_EVERY === 0) {
+    histHead = (histHead + 1) % HIST_N; hist[histHead].set(P); histLen = Math.min(histLen + 1, HIST_N);
+  }
+  stepN++;
+}
+
+// What the growths know. It runs in the visitor's time; the bodies answer in their own.
+function sense() {
+  if (ptr.on) {
+    const v = Math.hypot(ptr.x - ptr.px, ptr.y - ptr.py) / DT * S;
+    ptr.speed += (v - ptr.speed) * (1 - Math.exp(-DT * 14));
+    ptr.px = ptr.x; ptr.py = ptr.y;
+  } else ptr.speed *= .95;
+  if (ptr.on && ptr.speed < 45) ptr.still = Math.min(1, ptr.still + DT / .8);
+  else ptr.still = Math.max(0, ptr.still - DT * (ptr.on ? .8 + ptr.speed / 260 : .9));
+  const S1 = smooth(.45, 1, ptr.still);
+  let dmin = 1e9;
+  for (const G of grows) {
+    const t = 2 * (G.o + SEG), m = 2 * (G.o + (SEG >> 1));
+    G.tx = P[t]; G.ty = P[t + 1];
+    G.dist = Math.min(Math.hypot(P[t] - ptr.x, P[t + 1] - ptr.y), Math.hypot(P[m] - ptr.x, P[m + 1] - ptr.y));
+    if (G.dist < dmin) dmin = G.dist;
+    G.mx = P[m]; G.my = P[m + 1];
+  }
+  const rush = ptr.on ? smooth(700, 2600, ptr.speed) : 0;
+  for (const G of grows) {
+    let heard = 0, alarm = 0;
+    for (const B of grows) if (B !== G) {
+      const dx = B.mx - G.mx, dy = B.my - G.my, w = Math.exp(-(dx * dx + dy * dy) / 48000);
+      heard += w * Math.max(0, B.A - .4); alarm += w * Math.max(0, B.F - .5);
+    }
+    const seen = Math.exp(-(G.dist - dmin) / 60) * S1;
+    G.dA = (2.6 * seen + 2.4 * heard * S1) * (1 - G.A) - (.16 + 1.1 * (1 - S1) + 5 * G.F) * G.A;
+    G.dF = (16 * rush * Math.exp(-G.dist / 300) + 1.2 * alarm) * (1 - G.F) - .6 * G.F;
+  }
+  for (const G of grows) {
+    G.A = clamp(G.A + G.dA * DT * (.55 + .45 * G.L.time), 0, 1);
+    G.F = clamp(G.F + G.dF * DT, 0, 1);
+  }
+}
+
+function world(h) {
+  clock += h;
+  // The sun: a great mass on a slow orbit. A hand can lean on it, no more.
+  const o = orbit(clock);
+  let ax = .2 * (o[0] - P[0]) - .16 * V[0], ay = .2 * (o[1] - P[1]) - .16 * V[1];
+  if (ptr.hold === 'sun') {
+    let dx = ptr.x - P[0], dy = ptr.y - P[1], r = Math.hypot(dx, dy) || 1, f = Math.min(r * 1.1, 95) / r;
+    ax += dx * f - .9 * V[0]; ay += dy * f - .9 * V[1];
+  }
+  { // the words are solid to it too
+    const qx = Math.max(0, P[0] - box.x), qy = Math.max(0, P[1] - box.y), r = Math.hypot(qx, qy), over = sun.r + 14 - r;
+    if (over > 0) { const nx = r > 1 ? qx / r : .6, ny = r > 1 ? qy / r : .8; ax += nx * over * 14 - 2 * V[0]; ay += ny * over * 14 - 2 * V[1]; }
+  }
+  V[0] += ax * h; V[1] += ay * h; P[0] += V[0] * h; P[1] += V[1] * h;
+  const sx = P[0], sy = P[1];
+
+  // The land: a skin with more length than room, over something that carries pressure.
+  const swell = .2 - .24 * set.tension;
+  for (let li = 0; li < 3; li++) {
+    const L = layers[li], n = L.n, a = L.a, ht = h * L.time, fx = L.fx, fy = L.fy, o2 = 2 * L.o;
+    const G0 = 1500 * set.pull * L.d * L.yields, top = 190 * set.pull * L.d, damp = Math.exp(-(calm ? 3 : .42) * ht), kb = 100 + 160 * set.tension;
+    if (ptr.hold === li) {
+      const c = (ptr.x + L.margin) / a;
+      if (ptr.held < 1) for (let i = 0; i < n; i++) { const u = (i - c) / 4.5; L.p[i] += 160 * L.d * Math.exp(-u * u) * h; }
+      for (let i = 0; i < n; i++) { const u = (i - c) / 3; fy[i] = 260 * L.d * Math.exp(-u * u); fx[i] = 0; }
+    } else { fx.fill(0); fy.fill(0); }
+    for (let i = 1; i < n; i++) {                       // stretch
+      const j = o2 + 2 * i, dx = P[j] - P[j - 2], dy = P[j + 1] - P[j - 1], r = Math.hypot(dx, dy) || 1e-6;
+      const l0 = a * (1 + swell * (1 + .4 * Math.sin(clock * .27 - i * a / L.d * .006 + L.phase)));
+      const f = (r - l0) * (r > l0 ? 90 + 260 * set.tension : 1500) / r;
+      fx[i] -= f * dx; fy[i] -= f * dy; fx[i - 1] += f * dx; fy[i - 1] += f * dy;
+    }
+    for (let i = 1; i < n - 1; i++) {                   // bending
+      const j = o2 + 2 * i, bx = P[j - 2] - 2 * P[j] + P[j + 2], by = P[j - 1] - 2 * P[j + 1] + P[j + 3];
+      fx[i] += 2 * kb * bx; fy[i] += 2 * kb * by;
+      fx[i - 1] -= kb * bx; fy[i - 1] -= kb * by; fx[i + 1] -= kb * bx; fy[i + 1] -= kb * by;
+    }
+    const p = L.p, q = L.q, N = li < 2 ? layers[li + 1] : null;
+    for (let i = 1; i < n - 1; i++) {                   // pressure travels; it leaks, late, to the land behind
+      const edge = Math.min(i, n - 1 - i), k = edge < 12 ? (12 - edge) * .5 : 0;
+      let s = 60 * (p[i - 1] - 2 * p[i] + p[i + 1]) - (.07 + k) * q[i] - .02 * p[i];
+      if (N) { const u = clamp((i * a - L.margin + N.margin) / N.a, 0, N.n - 1) | 0; s += .5 * (N.p[u] * .7 - p[i]); }
+      q[i] += s * ht;
+    }
+    for (let i = 1; i < n - 1; i++) p[i] += q[i] * ht;
+    for (let i = 1; i < n - 1; i++) {
+      const j = o2 + 2 * i, x = P[j], y = P[j + 1], dx = sx - x, dy = sy - y, r2 = dx * dx + dy * dy;
+      const m = 30000 / (r2 + 30000), pull = Math.min(G0 * m * m, top) / Math.sqrt(r2 + 900);
+      V[j] = clamp((V[j] + (fx[i] + pull * dx * .5 - .45 * (x - (i * a - L.margin))) * ht) * damp, -900, 900);
+      V[j + 1] = clamp((V[j + 1] + (fy[i] + pull * dy - .42 * (y - L.base) - p[i]) * ht) * damp, -900, 900);
+    }
+    for (let i = 1; i < n - 1; i++) {
+      const j = o2 + 2 * i; P[j] += V[j] * ht; P[j + 1] += V[j + 1] * ht;
+      if (P[j] < box.x && P[j + 1] < box.y) { P[j + 1] = box.y; if (V[j + 1] < 0) V[j + 1] = 0; }
+    }
+  }
+
+  for (const L of layers) skyline(L);
+
+  // The growths: weight points at the sun. Attention and alarm are forces like any other.
+  for (const G of grows) {
+    const L = G.L, ht = h * (.4 + .6 * L.time), o3 = 2 * G.o, root = 2 * (L.o + G.node), d = L.d;
+    const drag = Math.exp(-2.1 * ht), at = G.A * set.attention, seg = G.seg * (1 + .2 * Math.min(at, 1));
+    const old = G.old || (G.old = new Float64Array(2 * SEG + 2));
+    for (let i = 0; i < 2 * SEG + 2; i++) old[i] = P[o3 + i];
+    P[o3] = P[root]; P[o3 + 1] = P[root + 1] + 2;
+    const e = 2 * Math.min(4, G.node, L.n - 1 - G.node);
+    let nx = P[root + e + 1] - P[root - e + 1], ny = -(P[root + e] - P[root - e]); // normal of the skin, up
+    const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
+    { const dx = sx - P[root], dy = sy - P[root + 1], r = Math.hypot(dx, dy) || 1;
+      nx = nx * .5 + dx / r * .7; ny = ny * .5 + dy / r * .7 - .3; const q = Math.hypot(nx, ny) || 1; nx /= q; ny /= q; }
+    for (let i = 1; i <= SEG; i++) {
+      const j = o3 + 2 * i, t = i / SEG, x = P[j], y = P[j + 1];
+      let dx = sx - x, dy = sy - y, r = Math.hypot(dx, dy) + 30;
+      const w = 170 * d * (.35 + .65 * set.pull) * (1 - .75 * Math.min(at, 1)) * (1 - .8 * G.F);
+      let fx = w * dx / r, fy = w * dy / r - 40 * d;
+      dx = ptr.x - x; dy = ptr.y - y; r = Math.hypot(dx, dy) + 1;
+      if (at > 0) {                                      // reach, and stop just short of touching
+        const f = 620 * d * at * t * clamp((r - 46) / 60, -1, 1) / r;
+        fx += f * dx; fy += f * dy;
+      }
+      if (G.F > .01) {
+        const f = 3000 * d * G.F * t * Math.min(set.attention, 1.4);
+        fx -= f * Math.sign(dx || 1); fy += f * .6;
+      }
+      V[j] = clamp((V[j] + fx * ht) * drag, -1200, 1200); V[j + 1] = clamp((V[j + 1] + fy * ht) * drag, -1200, 1200);
+      P[j] += V[j] * ht; P[j + 1] += V[j + 1] * ht;
+    }
+    const kr = 1 - Math.exp(-14 * ht);
+    P[o3 + 2] += (P[o3] + nx * seg - P[o3 + 2]) * kr; P[o3 + 3] += (P[o3 + 1] + ny * seg - P[o3 + 3]) * kr;
+    for (let i = 1; i < SEG; i++) {                      // bending, equal and opposite
+      const j = o3 + 2 * i, k = .5 * (1 - Math.exp(-G.stiff * 7 * (.25 + 3 * (1 - i / SEG) ** 2) * ht));
+      const cx = (P[j - 2] + P[j + 2]) / 2 - P[j], cy = (P[j - 1] + P[j + 3]) / 2 - P[j + 1];
+      P[j] += cx * k; P[j + 1] += cy * k; P[j + 2] -= cx * k; P[j + 3] -= cy * k;
+      if (i > 1) { P[j - 2] -= cx * k; P[j - 1] -= cy * k; P[j] += cx * k; P[j + 1] += cy * k; }
+    }
+    for (let it = 0; it < 7; it++) for (let i = 1; i <= SEG; i++) {
+      const j = o3 + 2 * i, dx = P[j] - P[j - 2], dy = P[j + 1] - P[j - 1], r = Math.hypot(dx, dy) || 1e-6;
+      const c = (r - seg) / r;
+      if (i === 1) { P[j] -= dx * c; P[j + 1] -= dy * c; }
+      else { P[j] -= dx * c * .5; P[j + 1] -= dy * c * .5; P[j - 2] += dx * c * .5; P[j - 1] += dy * c * .5; }
+    }
+    const pad = G.pod * .6 + 4;
+    for (let i = 1; i <= SEG; i++) {
+      const j = o3 + 2 * i, under = P[j + 1] + 4 - L.top[clamp(P[j] / COL, 0, L.top.length - 1) | 0];
+      if (i > 2 && under > 0 && under < 70) P[j + 1] -= under * .12;  // it lies on its ground, softly
+      if (P[j] < box.x + pad && P[j + 1] < box.y + pad) {   // the words are solid here
+        if (box.x + pad - P[j] < box.y + pad - P[j + 1]) P[j] = box.x + pad; else P[j + 1] = box.y + pad;
+      }
+      V[j] = (P[j] - old[2 * i]) / ht; V[j + 1] = (P[j + 1] - old[2 * i + 1]) / ht;
+    }
+  }
+}
+
+function skyline(L) {                 // height of the land above each column of the page
+  const t = L.top, m = t.length; t.fill(1e9);
+  for (let i = 1; i < L.n; i++) {
+    const j = 2 * (L.o + i); let x0 = P[j - 2], y0 = P[j - 1], x1 = P[j], y1 = P[j + 1];
+    if (x0 > x1) { let q = x0; x0 = x1; x1 = q; q = y0; y0 = y1; y1 = q; }
+    const a = Math.max(0, Math.ceil(x0 / COL - .5)), b = Math.min(m - 1, Math.floor(x1 / COL - .5)), k = (y1 - y0) / ((x1 - x0) || 1);
+    for (let c = a; c <= b; c++) { const y = y0 + ((c + .5) * COL - x0) * k; if (y < t[c]) t[c] = y; }
+  }
+}
+
+// The state as it was `sec` seconds ago.
+const pastBuf = [];
+function past(sec, slot) {
+  const f = clamp(sec / (DT * HIST_EVERY), 0, Math.max(0, histLen - 2)), i = Math.floor(f), u = f - i;
+  const A = hist[(histHead - i + HIST_N) % HIST_N], B = hist[(histHead - i - 1 + HIST_N) % HIST_N];
+  let out = pastBuf[slot]; if (!out || out.length !== A.length) out = pastBuf[slot] = new Float32Array(A.length);
+  if (sec <= 0) { out.set(P); return out; }
+  for (let k = 0; k < A.length; k++) out[k] = A[k] + (B[k] - A[k]) * u;
+  return out;
+}
+
+/* ---------- the picture ---------- */
+let stip = null, sunTex = null;
+function textures() {
+  // sprayed paint: dots that thin out down the land and across the sun
+  const r = rng(7), c = document.createElement('canvas'); c.width = 512; c.height = Math.ceil(300 * dpr);
+  const x = c.getContext('2d'); x.fillStyle = INK;
+  for (let i = 0; i < 26000; i++) { const v = Math.pow(r(), 2.4) * c.height; const s = dpr * (.5 + r() * .7); x.fillRect(r() * 512, v, s, s); }
+  stip = c;
+  const R = Math.ceil(sun.r * S * dpr), b = document.createElement('canvas'); b.width = b.height = 2 * R;
+  const y = b.getContext('2d'); y.fillStyle = C.sun; y.beginPath(); y.arc(R, R, R, 0, 7); y.fill(); y.clip();
+  y.fillStyle = INK;
+  for (let i = 0; i < R * R * .5; i++) {
+    const a = r() * 6.283, q = Math.sqrt(r()) * R, px = Math.cos(a) * q, py = Math.sin(a) * q;
+    const e = Math.hypot(px + R * .35, py + R * .4) / (R * 1.5);
+    if (r() < Math.pow(e, 4) * .8) y.fillRect(R + px, R + py, dpr * .9, dpr * .9);
+  }
+  sunTex = b;
+  const gc = $('#grain'); gc.width = cv.width; gc.height = cv.height; const z = gc.getContext('2d');
+  const t = document.createElement('canvas'); t.width = t.height = 256; const tx = t.getContext('2d'), im = tx.createImageData(256, 256);
+  for (let i = 0; i < im.data.length; i += 4) { const v = r(); const l = v > .5; im.data[i] = l ? 241 : 19; im.data[i + 1] = l ? 235 : 18; im.data[i + 2] = l ? 221 : 16; im.data[i + 3] = r() * 26; }
+  tx.putImageData(im, 0, 0); z.fillStyle = z.createPattern(t, 'repeat'); z.fillRect(0, 0, gc.width, gc.height);
+}
+function landPath(A, L, off, flat) {
+  g.beginPath();
+  let j = 2 * L.o; const Y = k => L.base + (A[k] - L.base) * flat + off;
+  g.moveTo(A[j], H + 60); g.lineTo(A[j], Y(j + 1));
+  for (let i = 1; i < L.n - 1; i++) {
+    j = 2 * (L.o + i); const y = Y(j + 1);
+    g.quadraticCurveTo(A[j], y, (A[j] + A[j + 2]) / 2, (y + Y(j + 3)) / 2);
+  }
+  g.lineTo(A[2 * (L.o + L.n - 1)], H + 60); g.closePath();
+}
+const LX = new Float64Array(SEG + 1), LY = new Float64Array(SEG + 1);
+function body(G, thin) {   // a tapering silhouette along LX, LY
+  const l = [], r = [];
+  for (let i = 0; i <= SEG; i++) {
+    const a = Math.max(0, i - 1), b = Math.min(SEG, i + 1), dx = LX[b] - LX[a], dy = LY[b] - LY[a], q = Math.hypot(dx, dy) || 1;
+    const t = i / SEG, w = G.w * (.16 + .84 * Math.pow(1 - t, 1.5) + (thin ? -.35 : 1.3) * Math.exp(-t * 16)) * (thin ? .8 : 1);
+    l.push(LX[i] - dy / q * w, LY[i] + dx / q * w); r.push(LX[i] + dy / q * w, LY[i] - dx / q * w);
+  }
+  g.beginPath(); g.moveTo(l[0], l[1]);
+  for (let i = 1; i < SEG; i++) g.quadraticCurveTo(l[2 * i], l[2 * i + 1], (l[2 * i] + l[2 * i + 2]) / 2, (l[2 * i + 1] + l[2 * i + 3]) / 2);
+  g.lineTo(l[2 * SEG], l[2 * SEG + 1]); g.lineTo(r[2 * SEG], r[2 * SEG + 1]);
+  for (let i = SEG - 1; i > 0; i--) g.quadraticCurveTo(r[2 * i], r[2 * i + 1], (r[2 * i] + r[2 * i - 2]) / 2, (r[2 * i + 1] + r[2 * i - 1]) / 2);
+  g.lineTo(r[0], r[1]); g.fill();
+  const dx = LX[SEG] - LX[SEG - 1], dy = LY[SEG] - LY[SEG - 1], q = Math.hypot(dx, dy) || 1;
+  return [LX[SEG], LY[SEG], dx / q, dy / q];
+}
+function almond(x, y, ux, uy, len, w, at) { // from -at*len to (1-at)*len along u
+  const x0 = x - ux * len * at, y0 = y - uy * len * at, x1 = x0 + ux * len, y1 = y0 + uy * len;
+  const cx = x0 + ux * len * .42, cy = y0 + uy * len * .42;
+  g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(cx - uy * w, cy + ux * w, x1, y1);
+  g.quadraticCurveTo(cx + uy * w, cy - ux * w, x0, y0); g.fill();
+}
+function spray(L) {       // sprayed dots hang from the skin, column by column
+  const hh = 190 * L.d, w = COL * S * dpr;
+  g.globalAlpha = .55;
+  for (let c = 0; c < L.top.length; c++) if (L.top[c] < 1e8)
+    g.drawImage(stip, (c * w) % (512 - w), 0, w, stip.height, c * COL, L.top[c], COL, hh);
+  g.globalAlpha = 1;
+}
+function draw() {
+  const lag = set.lag, p1 = past(lag, 0), p2 = past(lag * 2.4, 1), p3 = past(lag * 4.5, 2), olds = [p1, p2, p3], suns = [4, 9, 14].map((k, i) => past(lag * k, 3 + i));
+  g.setTransform(S * dpr, 0, 0, S * dpr, 0, 0);
+  g.fillStyle = C.sky; g.fillRect(0, 0, W, H);
+  for (let k = 2; k >= 0; k--) {         // the sky remembers where the sun was
+    g.fillStyle = C.rings[k]; g.beginPath(); g.arc(suns[k][0], suns[k][1], sun.r * [1.75, 2.7, 3.9][k], 0, 7); g.fill();
+  }
+  g.drawImage(sunTex, P[0] - sun.r, P[1] - sun.r, 2 * sun.r, 2 * sun.r);
+  layers.forEach((L, li) => {
+    const col = C.land[li];
+    // the growths stand behind the lip of their own ground
+    for (const G of grows) if (G.L === L) {
+      for (let i = 0; i <= SEG; i++) { LX[i] = P[2 * (G.o + i)]; LY[i] = P[2 * (G.o + i) + 1]; }
+      LY[0] += 6; g.fillStyle = INK;
+      const e = body(G), open = smooth(.12, .9, G.A) * Math.min(1, set.attention * 1.5);
+      almond(...e, G.pod * 1.9, G.pod * (.34 + .34 * open), .3);
+      if (open > .02) { g.fillStyle = C.open; almond(e[0] + e[2] * G.pod * .1, e[1] + e[3] * G.pod * .1, e[2], e[3], G.pod * 1.3, G.pod * .42 * open, .25); }
+    }
+    landPath(P, L, 0, 1);
+    g.save(); g.fillStyle = col[0]; g.fill(); g.clip();
+    for (let k = 0; k < 3; k++) {        // under the skin, the skin as it used to be
+      landPath(olds[k], L, (26 + 30 * k + 7 * k * k) * L.d, 1 - .1 * k); g.fillStyle = col[k + 1]; g.fill();
+    }
+    g.fillStyle = C.shade;
+    for (const G of grows) if (G.L === L) {
+      const o = 2 * G.o, rx = p1[o], ry = p1[o + 1], kx = clamp((rx - p1[0]) / 520, -1.3, 1.3);
+      for (let i = 0; i <= SEG; i++) {
+        const up = ry - p1[o + 2 * i + 1]; LX[i] = rx + (p1[o + 2 * i] - rx) * .8 + up * kx; LY[i] = ry - 4 + up * .42;
+      }
+      const e = body(G, true); almond(...e, G.pod * 1.7, G.pod * .3, .3);
+    }
+    spray(L);
+    g.restore();
+  });
+}
+
+/* ---------- running ---------- */
+function resize() {
+  const w = innerWidth, h = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2);
+  S = clamp(Math.min(w / 1180, h / 800), h > w ? .62 : .42, 1.7);
+  W = w / S; H = h / S; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  let x = 0, y = 0;
+  document.querySelectorAll('h1 span, #words p, nav a').forEach(e => { const b = e.getBoundingClientRect(); y = Math.max(y, b.bottom); if (e.tagName !== 'P') x = Math.max(x, b.right); });
+  box = { x: (x + 14) / S, y: (y + 8) / S };
+  clock = clock || 0; stepN = stepN || 0;
+  const t = clock; clock = Math.max(0, t - 30); build(); textures();
+  settle(30);
+  draw();
+}
+function settle(sec) { const on = ptr.on, s = set.slowness; ptr.on = false; const n = sec * 120 * s | 0; for (let i = 0; i < n; i++) { calm = i < n * .5; step(); } calm = false; ptr.on = on; }
+let raf = 0, last = 0, acc = 0;
+function frame(now) {
+  raf = requestAnimationFrame(frame);
+  acc += Math.min((now - last) / 1000, .1); last = now;
+  let n = 0; while (acc >= DT && n < 12) { if (ptr.hold !== null) ptr.held += DT; step(); acc -= DT; n++; }
+  if (n === 12) acc = 0;
+  draw();
+}
+function run() {
+  cancelAnimationFrame(raf); raf = 0; last = performance.now(); acc = 0;
+  if (!reduced.matches && !document.hidden) raf = requestAnimationFrame(frame);
+}
+function still() { ptr.on = false; clock = 0; resize(); }
+
+const at = e => { ptr.x = e.clientX / S; ptr.y = e.clientY / S; };
+const enter = e => { at(e); if (!ptr.on) { ptr.on = true; ptr.px = ptr.x; ptr.py = ptr.y; ptr.speed = 0; } };
+addEventListener('pointermove', e => { if (e.isPrimary) enter(e); });
+addEventListener('pointerdown', e => {
+  if (!e.isPrimary || e.target.closest('#tune, a')) return;
+  enter(e); ptr.held = 0; ptr.hold = null;
+  for (let li = 2; li >= 0; li--) {
+    const L = layers[li], i = clamp(Math.round((ptr.x + L.margin) / L.a), 0, L.n - 1);
+    if (ptr.y > P[2 * (L.o + i) + 1]) { ptr.hold = li; return; }
+  }
+  if (Math.hypot(ptr.x - P[0], ptr.y - P[1]) < sun.r * 1.15) ptr.hold = 'sun';
+});
+const release = e => { if (!e.isPrimary) return; ptr.hold = null; if (e.pointerType !== 'mouse') ptr.on = false; };
+addEventListener('pointerup', release); addEventListener('pointercancel', release);
+document.documentElement.addEventListener('pointerleave', () => { ptr.on = false; ptr.hold = null; });
+addEventListener('blur', () => { ptr.hold = null; });
+addEventListener('contextmenu', e => { if (e.target === cv) e.preventDefault(); });
+$('nav').addEventListener('click', e => e.preventDefault());
+$('nav').addEventListener('focusin', e => {   // the keyboard is noticed too
+  if (e.target.matches(':focus-visible')) { const b = e.target.getBoundingClientRect(); enter({ clientX: b.left + b.width / 2, clientY: b.bottom }); }
+});
+const inputs = [...document.querySelectorAll('#tune input')];
+const show = () => inputs.forEach(i => { i.value = set[i.name]; });
+inputs.forEach(i => i.addEventListener('input', () => { set[i.name] = +i.value; if (reduced.matches) still(); }));
+$('#reset').onclick = () => { Object.assign(set, DEFAULTS); show(); clock = 0; resize(); };
+$('#copy').onclick = async e => {
+  const b = e.currentTarget, s = JSON.stringify({ seed: SEED, ...set });
+  try { await navigator.clipboard.writeText(s); b.textContent = 'Copied'; } catch { prompt('Settings', s); }
+  setTimeout(() => { b.textContent = 'Copy settings'; }, 1400);
+};
+let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(resize, 120); });
+document.addEventListener('visibilitychange', run);
+reduced.addEventListener('change', () => { if (reduced.matches) still(); run(); });
+
+window.study = {
+  set, ptr, step(n = 1) { for (let i = 0; i < n; i++) { if (ptr.hold !== null) ptr.held += DT; step(); } draw(); },
+  pause() { cancelAnimationFrame(raf); raf = 0; }, run,
+  state() {
+    let e = 0, eg = 0, vmax = 0, bad = 0, far = 0;
+    for (let i = 0; i < P.length; i++) { if (!Number.isFinite(P[i] + V[i])) bad++; if (i >= 2 && i < 2 * grows[0].o) e += V[i] * V[i] / 2; else eg += V[i] * V[i] / 2; vmax = Math.max(vmax, Math.abs(V[i])); far = Math.max(far, Math.abs(P[i] - (i % 2 ? H : W) / 2)); }
+    return { clock, sun: [P[0], P[1]], energy: e / (grows[0].o - 1), energyGrowths: eg / (grows.length * (SEG + 1)), vmax, bad, far, W, H, S, box, attention: grows.map(G => +G.A.toFixed(2)), alarm: grows.map(G => +G.F.toFixed(2)),
+      crest: layers.map(L => { let m = 1e9; for (let i = 0; i < L.n; i++) m = Math.min(m, P[2 * (L.o + i) + 1] - L.base); return Math.round(m); }),
+      pressure: layers.map(L => Math.round(Math.max(...L.p))) };
+  },
+  land: li => { const L = layers[li]; return Array.from({ length: L.n }, (_, i) => P[2 * (L.o + i) + 1] - L.base); },
+};
+show();
+document.fonts.ready.then(() => Promise.all([document.fonts.load('80px "Poiret One"'), document.fonts.load('500 18px Jost')])).finally(() => { resize(); run(); });
+</script>
+</body>
+</html>

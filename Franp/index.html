@@ -12,6 +12,13 @@
       rel="stylesheet"
     />
     <title>Francisco Ramirez</title>
+    <!-- The landing page opens at night. Stand in for its sky until it is drawn, so it doesn't start with a flash of cream. -->
+    <style>
+      html[data-boot='night']:not(.landing-open), html[data-boot='night']:not(.landing-open) body { background: #131210; }
+    </style>
+    <script>
+      if (location.pathname === '/') document.documentElement.setAttribute('data-boot', 'night')
+    </script>
   </head>
   <body>
     <div id="root"></div>

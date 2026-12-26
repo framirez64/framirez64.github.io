@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Francisco Ramirez</title>
+<link rel="icon" href="data:,">
+<!-- Shared edges: eight flat areas, one colour each, always the same eight, always filling the page. Plain canvas 2D. -->
+<style>
+@font-face { font-family: "Poiret One"; font-display: block; src: url("../../fonts/Archivo,Jost,Poiret_One/Poiret_One/PoiretOne-Regular.ttf"); }
+@font-face { font-family: "Jost"; font-weight: 100 900; font-display: block; src: url("../../fonts/Archivo,Jost,Poiret_One/Jost/Jost-VariableFont_wght.ttf"); }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; background: #f4d20c; }
+body { font: 500 18px/1.35 Jost, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+/* the words are painted with the areas; these are the real ones, laid exactly over them */
+.w { position: fixed; left: 0; top: 0; overflow: hidden; color: transparent; white-space: nowrap; text-decoration: none; font-size: 16px; line-height: 1; }
+h1, h2, p { font-weight: 400; }
+a.w { cursor: pointer; }
+a.w:focus-visible { outline: 3px solid #131210; box-shadow: 0 0 0 6px #f1ebdd; outline-offset: 0; }
+[hidden] { display: none; }
+</style>
+</head>
+<body>
+<canvas id="c" aria-hidden="true"></canvas>
+<header>
+  <h1><a class="w" id="name" href="#">Francisco Ramirez</a></h1>
+  <p class="w" id="role">AI engineer · Omaha, NE</p>
+</header>
+<main><h2 class="w" id="title" hidden></h2><p class="w" id="line" hidden></p></main>
+<nav aria-label="Main">
+  <a class="w" href="#about">About</a><a class="w" href="#expertise">Expertise</a><a class="w" href="#skills">Skills</a><a class="w" href="#projects">Projects</a>
+</nav>
+<script>
+'use strict';
+const INK='#131210',CREAM='#f1ebdd',RED='#d9442b',MAG='#e83a8c',YEL='#f4d20c',BLUE='#1d8fd6',SKY='#27b4e6',ORG='#f08a24';
+/* The eight areas, from the one at the back to the one at the front. The order and the colours never change. */
+const COL=[YEL,ORG,MAG,CREAM,RED,SKY,BLUE,INK],Y=0,O=1,M=2,C=3,R=4,S=5,B=6,K=7,NA=8;
+const SEC=['home','about','expertise','skills','projects'],OWN=[Y,C,K,S,M];        // the area that takes the page in each view
+const WORD=['Francisco','About','Expertise','Skills','Projects'];
+const LINE=['AI engineer · Omaha, NE','What I care about and how I work','Where I go deep','The tools and foundations I use','Things I have made'];
+const $=q=>document.querySelector(q),cv=$('#c'),g=cv.getContext('2d',{alpha:false});
+const links=[...document.querySelectorAll('nav a')],nameEl=$('#name'),roleEl=$('#role'),titleEl=$('#title'),lineEl=$('#line');
+const calm=matchMedia('(prefers-reduced-motion: reduce)');
+const TAU=Math.PI*2,Q=Math.PI/2,clamp=(v,a,b)=>v<a?a:v>b?b:v,mix=(a,b,t)=>a+(b-a)*t,smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
+let W=0,H=0,DPR=1,U=1,VW=0,VH=0,tall=false,seed=7;
+const rnd=()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+
+/* ---------- drawing the outlines ----------
+   Each area is one closed outline: a front edge (NP points, land on its right hand side) and a back edge (NP points) that returns.
+   The same points make a hill, a face, a hand, a column or a ring, so every change is the outline itself moving. */
+const NP=400,FINE=NP/250;
+function pen(){ // a small path: M, L, C; keeps every corner when it is cut into points
+  const s=[];let x=0,y=0;const o={
+    M(a,b){x=a;y=b;return o},L(a,b){s.push([x,y,x+(a-x)/3,y+(b-y)/3,x+(a-x)*2/3,y+(b-y)*2/3,a,b]);x=a;y=b;return o},
+    C(a,b,c,d,e,f){s.push([x,y,a,b,c,d,e,f]);x=e;y=f;return o},
+    to(fn){for(const q of s)for(let i=0;i<8;i+=2){const p=fn(q[i],q[i+1]);q[i]=p[0];q[i+1]=p[1]}const p=fn(x,y);x=p[0];y=p[1];return o},
+    add(p){s.push(...p.s);x=s[s.length-1][6];y=s[s.length-1][7];return o},
+    rev(){s.reverse();for(let i=0;i<s.length;i++){const q=s[i];s[i]=[q[6],q[7],q[4],q[5],q[2],q[3],q[0],q[1]]}x=s[s.length-1][6];y=s[s.length-1][7];return o},s,
+    pts(n=NP){const at=(q,t)=>{const m=1-t,a=m*m*m,b=3*m*m*t,c=3*m*t*t,d=t*t*t;return[a*q[0]+b*q[2]+c*q[4]+d*q[6],a*q[1]+b*q[3]+c*q[5]+d*q[7]]};
+      const T=s.map(q=>{const l=[0];let p=at(q,0);for(let i=1;i<=24;i++){const r=at(q,i/24);l.push(l[i-1]+Math.hypot(r[0]-p[0],r[1]-p[1]));p=r}return l});
+      const len=T.map(l=>l[24]),sum=len.reduce((a,b)=>a+b,0)||1,least=s.map(q=>Math.abs((q[6]-q[0])*(q[3]-q[1])-(q[7]-q[1])*(q[2]-q[0]))+Math.abs((q[6]-q[0])*(q[5]-q[1])-(q[7]-q[1])*(q[4]-q[0]))<1e-3*((q[6]-q[0])**2+(q[7]-q[1])**2)?3:6),room=Math.max(0,n-1-least.reduce((a,b)=>a+b,0));let k=len.map((l,i)=>least[i]+Math.floor(room*l/sum)),left=n-1-k.reduce((a,b)=>a+b,0);
+      const big=len.map((l,i)=>i).sort((a,b)=>len[b]-len[a]);for(let i=0;left>0;i++,left--)k[big[i%big.length]]++;
+      const out=[at(s[0],0)];s.forEach((q,j)=>{for(let i=1;i<=k[j];i++){const w=len[j]*i/k[j];let a=1;while(a<24&&T[j][a]<w)a++;const d=T[j][a]-T[j][a-1]||1;out.push(at(q,(a-1+(w-T[j][a-1])/d)/24))}});
+      return out}};return o}
+const LAP=.006;
+const ring=(x,y,r,n=NP,l=LAP)=>Array.from({length:n},(_,i)=>{const a=-Q+l-(TAU+2*l)*i/(n-1);return[x+Math.cos(a)*r,y+Math.sin(a)*r]});      // from the top, by the left, and round
+const back=(x,y,r)=>ring(x,y,r).reverse();
+// an area with a round hole (r may be 0) and a round outside: two closed loops
+const disc=(x,y,r,hole=0,hx=x,hy=y)=>({f:ring(hx,hy,hole,NP,0),b:ring(x,y,r,NP,0).reverse(),x,y,t:0});
+const hole=(o,i)=>({...disc(...o,i[2],i[0],i[1]),x:i[0],y:i[1]});
+const land=(p,y,t=0,cx,cy)=>{const f=p.pts?p.pts():p,a=f[0],b=f[f.length-1];return{f,b:pen().M(b[0],b[1]).L(b[0],y).L(a[0],y).L(a[0],a[1]).pts(),x:cx??(a[0]+b[0])/2,y:cy??y,t}};
+const area=(p,q,t=0,cx,cy)=>{const f=p.pts(),b=q.pts();return{f,b,x:cx??f.reduce((a,v)=>a+v[0],0)/NP,y:cy??f.reduce((a,v)=>a+v[1],0)/NP,t}};
+// A profile, looking right, about one unit from crown to chin
+const face=()=>pen().M(-.95,-.30).C(-.55,-.30,-.22,-.24,-.075,-.06).C(-.01,.03,.012,.12,.012,.215).C(.012,.265,-.006,.285,-.004,.325)
+  .L(.128,.512).C(.142,.535,.13,.556,.10,.558).L(.043,.566).C(.034,.594,.044,.606,.07,.632).C(.082,.648,.07,.660,.036,.664)
+  .C(.066,.670,.076,.694,.058,.714).C(.034,.734,.024,.740,.030,.766).C(.056,.80,.062,.846,.034,.886).C(.006,.922,-.05,.925,-.10,.915)
+  .L(-.225,.89).C(-.285,.93,-.30,1.0,-.30,1.12).L(-.32,1.6);
+const upRight=(s,x,y)=>face().to((a,b)=>[x+a*s,y+b*s]);                 // standing, looking right
+const upLeft=(s,x,y)=>face().to((a,b)=>[x-a*s,y+b*s]).rev();             // standing, looking left
+const lieLeft=(s,x,y,f=1)=>face().to((a,b)=>[x+b*s,y-a*s*f]);            // lying down, crown to the left
+const lieRight=(s,x,y,f=1)=>face().to((a,b)=>[x-b*s,y-a*s*f]).rev();     // lying down, crown to the right
+
+function layout(){return tall?[homeT(),aboutT(),expertT(),skillsT(),projectsT()]:[homeD(),aboutD(),expertD(),skillsD(),projectsD()]}
+/* 1. Looking across: two sleepers on the horizon, or hills */
+function homeD(){const w=VW,h=VH,x=w-1440,sx=1030+x*.75;return{
+  [O]:disc(sx,262,330),[M]:disc(sx,262,184),
+  [C]:land(pen().M(-460,494).L(-160,484).C(160,454,440,526,660,652).C(780,722,860,800,1000,1060).L(1040,h+300),h+160),
+  [R]:land(lieRight(690,1530+x,648,1.12),h+500),
+  [S]:land(pen().M(400,h+300).L(560,1060).C(760,810,1080,694,w+160,706).L(w+460,712),h+160),
+  [B]:land(pen().M(600,h+300).L(760,1080).C(900,900,1180,838,w+160,846).L(w+460,850),h+200),
+  [K]:land(lieLeft(900,40,826,1.12),h+900),
+  words:{name:[78,182,144,78,318,144],1:[92,566,46],2:[400,864,46],3:[1190+x,786,46],4:[sx-78,278,46],line:[84,374,22]}}}
+/* 2. Eye to eye: the page is what lies between two faces */
+function aboutD(){const w=VW,h=VH,x=w-1440,c=x*.45;return{
+  [O]:disc(770+c,-40,215),[M]:disc(770+c,-40,156),
+  [C]:land(pen().M(-160,-60).L(488+c,-60).C(498+c,326,1042+c,326,1052+c,-60).L(w+160,-60),h+160),
+  [R]:area(upLeft(590,1196+x,176),pen().M(1186+x+590*.95,-1).L(w+500,-60).L(w+500,h+300).L(1196+x+590*.32,h+300),-Q,1300+x,480),
+  [S]:land(pen().M(800+x,h+300).L(930+x,1060).C(1060+x,850,1240+x,776,w+160,772).L(w+460,770),h+160),
+  [B]:land(pen().M(-460,860).L(-160,836).C(120,790,330,830,500,1060).L(600,h+300),h+160),
+  [K]:area(upRight(830,322+c*.5,56),pen().M(60,1384).L(-700,1384).L(-700,-193).L(-466,-193),Q,150,450),
+  words:{name:[40,60,27,156,60,27],1:[556+c,506,176],2:[86,430,46],3:[1230+x,862,46],4:[770+c-68,72,42],line:[570+c,568,23]}}}
+/* 3. Down a well, or up out of one: everything folds round everything else, and the sky is the smallest thing left */
+function expertD(){const w=VW,h=VH,x=w-1440,ox=x*.75,c=(cx,cy,r)=>[cx+ox,cy,r],z=[c(1030,478,496),c(1048,462,450),c(1106,400,336),c(1118,386,302),c(1166,336,206),c(1204,296,104),c(1220,280,60)];
+  const mk=(o,i)=>({f:ring(...i),b:back(...o),x:i[0],y:i[1],t:0}),out=(q,m)=>[q[0],q[1],q[2]+m];return{
+  [K]:mk([1030+ox,478,1700],z[0]),[B]:mk(out(z[0],90),z[1]),[S]:mk(out(z[1],90),z[2]),[R]:mk(out(z[2],80),z[3]),[C]:mk(out(z[3],80),z[4]),[M]:hole(out(z[4],70),z[5]),[O]:hole(out(z[5],60),z[6]),
+  words:{name:[56,70,27,172,70,27],1:[926+ox,578,42],2:[56,480,112],3:[748+ox,690,46],4:[1040+ox,438,36],line:[64,540,23]}}}
+/* 4. From above: two hands closing, and no saying whose fingers are whose */
+// the edge of a hand pointing right: finger tips, the clefts between them, and the top and bottom of each finger in turn
+function hand(tips,cuts,ys,sx,sy,bot){const p=pen(),k=.5523,n=tips.length;p.M(sx,sy);
+  {const a=ys[0],c=cuts[0],q=sx>c?(a-sy)/2:60;if(sx>c)p.L(c+q,sy).C(c+q-q*k,sy,c,sy+q-q*k,c,sy+q);else p.L(c,a-q);p.C(c,a-q+q*k,c+q-q*k,a,c+q,a)}
+  for(let i=0;i<n;i++){const a=ys[2*i],b=ys[2*i+1],r=(b-a)/2,t=tips[i];p.L(t-r,a).C(t-r+r*k,a,t,a+r-r*k,t,a+r).C(t,b-r+r*k,t-r+r*k,b,t-r,b);
+    if(i<n-1){const m=ys[2*i+2],q=(m-b)/2,c=cuts[i+1];p.L(c+q,b).C(c+q-q*k,b,c,b+q-q*k,c,b+q).C(c,m-q+q*k,c+q-q*k,m,c+q,m)}else p.L(cuts[n],b).L(cuts[n],bot)}
+  return p}
+const band=(x0,x1,y0,y1)=>area(pen().M(x0,y0).L(x1,y0),pen().M(x1,y1).L(x0,y1));
+const slab=(x0,x1,y0,y1)=>{const m=(x0+x1)/2,y=(y0+y1)/2;return{f:ring(m,y,0,NP,0),b:pen().M(m,y0).L(x1,y0).L(x1,y1).L(x0,y1).L(x0,y0).L(m,y0).pts(),x:m,y,t:0}};
+const digit=(x0,x1,y0,r)=>{const k=.5523;return area(pen().M(x0,y0+r).C(x0,y0+r-r*k,x0+r-r*k,y0,x0+r,y0).L(x1,y0),pen().M(x1,y0+500).L(x0,y0+500))};
+function skillsD(){const w=VW,h=VH,x=w-1440,ox=x*.75,e=w+200,p=1310+x;return{
+  [O]:disc(1130+ox,-20,96),[M]:slab(500+ox,e,150,440),[R]:band(500+ox,e,340,536),[C]:band(500+ox,e,440,980),
+  [S]:area(hand([1130,1238,1206,1090].map(v=>v+ox),[720,650,600,622,1042].map(v=>v+ox),[100,200,288,392,484,588,674,774],720+ox,-160,h+160),pen().M(1042+ox,h+160).L(-200,h+160).L(-200,-160).L(720+ox,-160),Q,650+ox,450),
+  [B]:area(pen().M(p-170,h+160).C(p-150,860,p-60,800,p-20,700).C(p+24,590,p+30,330,p,210).C(p-20,130,p-40,60,p-30,-160),pen().M(w+500,-160).L(w+500,h+160),-Q,p,450),
+  [K]:digit(690+ox,e,772,64),
+  words:{name:[56,70,27,172,70,27],1:[700+ox,646,42],2:[782+ox,850,42],3:[70,480,164],4:[746+ox,258,42],line:[80,544,23]}}}
+/* 5. Near and far: five made things in a row, or the people walking between them */
+const column=(cx,p)=>{const P=(a,b)=>[cx+a*p,b];
+  const right=pen().M(...P(.5,0)).L(...P(.5,.145)).C(...P(.35,.145),...P(.285,.19),...P(.285,.25)).C(...P(.285,.295),...P(.33,.325),...P(.405,.342)).L(...P(.405,.366))
+    .C(...P(.405,.41),...P(.17,.375),...P(.125,.52)).C(...P(.10,.62),...P(.14,.82),...P(.17,1));
+  return[pen().add({s:right.s.map(z=>z.map((v,i)=>i%2?v:2*cx-v))}).rev(),right]};
+function frieze(cx,mapf,under=0){const[l,r]=column(cx,1);if(under)for(const[p,d]of[[l,-under],[r,under]])for(const q of p.s)for(let i=0;i<8;i+=2)if(Math.abs(Math.abs(q[i]-cx)-.5)<.001)q[i]+=d;const f=l.add({s:[[cx-.5-under,0,cx-.2,0,cx+.2,0,cx+.5+under,0]]}).add(r).to(mapf),e=f.s[f.s.length-1],a=f.s[0];return area(f,pen().M(e[6],e[7]).L(a[0],a[1]),0,(e[6]+a[0])/2,a[1])}
+function projectsD(){const w=VW,h=VH,x=w-1440,al=.19,cc=352+x*.12,k=X=>1/(1+(5-X)*al),
+  m=(X,Y)=>[w+70-cc*Math.log(1+(5-X)*al)/al,790+(Y*760-690)*k(X)],
+  at=(X,Y,s)=>{const a=m(X-.4,Y),b=m(X+.4,Y);return[a[0],a[1],s,Math.atan2(b[1]-a[1],b[0]-a[0])]},sx=720+x*.5;return{
+  [M]:disc(sx,150,2000,66,sx+6,156),[O]:disc(sx,150,140,38,sx+14,164),
+  [K]:frieze(4.5,m),[C]:frieze(3.5,m,.05),[S]:frieze(2.5,m),[R]:frieze(1.5,m,.05),[B]:frieze(.5,m),
+  words:{name:[56,70,27,172,70,27],1:at(3.5,.1,46),2:at(4.5,.1,54),3:at(2.5,.1,38),4:[56,250,140],line:[64,310,23]}}}
+/* the same five on a tall page */
+function homeT(){const w=VW,h=VH,x=w-390,d=h-844;return{
+  [O]:disc(262+x*.7,352+d*.4,142),[M]:disc(262+x*.7,352+d*.4,82),
+  [C]:land(pen().M(-400,h-388).L(-100,h-392).C(60,h-404,150,h-370,220,h-300).C(270,h-250,290,h-200,330,h-60),h+100),
+  [R]:land(pen().M(-700,h-140).L(428+x-1.6*332,h-270+.32*332*1.12).add(lieRight(332,428+x,h-270,1.12)),h+400),
+  [S]:land(pen().M(60,h+60).C(170,h-160,280,h-238,w+100,h-236).L(w+400,h-232),h+100),
+  [B]:land(pen().M(120,h+60).C(220,h-70,310,h-122,w+100,h-126).L(w+400,h-128),h+200),
+  [K]:land(lieLeft(392,-40,h-66,1.12),h+700),
+  words:{name:[22,92,84,22,170,84],1:[24,h-330,32],2:[78,h-32,32],3:[300+x,h-176,32],4:[262+x*.7-52,362+d*.4,31],line:[26,206,17]}}}
+function aboutT(){const w=VW,h=VH,x=w-390,f=clamp((h-284)/560,.74,1.2),y=h-500*f;return{
+  [O]:disc(336+x,-14,104),[M]:disc(336+x,-14,80),
+  [C]:land(pen().M(-100,-60).L(204+x,-60).C(208+x,168,464+x,168,468+x,-60).L(w+300,-60),h+100),
+  [R]:area(upLeft(330*f,300+x,y+66*f),pen().M(x+300+314*f,y-34*f).L(w+400,y-60).L(w+400,h+300).L(x+300+106*f,h+300),-Q,360+x,y+250*f),
+  [S]:land(pen().M(170+x,h+60).C(230+x,h-60,300+x,h-104,w+100,h-108).L(w+400,h-108),h+100),
+  [B]:land(pen().M(-100,h-60).C(20,h-96,100,h-70,190,h+60),h+100),
+  [K]:area(upRight(452*f,112+x*.2,y+14*f),pen().M(112+x*.2-145*f,h+260).L(-500,h+260).L(-500,y-122*f).L(112+x*.2-429*f,y-122*f),Q,20,y+230*f),
+  words:{name:[20,40,22,115,40,22],1:[20,206,108],2:[8+x*.1,y+232*f,27],3:[312+x,h-46,30],4:[291+x,38,25],line:[24,242,18]}}}
+function expertT(){const w=VW,h=VH,x=w-390,ox=x*.5,f=clamp((h-262)/582,.7,1.25),X=v=>208+ox+(v-208)*f,Z=v=>h-26-262*f+(v-556)*f,c=(cx,cy,r)=>[X(cx),Z(cy),r*f],z=[c(208,556,262),c(216,548,240),c(240,512,176),c(246,504,158),c(262,476,106),c(280,452,50),c(287,444,29)];
+  const mk=(o,i)=>({f:ring(...i),b:back(...o),x:i[0],y:i[1],t:0}),out=(q,m)=>[q[0],q[1],q[2]+m];return{
+  [K]:mk([X(208),Z(556),1500],z[0]),[B]:mk(out(z[0],60),z[1]),[S]:mk(out(z[1],60),z[2]),[R]:mk(out(z[2],50),z[3]),[C]:mk(out(z[3],50),z[4]),[M]:hole(out(z[4],44),z[5]),[O]:hole(out(z[5],36),z[6]),
+  words:{name:[20,40,22,115,40,22],1:[X(150),Z(614),28*f],2:[20,166,92],3:[X(86),Z(698),30*f],4:[X(198),Z(532),25*f],line:[24,206,18]}}}
+function skillsT(){const w=VW,h=VH,x=w-390,o=x*.6,e=w+200,y=v=>258+v*(h-258)/586;return{
+  [O]:disc(300+x,y(6),42),[M]:slab(90+o,e,y(70),y(246)),[R]:band(60+o,e,y(186),y(304)),[C]:band(60+o,e,y(246),h+100),
+  [S]:area(hand([290,322,308,276].map(v=>v+o),[126,112,96,104,240].map(v=>v+o),[44,100,152,214,270,332,388,452].map(y),w+260,y(-20),h+160),pen().M(240+o,h+160).L(-200,h+160).L(-200,-160).L(w+260,-160),Q,120+o,y(280)),
+  [B]:area(pen().M(300+x,h+160).C(310+x,y(560),334+x,y(520),344+x,y(440)).C(358+x,y(360),358+x,y(220),346+x,y(140)).C(338+x,y(80),332+x,y(40),334+x,-100),pen().M(w+400,-100).L(w+400,h+160),-Q,345+x,y(280)),
+  [K]:digit(124+o,e,y(452),40),
+  words:{name:[20,40,22,115,40,22],1:[134+o,y(370),30],2:[166+o,y(526),32],3:[18,166,116],4:[146+o,y(135),30],line:[24,206,18]}}}
+function projectsT(){const w=VW,h=VH,x=w-390,al=.12,cc=(w+20+8)/(Math.log(1+5*al)/al),k=X=>1/(1+(5-X)*al),
+  m=(X,Y)=>[w+20-cc*Math.log(1+(5-X)*al)/al,h-52+(Y*(h-318)-(h-346))*k(X)],
+  at=(X,Y,s,q=.42)=>{const a=m(X-q,Y),b=m(X+.4,Y);return[a[0],a[1],s,Math.atan2(b[1]-a[1],b[0]-a[0])]},sx=346+x;return{
+  [M]:disc(sx,62,1500,27,sx+3,65),[O]:disc(sx,62,60,16,sx+7,68),
+  [K]:frieze(4.5,m),[C]:frieze(3.5,m,.05),[S]:frieze(2.5,m),[R]:frieze(1.5,m,.05),[B]:frieze(.5,m),
+  words:{name:[20,40,22,115,40,22],1:at(3.5,.09,25),2:at(4.5,.09,22,.45),3:at(2.5,.09,22),4:[20,178,98],line:[24,222,18]}}}
+
+/* ---------- what holds them together ----------
+   TIE[a][b]: what b does when a is given more. Plus: b gains with it. Minus: b pays for it. It has nothing to do with distance. */
+//          Y    O    M    C    R    S    B    K
+const TIE=[[.3, -.3, -.5, -.1, -.5, -.1, -.2, .4],     // yellow
+           [-.1, .8,  .1, -.1, -.1, -.6, .5, -.5],     // orange
+           [0,  -.35, .9, -.05,-.1, -.1, .8, -.6],     // magenta: Projects
+           [-.1,-.9,  .1,  .9, .35, -.15,-.7,-.05],    // cream: About
+           [-.1,-.1,  .6, -.8, .9, -.05,-.5,  .3],     // red
+           [-.1, .6, -.15,-.75,-.1,  .9,-.1, -.5],     // sky: Skills
+           [-.1, .1, -.7,  .4, -.5, -.1, .9, -.1],     // blue
+           [-.1,.05, -.8, -.1, .5,  -.7, .1,  .7]];    // ink: Expertise
+const ATT=TIE.map((r,i)=>{const a=r.map((v,j)=>j===i?0:Math.abs(TIE[j][i])+.04),t=a.reduce((x,y)=>x+y);return a.map(v=>v/t)}); // who each one follows, adding up to one
+const MASS=[1.05,.8,.95,1.25,1,1.15,.85,1.35],LEANS=[0,4,4,1,1,3,3,2];                                                    // and which view each one leans to
+const DEEP=[ // how far each area shifts as the viewer's head moves, in each view
+  [0,-16,-20,-4,-8,6,12,20],[0,-14,-18,0,-14,-20,22,34],[0,96,76,46,38,22,12,0],[0,-10,14,16,18,-14,26,22],[0,-26,-20,18,-4,8,-12,30]];
+const TWO=[[0,NP],[NP,NP]],ONE=[[0,2*NP]],LP=Array.from({length:NA},(_,i)=>i<=M?TWO:ONE); // how an outline closes when it is drawn
+const loops=i=>i<=M||w[i][2]>.85?TWO:ONE;                                                                          // and when a push travels along it
+const NV=2*NP,GX=160,GY=100;
+const ctr=new Float64Array(NA*2),LEAN=[.12,.07,0,.03,.035],lean=new Float64Array(NA*3);
+let POSE=[],WD=[];                                   // per view: outlines in their own axes, and where the words sit
+const w=Array.from({length:NA},()=>new Float64Array(5)),wv=Array.from({length:NA},()=>new Float64Array(5));
+const base=new Float32Array(NA*NV*2),pts=new Float32Array(NA*NV*2),nrm=new Float32Array(NA*NV*2),off=new Float32Array(NA*NV),vel=new Float32Array(NA*NV),frc=new Float32Array(NA*NV),tmp=new Float32Array(NV+1);
+const grid=new Uint8Array(GX*GY),grid0=new Uint8Array(GX*GY),share=new Float64Array(NA),share0=new Float64Array(NA),goal=new Float64Array(NA),press=new Float64Array(NA),shock=new Float64Array(NA),foc=new Float64Array(NA),fov=new Float64Array(NA);
+let sec=0,from=0,focus=-1,hold=-1,awake=2,time=0,head=[0,0],headV=[0,0],ptr={x:0,y:0,on:false,t:-99},idle={a:-1,until:0,next:4},still0=false,ready=false;
+function resize(){W=innerWidth;H=innerHeight;if(!W||!H)return false;DPR=Math.min(2,devicePixelRatio||1);cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);
+  tall=W/H<1.2;U=tall?Math.min(W/390,H/720):Math.min(H/900,W/1380);VW=W/U;VH=H/U;
+  const L=layout();POSE=L.map(v=>{const o=[];for(let i=1;i<NA;i++){const a=v[i],p=new Float32Array(NV*2),c=Math.cos(-a.t),s=Math.sin(-a.t);a.f.concat(a.b).forEach((q,j)=>{const x=q[0]-a.x,y=q[1]-a.y;p[2*j]=c*x-s*y;p[2*j+1]=s*x+c*y});o[i]={x:a.x,y:a.y,t:a.t,p}}return o});
+  WD=L.map(v=>v.words);awake=2;return true}
+
+/* which area owns each spot on the page; returns how much of the page each one has */
+const XS=Array.from({length:GY},()=>new Float32Array(48)),DS=Array.from({length:GY},()=>new Int8Array(48)),CN=new Uint8Array(GY);
+function survey(P,G,out){G.fill(0);const ky=GY/VH,kx=GX/VW;
+  for(let i=1;i<NA;i++){CN.fill(0);for(const[u,m]of LP[i]){const o=(i*NV+u)*2;let x0=P[o+2*m-2],y0=P[o+2*m-1]*ky;
+    for(let j=0;j<m;j++){const x1=P[o+2*j],y1=P[o+2*j+1]*ky;if(y0!==y1){const up=y1>y0,a=up?y0:y1,b=up?y1:y0;
+        for(let r=Math.max(0,Math.ceil(a-.5)),e=Math.min(GY-1,Math.ceil(b-.5)-1);r<=e;r++){let n=CN[r];if(n>=48)continue;const x=(x0+(x1-x0)*((r+.5-y0)/(y1-y0)))*kx,X=XS[r],D=DS[r];let q=n;while(q>0&&X[q-1]>x){X[q]=X[q-1];D[q]=D[q-1];q--}X[q]=x;D[q]=up?1:-1;CN[r]=n+1}}
+      x0=x1;y0=y1}}
+    for(let r=0;r<GY;r++){const n=CN[r],X=XS[r],D=DS[r];let k=0;for(let q=0;q<n-1;q++){k+=D[q];if(k){const a=clamp(Math.ceil(X[q]-.5),0,GX),b=clamp(Math.ceil(X[q+1]-.5),0,GX);if(b>a)G.fill(i,r*GX+a,r*GX+b)}}}}
+  out.fill(0);for(let k=0;k<G.length;k++)out[G[k]]++;for(let i=0;i<NA;i++)out[i]/=G.length}
+const owner=(x,y)=>grid[clamp(y/VH*GY|0,0,GY-1)*GX+clamp(x/VW*GX|0,0,GX-1)];
+
+// Halfway between two different shapes an outline goes soft, one long curve, and finds its corners again as it arrives.
+const sx1=new Float32Array(NV),sx2=new Float32Array(NV);
+function soften(o,m,n){const R=(n>NP?18:12)*FINE|0;for(let ax=0;ax<2;ax++){let A=sx1,B=sx2;for(let j=0;j<n;j++)A[j]=base[o+2*j+ax];
+    for(let p=0;p<3;p++){let t=0;for(let j=-R;j<=R;j++)t+=A[(j+n)%n];for(let j=0;j<n;j++){B[j]=t/(2*R+1);t+=A[(j+R+1)%n]-A[(j-R+n)%n]}[A,B]=[B,A]}
+    for(let j=0;j<n;j++)base[o+2*j+ax]+=(A[j]-base[o+2*j+ax])*m}}
+/* the outline each area would have if nothing were pushing on it: a blend of its five shapes, weighted by where its attention is */
+function rest(){for(let i=1;i<NA;i++){let x=0,y=0,t=0;const o=i*NV*2,q=w[i];for(let s=0;s<5;s++){const p=POSE[s][i],d=DEEP[s][i]*(tall?.4:1);x+=q[s]*(p.x+d*head[0]);y+=q[s]*(p.y+d*head[1]*.8);t+=q[s]*p.t}
+    ctr[2*i]=x;ctr[2*i+1]=y;x+=lean[3*i];y+=lean[3*i+1];t+=lean[3*i+2];
+    const c=Math.cos(t),n=Math.sin(t);for(let k=o;k<o+NV*2;k++)base[k]=0;
+    const shut=i>M&&q[2]>0&&q[2]<1?Math.min(1,q[2]*(1+.1*q[2])):q[2],rest=q[2]<1&&q[2]>0?(1-shut)/(1-q[2]):1; // a ring closes a little before it arrives
+    for(let s=0;s<5;s++){const m=s===2?shut:q[s]*rest;if(Math.abs(m)<1e-4)continue;const p=POSE[s][i].p;for(let k=0;k<NV*2;k++)base[o+k]+=m*p[k]}
+    {let m=0;for(let a=0;a<5;a++)for(let b=a+1;b<5;b++)if(!(b===1&&(i===K||i===R)))m+=Math.abs(q[a]*q[b]);m=smooth((m*4-.12)/.55);if(m>0&&i>M)soften(o,m,NV)}
+    for(let k=o;k<o+NV*2;k+=2){const a=base[k],b=base[k+1];base[k]=x+c*a-n*b;base[k+1]=y+n*a+c*b}
+    // broad normals, so that a push carries lips and corners along whole instead of bending them
+    const face=i===K||i===R?clamp(w[i][0]+w[i][1],0,1):0;
+    for(const[u,m]of loops(i)){const e=o+2*u,R=(m>NP?20+30*face:6)*FINE|0;for(let j=0;j<m;j++){const a=e+2*((j+R)%m),b=e+2*((j-R+m)%m),tx=base[a]-base[b],ty=base[a+1]-base[b+1],l=Math.hypot(tx,ty)||1;nrm[e+2*j]=ty/l;nrm[e+2*j+1]=-tx/l}}}}
+// an area can never be pushed through itself or through its neighbour: how far an edge may go depends on how much room there is
+const limI=new Float32Array(NA*NV).fill(60),limO=new Float32Array(NA*NV).fill(60),mov=new Float32Array(NA*NV),side=new Int8Array(NA*NV*2).fill(-1);
+function room(x,y,dx,dy,max,wall){const own=grid0[clamp((y+dy*8)/VH*GY|0,0,GY-1)*GX+clamp((x+dx*8)/VW*GX|0,0,GX-1)];let d=16;
+  for(;d<max;d+=8){const a=(x+dx*d)/VW*GX,b=(y+dy*d)/VH*GY;if(a<0||b<0||a>=GX||b>=GY)return wall?d:max;if(grid0[(b|0)*GX+(a|0)]!==own)break}return d}
+function place(){for(let k=NV;k<NA*NV;k++){const v=off[k],L=v<0?limI[k]:limO[k],d=mov[k]=L*Math.tanh(v/L);pts[2*k]=base[2*k]+nrm[2*k]*d;pts[2*k+1]=base[2*k+1]+nrm[2*k+1]*d}
+  for(let i=C;i<NA;i++){const z=smooth((w[i][4]-.5)*2.2);if(z>0){const o=i*NV,a=2*(o+NP-1),b=2*o;for(let j=0;j<NP;j++){const t=j/(NP-1),k=2*(o+NP+j);pts[k]=mix(pts[k],mix(pts[a],pts[b],t),z);pts[k+1]=mix(pts[k+1],mix(pts[a+1],pts[b+1],t),z)}}}} // a column stands on a straight cut
+function blur(a,o,R,n){for(let pass=0;pass<3;pass++){let s=0;for(let j=-R;j<=R;j++)s+=a[o+(j+n)%n];for(let j=0;j<n;j++){tmp[j]=s/(2*R+1);s+=a[o+(j+R+1)%n]-a[o+(j-R+n)%n]}for(let j=0;j<n;j++)a[o+j]=tmp[j]}}
+
+const PUSH=4900,STIFF=46,DRAG=9.4;
+function step(dt){time+=dt;
+  // who has the attention
+  const f=hold>=0?hold:focus>=0?focus:idle.a,amt=hold>=0?1.8:focus>=0?1:.6;
+  for(let j=0;j<NA;j++){fov[j]+=(((j===f?amt:0)-foc[j])*30-fov[j]*9.5)*dt;foc[j]+=fov[j]*dt;shock[j]*=Math.exp(-dt*9)}
+  const hx=ptr.on?clamp(ptr.x/VW-.5,-.5,.5):0,hy=ptr.on?clamp(ptr.y/VH-.5,-.5,.5):0;
+  for(const[k,h]of[[0,hx],[1,hy]]){headV[k]+=((h-head[k])*14-headV[k]*7)*dt;head[k]+=headV[k]*dt}
+  // each area follows the ones it is tied to; only the one that was asked for goes by itself
+  let quiet=0;const lead=OWN[sec],done=smooth((w[OWN[sec]][sec]-.35)/.5),T=step.t||=Array.from({length:NA},()=>new Float64Array(5));
+  for(let i=0;i<NA;i++){const own=i===lead?1:.26+.74*done,t=T[i];t.fill(0);t[sec]=own;if(own<1)for(let j=0;j<NA;j++){const a=(1-own)*ATT[i][j];if(a)for(let s=0;s<5;s++)t[s]+=a*w[j][s]}}
+  // what is tied to it also tips and shifts, bodily, towards the view it would open
+  for(let i=1;i<NA;i++){let x=0,y=0,t=0;for(let j=0;j<NA;j++){const v=LEANS[j],l=LEAN[sec]*Math.min(1.7,foc[j])*Math.abs(TIE[j][i])*(1-w[OWN[v]][v]);if(l&&v!==sec){const a=POSE[v][i],b=POSE[sec][i];x+=l*clamp(a.x-b.x,-500,500);y+=l*clamp(a.y-b.y,-300,300);t+=l*(a.t-b.t)}}
+    lean[3*i]=x*done;lean[3*i+1]=y*done;lean[3*i+2]=t*done}
+  for(let i=0;i<NA;i++){const m=MASS[i],a=17/m,b=6.8/Math.sqrt(m);for(let s=0;s<5;s++){wv[i][s]+=((T[i][s]-w[i][s])*a-wv[i][s]*b)*dt;w[i][s]+=wv[i][s]*dt;quiet=Math.max(quiet,Math.abs(wv[i][s])*3)}}
+  rest();survey(base,grid0,share0);place();survey(pts,grid,share);
+  // the page has a fixed size: raise one share and the others have to come down
+  let sum=0;for(let i=0;i<NA;i++){let e=0;for(let j=0;j<NA;j++)e+=foc[j]*TIE[j][i];goal[i]=share0[i]*Math.exp(.85*e);sum+=goal[i]}
+  for(let i=0;i<NA;i++){goal[i]/=sum||1;let k=0;for(let j=0;j<NA;j++)k+=shock[j]*TIE[j][i];press[i]=clamp((goal[i]-share[i])/(.05+.5*share0[i]),-1,1)+k}
+  // every edge has an area on each side, and moves by the difference between them
+  const top=[60,60,50,56,44][sec]*(tall?.5:1),give=[.3,.26,.24,.19,.2][sec];
+  for(let i=1;i<NA;i++){const o=i*NV;
+    for(let j=0;j<NV;j++){const k=o+j,x=pts[2*k],y=pts[2*k+1],nx=nrm[2*k],ny=nrm[2*k+1];frc[k]=0;side[2*k]=side[2*k+1]=-1;limI[k]=limO[k]=top;
+      if(x<-500||y<-500||x>VW+500||y>VH+500)continue;const inn=owner(x-nx*9,y-ny*9),out=owner(x+nx*9,y+ny*9);
+      if(inn!==i&&inn>i||out>i){frc[k]=0;continue}frc[k]=press[i]-press[out===i?0:out];side[2*k]=i;side[2*k+1]=out;
+      const bx=base[2*k],by=base[2*k+1];limI[k]=Math.max(3,Math.min(top,give*room(bx,by,-nx,-ny,top*3.4)));limO[k]=Math.max(3,Math.min(top,give*room(bx,by,nx,ny,top*3.4,x>0&&x<VW&&y>0&&y<VH)))}
+    for(const[u,m]of loops(i)){blur(frc,o+u,(m>NP?20:26)*FINE|0,m);const e=i<=M?m>>2:8*FINE|0;blur(limI,o+u,e,m);blur(limO,o+u,e,m)}if(i<=M){let r=0;for(let j=0;j<NP;j+=5)r=Math.max(r,Math.hypot(base[2*(o+j)]-base[2*o],base[2*(o+j)+1]-base[2*o+1]));const z=smooth((r-20)/60)*.6;for(let j=o;j<o+NP;j++){frc[j]*=z;if(z===0)off[j]*=.8}}const S=PUSH*(tall?.42:1);
+    for(let k=o;k<o+NV;k++){vel[k]+=(frc[k]*S-off[k]*STIFF-vel[k]*DRAG)*dt;off[k]+=vel[k]*dt;const v=Math.abs(vel[k]);if(v>quiet*40)quiet=v/40}}
+  quiet=Math.max(quiet,Math.abs(headV[0])*3,Math.abs(headV[1])*3);for(let j=0;j<NA;j++)quiet=Math.max(quiet,Math.abs(fov[j]),shock[j]);
+  if(quiet>.02)awake=.4;else awake-=dt;
+}
+/* ---------- words: each belongs to an area and goes where it goes ---------- */
+const metric={};function widthOf(t,font){const k=font+t;if(!metric[k]){g.save();g.setTransform(1,0,0,1,0,0);g.font=font;metric[k]=g.measureText(t).width/100;g.restore()}return metric[k]}
+const PF='100px "Poiret One"',JF='500 100px Jost';
+// a title arrives last and leaves first, so two titles never fight for the same place
+const late=(k,q)=>{const m=clamp(k[q],0,1),e=m>=1?k[q]:Math.pow(m,2.4),r=m<.999?(1-e)/(1-m):1;return[...k].map((v,s)=>s===q?e:v*r)};
+function wordAt(q,i){let x=0,y=0,z=0,a=0;const k=late(w[i],q);for(let s=0;s<5;s++){const v=WD[s][q],d=(q==='name'||v[2]>60*(tall?1:1.5)?0:DEEP[s][i]*(tall?.4:1));x+=k[s]*(v[0]+d*head[0]);y+=k[s]*(v[1]+d*head[1]*.8);z+=k[s]*Math.log(v[2]);a+=k[s]*(v[3]||0)}
+  // the word you are pointing at holds still, so it can be pressed
+  const main=clamp(k[q],0,1),f=(1-main)*(1-clamp(foc[i],0,1)),t=lean[3*i+2],dx=x-ctr[2*i],dy=y-ctr[2*i+1];x+=f*(lean[3*i]-t*dy);y+=f*(lean[3*i+1]+t*dx);
+  // the edges round a word carry it along
+  let n=.03,ox=0,oy=0;for(let j=NV;j<NA*NV;j+=2)if(side[2*j]===i||side[2*j+1]===i){const d2=(pts[2*j]-x-(tall?26:50))**2+(pts[2*j+1]-y+12)**2,m=Math.exp(-d2/(tall?3000:11000));n+=m;ox+=m*nrm[2*j]*mov[j];oy+=m*nrm[2*j+1]*mov[j]}
+  return[x+f*ox/n,Math.min(y+f*oy/n,mix(VH-(tall?16:26),1e4,main)),Math.exp(z),a]}
+let TX=[];
+function words(){TX=[];const n=[0,0,0,0,0,0];{const k=late(w[Y],0);let z=0;for(let s=0;s<5;s++){const v=WD[s].name;n[0]+=k[s]*v[0];n[1]+=k[s]*v[1];n[3]+=k[s]*v[3];n[4]+=k[s]*v[4];z+=k[s]*Math.log(v[2])}n[2]=Math.exp(z)}
+  TX.push({t:'Francisco',x:n[0],y:n[1],z:n[2],a:0,p:1},{t:'Ramirez',x:n[3],y:n[4],z:n[2],a:0,p:1});
+  for(let q=1;q<5;q++){const i=OWN[q],[x,y,z,a]=wordAt(q,i),wd=widthOf(WORD[q],PF),main=clamp(late(w[i],q)[q],0,1);let e=0;for(let j=0;j<NA;j++)e+=foc[j]*TIE[j][i];
+    const k=1+clamp(e,-.8,1.4)*.13*(1-main),c=wd*z*(1-k)/2;TX.push({t:WORD[q],x:x+Math.cos(a)*c,y:y+Math.sin(a)*c+z*(k-1)*.3,z:z*k,a,p:1,u:(1-smooth(main*1.6)),on:focus===i||hold===i,q})}
+  for(let s=0;s<5;s++){const r=smooth((w[OWN[s]][s]-.86)/.12);if(r>0){const v=WD[s].line;TX.push({t:LINE[s],x:v[0],y:v[1],z:Math.max(v[2],14.5/U),a:0,p:0,r,s})}}}
+function write(col){g.fillStyle=g.strokeStyle=col;g.lineJoin='round';
+  for(const o of TX){g.save();g.translate(o.x,o.y);if(o.a)g.rotate(o.a);const k=o.z/100;
+    if(o.r<1){g.beginPath();g.rect(-4,-o.z*1.2,widthOf(o.t,JF)*o.z*o.r+4,o.z*1.8);g.clip()}
+    if(o.u>.01){const l=widthOf(o.t,PF)*o.z,h=Math.max(2,o.z*(o.on?.1:.045));g.fillRect(0,o.z*(o.t==='Projects'||o.t==='Expertise'?.26:.17),l*o.u,h)}
+    g.scale(k,k);g.font=o.p?PF:JF;g.fillText(o.t,0,0);if(o.p){g.lineWidth=1.5+60/o.z;g.strokeText(o.t,0,0)}g.restore()}}
+function trace(i){g.beginPath();for(const[u,m]of LP[i]){const o=(i*NV+u)*2;if(i<=M&&!u&&Math.abs(pts[o+1]-pts[o+NP+1])<5)continue;g.moveTo(pts[o],pts[o+1]);for(let j=2;j<m*2;j+=2)g.lineTo(pts[o+j],pts[o+j+1]);g.closePath()}}
+function draw(){g.setTransform(DPR*U,0,0,DPR*U,0,0);g.fillStyle=YEL;g.fillRect(0,0,VW,VH);words();
+  for(let i=1;i<K;i++){trace(i);g.fillStyle=COL[i];g.fill()}
+  write(INK);trace(K);g.fillStyle=INK;g.fill();g.save();g.clip();write(CREAM);g.restore();lay()}
+/* the real links and headings follow the painted words */
+function put(e,x,y,wd,z,a,pad){const s=e.style,k=U,h=Math.max(44,z*k*1.35),b=[x*k-pad,y*k-z*k*.36-h/2,wd*k+2*pad,h].map(Math.round),key=b.join()+(a||0).toFixed(3);if(e._k===key)return;e._k=key;
+  s.transform=a?`rotate(${a.toFixed(4)}rad)`:'';s.transformOrigin=`${pad}px ${h/2+z*k*.36}px`;s.left=b[0]+'px';s.top=b[1]+'px';s.width=b[2]+'px';s.height=b[3]+'px'}
+function lay(){const[a,b]=TX,r=Math.max(a.x+widthOf(a.t,PF)*a.z,b.x+widthOf(b.t,PF)*b.z),top=(a.y+b.y)/2;put(nameEl,a.x,top,r-a.x,Math.max(a.z,(b.y-a.y)*.95+a.z*.9),0,8);
+  for(const o of TX){if(o.q)put(o.q===sec?titleEl:links[o.q-1],o.x,o.y,widthOf(o.t,PF)*o.z,o.z,o.a,o.q===sec?0:16);else if(o.s!=null)put(o.s?lineEl:roleEl,o.x,o.y,widthOf(o.t,JF)*o.z,o.z,0,0)}}
+
+/* ---------- going places ---------- */
+function snap(){for(let i=0;i<NA;i++){w[i].fill(0);w[i][sec]=1;wv[i].fill(0)}lean.fill(0);off.fill(0);vel.fill(0);shock.fill(0);foc.fill(0);fov.fill(0);head=[0,0];headV=[0,0];rest();place();survey(pts,grid,share);share0.set(share);awake=.1}
+const hashSec=()=>Math.max(0,SEC.indexOf(location.hash.slice(1).toLowerCase()));
+function semantics(){document.title=sec?WORD[sec]+' · Francisco Ramirez':'Francisco Ramirez';titleEl.hidden=lineEl.hidden=!sec;roleEl.hidden=!!sec;titleEl.textContent=sec?WORD[sec]:'';lineEl.textContent=LINE[sec];
+  nameEl.setAttribute('aria-label',sec?'Francisco Ramirez, back to the start':'Francisco Ramirez');links.forEach((a,i)=>{a.hidden=i+1===sec});for(const e of[nameEl,titleEl,lineEl,roleEl,...links])e._k=''}
+function go(n,first){if(n===sec&&!first)return;from=sec;sec=n;focus=-1;hold=-1;idle.a=-1;idle.next=time+9;semantics();
+  if(!first)(sec?nameEl:links[from-1]||nameEl).focus({preventScroll:true});
+  if(first||calm.matches)snap();else{shock[OWN[sec]]=Math.max(shock[OWN[sec]],.9);awake=2}}
+addEventListener('hashchange',()=>go(hashSec()));
+addEventListener('keydown',e=>{if(e.key==='Escape'&&sec)location.hash=''});
+const at=e=>{ptr.x=e.clientX/U;ptr.y=e.clientY/U;ptr.on=true;ptr.t=time;const l=links.indexOf(e.target.closest?.('a'));focus=l>=0?OWN[l+1]:owner(ptr.x,ptr.y);awake=Math.max(awake,.4)};
+const live=()=>ready&&!calm.matches;
+addEventListener('pointermove',e=>{if(live())at(e)});
+addEventListener('pointerdown',e=>{if(!live())return;at(e);hold=focus;shock[hold]=1.5;awake=2});
+const up=e=>{if(!live())return;if(hold>=0){hold=-1;awake=2}if(e.type==='pointercancel'||e.pointerType==='touch'){focus=-1;ptr.on=false}ptr.t=time};
+addEventListener('pointerup',up);addEventListener('pointercancel',up);
+document.documentElement.addEventListener('pointerleave',()=>{if(live()){focus=-1;ptr.on=false;ptr.t=time;awake=2}});
+links.forEach((a,i)=>{a.addEventListener('focus',()=>{if(live()&&a.matches(':focus-visible')){focus=OWN[i+1];awake=2}});a.addEventListener('blur',()=>{if(live()&&!ptr.on){focus=-1;awake=2}})});
+addEventListener('resize',()=>{if(resize()){if(ready){rest();place();survey(pts,grid,share);draw()}else start()}});
+calm.addEventListener('change',()=>{if(ready)snap()});
+let last=0,acc=0;
+function frame(t){requestAnimationFrame(frame);if(document.hidden||!ready){last=t;return}const d=Math.min(.1,(t-last)/1000||0);last=t;
+  if(calm.matches){if(awake>0){draw();awake=0}return}
+  // left alone, the attention wanders once in a while, then everything comes to rest again
+  if(focus<0&&hold<0){if(idle.a>=0&&time>idle.until){idle.a=-1;idle.next=time+(sec?14:4.5)+rnd()*3;awake=1}else if(idle.a<0&&time>idle.next){idle.a=1+(rnd()*7|0);idle.until=time+2.6;awake=1}}else{idle.a=-1;idle.next=time+4}
+  if(awake<=0){time+=d;return}
+  acc=Math.min(acc+d,.07);let n=0;while(acc>=1/60&&n++<4){step(1/60);acc-=1/60}if(n)draw()}
+function start(){if(ready||!resize())return;sec=hashSec();semantics();snap();draw();ready=true;awake=1;titleEl.textContent=WORD[sec]}
+window.study={state(){let bad=0;for(const a of[pts,off,vel])for(let i=NV*2;i<a.length;i++)if(!Number.isFinite(a[i]))bad++;for(const a of w)for(const v of a)if(!Number.isFinite(v))bad++;let far=0;for(let i=0;i<NA;i++)far=Math.max(far,1-w[i][sec]);
+  return{section:SEC[sec],travelling:far>.02&&foc.every(v=>v<.05)||far>.2,bad,asleep:awake<=0,focus,share:[...share].map(v=>+v.toFixed(3)),total:+share.reduce((a,b)=>a+b).toFixed(6),push:+off.reduce((a,b)=>Math.max(a,Math.abs(b)),0).toFixed(1)}},w,off,step};
+Promise.all([document.fonts.load('20px "Poiret One"'),document.fonts.load('500 20px Jost')]).catch(()=>{}).then(()=>{start();requestAnimationFrame(frame)});
+</script>
+</body>
+</html>

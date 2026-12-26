@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Francisco Ramirez</title>
+<link rel="icon" href="data:,">
+<style>
+@font-face { font-family: "Poiret One"; font-display: block;
+  src: url("../../fonts/Archivo,Jost,Poiret_One/Poiret_One/PoiretOne-Regular.ttf") format("truetype"); }
+@font-face { font-family: "Jost"; font-weight: 100 900; font-display: block;
+  src: url("../../fonts/Archivo,Jost,Poiret_One/Jost/Jost-VariableFont_wght.ttf") format("truetype"); }
+:root { --ink: #131210; --cream: #f1ebdd; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+body { background: #27b4e6; color: var(--ink); font-family: Jost, sans-serif;
+  touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#grain { pointer-events: none; }
+#words { position: fixed; left: max(5.2vw, 22px); top: max(6.5vh, 26px); pointer-events: none; }
+h1 { margin: 0 0 0 -.04em; font: 400 clamp(58px, min(8.6vw, 15vh), 176px)/.92 "Poiret One", Jost, sans-serif;
+  letter-spacing: -.015em; -webkit-text-stroke: .012em var(--ink); }
+h1 span { display: block; width: max-content; }
+#words p { margin: 1.1em 0 0; font-size: clamp(17px, 1.45vw, 26px); font-weight: 500; }
+nav { display: flex; gap: clamp(16px, 2vw, 30px); margin-top: .35em; width: max-content; }
+nav a { pointer-events: auto; color: inherit; font-size: clamp(18px, 1.7vw, 30px); font-weight: 500; position: relative;
+  padding: 10px 0 34px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .28em; }
+nav a::after { content: ""; position: absolute; left: 0; bottom: 8px; width: 100%; height: 11px;
+  background: var(--ink); border: 2px solid var(--ink); transform: scaleX(.16); transform-origin: 0 50%; transition: transform .5s cubic-bezier(.2,.8,.2,1); }
+nav a[aria-current] { text-decoration-thickness: 4px; }
+nav a[aria-current]::after { transform: none; }
+nav a.stir::after { transform: scaleX(.4); }
+nav a[aria-current].stir::after { transform: none; }
+@media (prefers-reduced-motion: reduce) { nav a::after { transition: none; } }
+@media (hover: hover) { nav a:hover { text-decoration-thickness: 3px; } }
+a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+#tune { position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom));
+  background: var(--cream); border: 2px solid var(--ink); font-size: 14px; font-weight: 500; touch-action: auto; }
+#tune summary { list-style: none; cursor: pointer; padding: 8px 14px; }
+#tune summary::-webkit-details-marker { display: none; }
+#tune form { padding: 2px 14px 14px; width: 232px; }
+#tune label { display: block; margin-top: 8px; }
+#tune input { display: block; width: 100%; margin: 4px 0 0; accent-color: var(--ink); touch-action: none; }
+#tune button { font: inherit; color: var(--cream); background: var(--ink); border: 0; padding: 7px 11px; margin: 14px 6px 0 0; cursor: pointer; }
+</style>
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+<canvas id="grain" aria-hidden="true"></canvas>
+<main id="words">
+  <h1><span>Francisco </span><span>Ramirez</span></h1>
+  <p>AI engineer · Omaha, NE</p>
+  <nav aria-label="Main"><a href="#" aria-current="true">About</a><a href="#">Expertise</a><a href="#">Skills</a><a href="#">Projects</a></nav>
+</main>
+<details id="tune"><summary>Tuning</summary>
+  <form>
+    <label>How fast cloud gathers<input type="range" name="gather" min="0" max="2" step="0.01"></label>
+    <label>Weight of the rain<input type="range" name="rain" min="0" max="2" step="0.01"></label>
+    <label>Speed of the water<input type="range" name="flow" min="0.2" max="2" step="0.01"></label>
+    <label>How long green lasts<input type="range" name="green" min="0.2" max="3" step="0.01"></label>
+    <label>Wind<input type="range" name="wind" min="0" max="2.5" step="0.01"></label>
+    <button type="button" id="reset">Reset</button><button type="button" id="copy">Copy settings</button>
+  </form>
+</details>
+<script>
+'use strict';
+const DEFAULTS = { gather: 1, rain: 1, flow: 1, green: 1, wind: 1 };
+const SEED = 4;
+const set = { ...DEFAULTS };
+const $ = s => document.querySelector(s);
+const cv = $('#scene'), g = cv.getContext('2d');
+const links = [...document.querySelectorAll('nav a')];
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const DT = 1 / 60;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
+const INK = '#131210', CREAM = '#f1ebdd', RED = '#d9442b', MAG = '#e83a8c', YEL = '#f4d20c',
+      BLUE = '#1d8fd6', SKY = '#27b4e6', GREEN = '#8dc63f', ORG = '#f08a24';
+function rng(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+/* ---------- the land: raised, and cut by its own rivers, before anyone arrives ---------- */
+const NX = 248, NZ = 176, N = NX * NZ;       // cells, from the near edge to the far one
+const land = carve();
+function carve() {
+  const r = rng(SEED), SLOPE = 1, CUT = .26;  // the steepest a hillside can stand, and how hard water cuts
+  let nx = NX / 2, nz = NZ / 2, size = 2, h = new Float64Array(nx * nz), rec, area, ord;
+  const trunk = z => .52 + .1 * Math.sin(z * 9 + 1.2) * (.5 + .6 * z);
+  for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) h[z * nx + x] = Math.abs(x / nx - trunk(z / nz)) * nx * size * .35 + z * size * .12 + r() * 3;
+  const run = (times, dt, slope) => {
+    const n = nx * nz, dist = new Float64Array(n), first = new Int32Array(n), next = new Int32Array(n);
+    rec = new Int32Array(n); area = new Float64Array(n); ord = new Int32Array(n);
+    const mouth = Math.round(trunk(0) * nx), out = i => i >= mouth - 1 && i <= mouth + 1;
+    for (let it = 0; it < times; it++) {
+      first.fill(-1); let m = 0;
+      for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) {     // every place drains to its steepest neighbour
+        const i = z * nx + x; let b = 0, to = i, bd = 1;
+        if (!out(i)) for (let dz = -1; dz < 2; dz++) for (let dx = -1; dx < 2; dx++) {
+          const X = x + dx, Z = z + dz; if (!dx && !dz || X < 0 || Z < 0 || X >= nx || Z >= nz) continue;
+          const d = (dx && dz ? 1.41421 : 1) * size, s = (h[i] - h[Z * nx + X]) / d; if (s > b) { b = s; to = Z * nx + X; bd = d; }
+        }
+        rec[i] = to; dist[i] = bd; if (to !== i) { next[i] = first[to]; first[to] = i; } else ord[m++] = i;
+      }
+      for (let q = 0; q < m; q++) for (let d = first[ord[q]]; d >= 0; d = next[d]) ord[m++] = d;   // from the river mouth upward
+      area.fill(size * size); for (let q = n - 1; q >= 0; q--) { const i = ord[q]; if (rec[i] !== i) area[rec[i]] += area[i]; }
+      for (let q = 0; q < n; q++) {
+        const i = ord[q], j = rec[i], up = 1.6 * dt * (.7 + 1 * (i % nx) / nx + .5 * i / n);
+        if (out(i)) { h[i] = 0; continue; } if (j === i) { h[i] += up; continue; }
+        const f = CUT * Math.sqrt(area[i]) * dt / dist[i]; h[i] = Math.min((h[i] + up + f * h[j]) / (1 + f), h[j] + slope * dist[i]);
+      }
+    }
+  };
+  run(70, 1, SLOPE);
+  const H = new Float64Array(N);
+  for (let z = 0; z < NZ; z++) for (let x = 0; x < NX; x++) {
+    const X = Math.min(x / 2, nx - 1.001), Z = Math.min(z / 2, nz - 1.001), i = X | 0, j = Z | 0, u = X - i, v = Z - j, a = j * nx + i;
+    H[z * NX + x] = (h[a] * (1 - u) + h[a + 1] * u) * (1 - v) + (h[a + nx] * (1 - u) + h[a + nx + 1] * u) * v + r() * .8;
+  }
+  h = H; nx = NX; nz = NZ; size = 1; run(14, .5, SLOPE + .06); breach(h, Math.round(trunk(0) * NX)); run(1, 0, 9);
+  for (let k = 0; k < 6; k++) {        // crests weather round, ravines stay sharp
+    const o = h.slice(); for (let z = 1; z < NZ - 1; z++) for (let x = 1; x < NX - 1; x++) { const i = z * NX + x, m = (o[i - 1] + o[i + 1] + o[i - NX] + o[i + NX]) / 4; h[i] = m < o[i] ? o[i] * .4 + m * .6 : o[i] * .9 + m * .1; }
+  }
+  let gx = new Float32Array(N), gz = new Float32Array(N);
+  for (let z = 0; z < NZ; z++) for (let x = 0; x < NX; x++) { const i = z * NX + x; gx[i] = (h[z * NX + Math.min(NX - 1, x + 1)] - h[z * NX + Math.max(0, x - 1)]) / 2; gz[i] = (h[Math.min(NZ - 1, z + 1) * NX + x] - h[Math.max(0, z - 1) * NX + x]) / 2; }
+  const blur = F => { const o = F.slice(); for (let z = 1; z < NZ - 1; z++) for (let x = 1; x < NX - 1; x++) { const i = z * NX + x; F[i] = o[i] * .4 + (o[i - 1] + o[i + 1] + o[i - NX] + o[i + NX]) * .15; } };
+  blur(gx); blur(gz);
+  // which catchment each place belongs to: colour changes only where water parts
+  const BIG = 2600, zone = new Uint8Array(N), name = new Int32Array(N).fill(-1), sums = new Map();
+  for (const i of ord) { if (area[i] > BIG || rec[i] === i) continue; name[i] = name[rec[i]] < 0 ? i : name[rec[i]]; const s = sums.get(name[i]) || [0, 0]; s[0] += i / NX; s[1]++; sums.set(name[i], s); }
+  for (const i of ord) { const s = sums.get(name[i]), z = s ? s[0] / s[1] : i / NX; zone[i] = z > 128 ? 0 : z > 72 ? 1 : 2; }
+  return { h, rec: Int32Array.from(rec), area: Float32Array.from(area), ord: Int32Array.from(ord), gx, gz, zone };
+}
+function breach(h, mouth) {            // no valley without a way out: water that would be shut in cuts a gorge to lower ground
+  const heap = [mouth], from = new Int32Array(N).fill(-1), less = (a, b) => h[a] < h[b]; from[mouth] = mouth;
+  const push = i => { let c = heap.push(i) - 1; while (c) { const p = c - 1 >> 1; if (!less(heap[c], heap[p])) break; [heap[c], heap[p]] = [heap[p], heap[c]]; c = p; } };
+  const pop = () => { const t = heap[0], e = heap.pop(); if (heap.length) { heap[0] = e; let p = 0; for (;;) { let c = 2 * p + 1; if (c >= heap.length) break; if (c + 1 < heap.length && less(heap[c + 1], heap[c])) c++; if (!less(heap[c], heap[p])) break; [heap[c], heap[p]] = [heap[p], heap[c]]; p = c; } } return t; };
+  while (heap.length) {
+    const i = pop(), x = i % NX, z = i / NX | 0;
+    for (let dz = -1; dz < 2; dz++) for (let dx = -1; dx < 2; dx++) {
+      const X = x + dx, Z = z + dz, j = Z * NX + X; if (X < 0 || Z < 0 || X >= NX || Z >= NZ || from[j] >= 0) continue; from[j] = i; push(j);
+      let low = h[j], k = i; while (k !== mouth && h[k] >= low) { low -= 1e-3; h[k] = low; k = from[k]; }
+    }
+  }
+}
+const at2 = (F, x, z) => { x = clamp(x, 0, NX - 1.001); z = clamp(z, 0, NZ - 1.001); const i = x | 0, j = z | 0, u = x - i, v = z - j, a = j * NX + i;
+  return (F[a] * (1 - u) + F[a + 1] * u) * (1 - v) + (F[a + NX] * (1 - u) + F[a + NX + 1] * u) * v; };
+
+/* ---------- seasons ---------- */
+//  damp   the wetness the ground settles to      keep  how much of the draining ravines hold on to it
+//  wind, low (how far the cloud sinks), full (size of cloud), wet (how fast it fills), pour (rain without being asked)   seep  water from the ground
+const SEASONS = [
+  { damp: .04, keep: .62, wind: 3,  low: 0,   full: 1,    wet: .5, pour: 0,   seep: .05 },
+  { damp: .8,  keep: .5,  wind: 5,  low: .25, full: 1.25, wet: 1,  pour: .5,  seep: .16 },
+  { damp: .5,  keep: .6,  wind: 26, low: .1,  full: 1.05, wet: .8, pour: .22, seep: .10 },
+  { damp: .3,  keep: .9,  wind: 1,  low: 1,   full: .95,  wet: .5, pour: 0,   seep: .05 },
+];
+// land: by distance, far first; each [dry lit, dry shade, turning lit, turning shade, green lit, green shade]
+const COVERS = [
+  { sky: SKY,  sun: YEL, rings: [CREAM, SKY, CREAM], cloud: CREAM, under: MAG, rain: INK, river: SKY,
+    land: [[MAG, BLUE, YEL, BLUE, GREEN, BLUE], [ORG, RED, YEL, BLUE, GREEN, BLUE], [YEL, RED, GREEN, RED, GREEN, BLUE]] },
+  { sky: CREAM, sun: ORG, rings: [YEL, CREAM, YEL], cloud: SKY, under: BLUE, rain: INK, river: CREAM,
+    land: [[SKY, BLUE, YEL, BLUE, GREEN, BLUE], [YEL, BLUE, YEL, BLUE, GREEN, BLUE], [YEL, BLUE, YEL, INK, GREEN, INK]] },
+  { sky: MAG, sun: YEL, rings: [ORG, MAG, ORG], cloud: CREAM, under: BLUE, rain: CREAM, river: CREAM,
+    land: [[SKY, BLUE, SKY, BLUE, SKY, BLUE], [RED, BLUE, ORG, BLUE, GREEN, BLUE], [RED, INK, ORG, INK, GREEN, INK]] },
+  { sky: YEL,  sun: RED, rings: [ORG, YEL, ORG], cloud: CREAM, under: SKY, rain: INK, river: SKY,
+    land: [[ORG, MAG, GREEN, MAG, GREEN, BLUE], [ORG, MAG, GREEN, MAG, GREEN, BLUE], [MAG, INK, ORG, INK, GREEN, INK]] },
+];
+const abgr = s => { const n = parseInt(s.slice(1), 16); return (255 << 24 | (n & 255) << 16 | (n >> 8 & 255) << 8 | n >> 16) >>> 0; };
+// a painted dot: ground colour by level of green, shade, then ink marks
+const TINT = COVERS.map(c => { const t = new Uint32Array(3 * 3 * 4); c.land.forEach((l, z) => { for (let q = 0; q < 3; q++) { t[(z * 3 + q) * 4] = abgr(l[q * 2]); t[(z * 3 + q) * 4 + 1] = abgr(l[q * 2 + 1]); t[(z * 3 + q) * 4 + 2] = t[(z * 3 + q) * 4 + 3] = abgr(INK); } }); return t; });
+const INK32 = abgr(INK), CREAM32 = abgr(CREAM);
+
+let W, H, S, dpr, tall, box, cam, pic, puffs, drops, rnd, front, under = 0, want = 0, lastFront = -9, clock = 0, calm = false, spill = 0, fell = 0, soaked = 0, foam;
+const law = {}; for (const k in SEASONS[0]) law[k] = SEASONS[0][k];
+const wet = new Float32Array(N), moist = new Float32Array(N), green = new Float32Array(N), climate = new Float32Array(N);
+const ptr = { on: false, x: 0, y: 0, px: 0, py: 0, speed: 0, still: 0, down: false, z: 60, wx: 120, burst: 0, away: 0, spot: 0 };
+const SPOTS = [[.62, .72], [.8, .66], [.42, .82], [.9, .78], [.24, .74]];   // where showers wander when nobody is here
+const damp = (i, s) => clamp(s.damp + s.keep * smooth(18, 260, land.area[i]), 0, 1);
+
+/* ---------- where things are on the page ---------- */
+const sx = (x, z) => W / 2 + (x - cam.x) * cam.f / (z - cam.z), sy = (y, z) => cam.y - (y - cam.h) * cam.f / (z - cam.z), scale = z => cam.f / (z - cam.z);
+function look() {                      // stand where the ridges stack up, and keep the near sky free for the words
+  cam = tall ? { x: NX * .5, z: -80, h: 118, f: H * .9, y: H * .3 } : { x: NX * .5, z: -80, h: 118, f: Math.max(W * 1, H * 1.05), y: H * .2 };
+  let need = -1e9;
+  for (let c = 0; c < W; c += 6) { const t = (c - W / 2) / cam.f, under = c < box.x + 14; let top = 1e9;
+    for (let z = 20; z < NZ - 1; z += 2) { const d = z - cam.z, x = cam.x + d * t; if (x >= 0 && x < NX) top = Math.min(top, sy(at2(land.h, x, z), z)); }
+    need = Math.max(need, (under ? box.y + (tall ? H * .1 : 26 * S) : H * .23) - top); }
+  cam.y += need;
+}
+function survey() {                    // what can be seen from there, dot by dot
+  const q = Math.min(dpr, Math.sqrt(1.75e6 / (W * H))), w = Math.round(W * q), h = Math.round(H * q), D = new Float32Array(w * h).fill(1e9), PX = new Float32Array(w * h), PZ = new Float32Array(w * h);
+  const tops = [0, 45, 90].map(() => new Float32Array(w).fill(H + 50)), cut = [45, 90, NZ];
+  for (let c = 0; c < w; c++) {
+    const t = ((c + .5) / q - W / 2) / cam.f; let top = h, pz = 0;
+    for (let z = 0; z < NZ - 1; z += z < 40 ? .2 : .35) {
+      const d = z - cam.z, x = clamp(cam.x + d * t, 0, NX - 1), y = Math.max(0, Math.ceil(sy(at2(land.h, x, z), z) * q));
+      if (y < top) { for (let r = y; r < top; r++) { const i = r * w + c, k = (r - y) / (top - y), zz = z + (pz - z) * k * (z - pz < 1 ? 1 : 0); D[i] = zz - cam.z; PZ[i] = zz; PX[i] = clamp(cam.x + (zz - cam.z) * t, 0, NX - 1); } top = y; for (let b = 0; b < 3; b++) if (z < cut[b]) tops[b][c] = y / q; }
+      pz = z;
+    }
+  }
+  let n = 0; for (let i = 0; i < w * h; i++) if (D[i] < 1e8) n++;
+  const p = pic = { q, w, h, n, dot: new Uint32Array(n), cell: new Uint16Array(n), zone: new Uint8Array(n), fu: new Uint8Array(n), fv: new Uint8Array(n), kind: new Uint8Array(n), crown: new Uint8Array(n), at: 0, tops, PX, PZ, D };
+  const e = Math.max(1, 2.1 * S * q), near = [[e, 0], [-e, 0], [0, -e], [.7 * e, -.7 * e], [-.7 * e, -.7 * e], [2 * e, 0], [-2 * e, 0], [0, -2 * e], [1.4 * e, -1.4 * e], [-1.4 * e, -1.4 * e]].map(([a, b]) => [Math.round(a), Math.round(b)]);
+  const r = rng(7); let k = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x; if (D[i] > 1e8) continue;
+    const X = Math.min(PX[i], NX - 1.01), Z = Math.min(PZ[i], NZ - 1.01), cx = X | 0, cz = Z | 0, a = at2(land.gx, X, Z), b = at2(land.gz, X, Z), l = (-a * .95 - b * .12 + .3) / Math.sqrt(1 + a * a + b * b);
+    let line = 0; const thick = D[i] < 150 ? 10 : 5;
+    for (let j = 0; j < thick; j++) { const u = x + near[j][0], v = y + near[j][1]; if (u >= 0 && u < w && v >= 0 && D[v * w + u] > D[i] + 5) { line = 1; break; } }
+    p.dot[k] = i; const c0 = p.cell[k] = cz * NX + cx;
+    { const u = X - cx, v = Z - cz, s = [0, 0, 0], q = land.zone; s[q[c0]] += (1 - u) * (1 - v); s[q[c0 + 1]] += u * (1 - v); s[q[c0 + NX]] += (1 - u) * v; s[q[c0 + NX + 1]] += u * v; p.zone[k] = s[0] >= s[1] && s[0] >= s[2] ? 0 : s[1] >= s[2] ? 1 : 2; } p.fu[k] = (X - cx) * 255; p.fv[k] = (Z - cz) * 255;
+    const s = r(), fade = Math.pow(clamp((l + .25) / 1.1, 0, 1), 1);       // sprayed paint, thicker toward the shade line
+    const lit = l > .06, spray = lit ? s < .16 * Math.pow(1 - clamp((l - .06) / .5, 0, 1), 2) : s < .1 * Math.pow(clamp((l + .5) / .56, 0, 1), 2);
+    p.kind[k] = (line ? 8 : 0) | (spray ? 4 : 0) | (lit ? 0 : 1);
+    { // the canopy: crowns packed over the slope, seen as texture
+      const m = 1.15, gxi = X / m, gzi = Z / m; let d1 = 9; const ci = Math.floor(gxi), cj = Math.floor(gzi); let best = 0;
+      for (let dj = -1; dj < 2; dj++) for (let di = -1; di < 2; di++) { const ux = ci + di, uz = cj + dj, hsh = Math.sin(ux * 127.1 + uz * 311.7) * 43758.5453, f1 = hsh - Math.floor(hsh), f2 = (f1 * 57.3) % 1, dx = gxi - ux - f1, dz = gzi - uz - f2, dd = dx * dx + dz * dz; if (dd < d1) { d1 = dd; best = dz; } }
+      p.crown[k] = D[i] < 175 && d1 > .3 && best < 0 ? 1 : 0;
+    }
+    k++;
+  }
+  p.img = [0, 1].map(() => new ImageData(w, h)); p.px = p.img.map(m => new Uint32Array(m.data.buffer));
+  p.cv = [0, 1].map(() => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }); p.cx = p.cv.map(c => c.getContext('2d'));
+}
+function paint(slot, k, a, b) {        // land, in the colours of season k, dots a to b
+  const p = pic, T = TINT[k], out = p.px[slot], G = green; if (b <= a) return;
+  for (let i = a; i < b; i++) {
+    const kd = p.kind[i], c = p.cell[i]; if (kd & 8) { out[p.dot[i]] = INK32; continue; }
+    const u = p.fu[i] / 255, v = p.fv[i] / 255, e = (G[c] * (1 - u) + G[c + 1] * u) * (1 - v) + (G[c + NX] * (1 - u) + G[c + NX + 1] * u) * v;
+    const q = e < .36 ? 0 : e < .52 ? 1 : 2, ink = kd & 4 || q === 2 && p.crown[i] && !(kd & 1);
+    out[p.dot[i]] = T[(p.zone[i] * 3 + q) * 4 + (ink ? 2 : kd & 1)];
+  }
+  const y0 = p.dot[a] / p.w | 0, y1 = p.dot[b - 1] / p.w | 0; p.cx[slot].putImageData(p.img[slot], 0, 0, 0, y0, p.w, y1 - y0 + 1);
+}
+
+/* ---------- rivers ---------- */
+let rivers = [];
+function channels() {                  // the ravines, as threads from their heads to where they join
+  const { h, rec, area, ord } = land, used = new Uint8Array(N), A0 = 26; rivers = [];
+  for (let q = N - 1; q >= 0; q--) {
+    let i = ord[q]; if (area[i] < A0 || used[i]) continue; let head = true; // a head: nothing big enough above it
+    const line = []; while (true) { line.push(i); if (used[i]) break; used[i] = 1; if (rec[i] === i) break; i = rec[i]; }
+    if (line.length > 3) rivers.push(line);
+  }
+  rivers = rivers.map(cells => {
+    let pts = cells.map(i => [i % NX, i / NX | 0]);
+    for (let k = 0; k < 3; k++) pts = pts.map((p, i) => i && i < pts.length - 1 ? [(pts[i - 1][0] + 2 * p[0] + pts[i + 1][0]) / 4, (pts[i - 1][1] + 2 * p[1] + pts[i + 1][1]) / 4] : p);
+    const n = pts.length, R = { cells, n, x: new Float32Array(n), y: new Float32Array(n), s: new Float32Array(n), nx: new Float32Array(n), ny: new Float32Array(n), seen: new Uint8Array(n) };
+    pts.forEach(([x, z], i) => { const y = at2(h, x, z); R.x[i] = sx(x, z); R.y[i] = sy(y, z); R.s[i] = scale(z);
+      const c = Math.round(R.x[i] * pic.q), r = Math.round((R.y[i]) * pic.q) - 1; R.seen[i] = c >= 0 && r >= 0 && c < pic.w && r < pic.h && pic.D[r * pic.w + c] > z - cam.z - 3.5 ? 1 : R.y[i] > H && R.y[i] < H + 60 ? 1 : 0; });
+    for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = R.x[b] - R.x[a], dy = R.y[b] - R.y[a], l = Math.hypot(dx, dy) || 1; R.nx[i] = -dy / l; R.ny[i] = dx / l; }
+    return R;
+  }).filter(R => R.seen.some(v => v));
+}
+const girth = w => clamp((tall ? .62 : .8) * Math.pow(w, .42), 0, 4);  // half width of a stream, in cells
+function streams(C) {
+  const pass = (extra, col) => {
+    g.fillStyle = col; g.beginPath();
+    for (const R of rivers) {
+      let i = 0; while (i < R.n) {
+        while (i < R.n && !(R.seen[i] && wet[R.cells[i]] > .05)) i++;
+        let j = i; while (j < R.n && R.seen[j] && wet[R.cells[j]] > .05) j++;
+        if (j - i > 1) {
+          const wd = k => (k === i ? .2 : 1) * (girth((wet[R.cells[k]] + wet[R.cells[Math.max(i, k - 1)]] + wet[R.cells[Math.min(j - 1, k + 1)]]) / 3) * R.s[k]) + extra;
+          g.moveTo(R.x[i], R.y[i]); for (let k = i; k < j; k++) { const v = wd(k); g.lineTo(R.x[k] + R.nx[k] * v, R.y[k] + R.ny[k] * v * .8); }
+          for (let k = j - 1; k >= i; k--) { const v = wd(k); g.lineTo(R.x[k] - R.nx[k] * v, R.y[k] - R.ny[k] * v * .8); }
+        }
+        i = j + 1;
+      }
+    }
+    g.fill('nonzero');
+  };
+  pass(1.7 * S, INK); pass(0, C.river);
+}
+
+/* ---------- cloud, rain, running water ---------- */
+const BANKS = [{ z: 176, n: 10, r: 16 }, { z: 128, n: 9, r: 10.5 }, { z: 78, n: 9, r: 8 }, { z: 26, n: 6, r: 6 }];
+const level = b => cam.h + [18, 8, 2, -4][b] - law.low * [34, 44, 52, 46][b];
+function weather() {
+  rnd = rng(SEED + 20); puffs = []; drops = { n: 1100, live: 0, x: new Float32Array(1100), y: new Float32Array(1100), z: new Float32Array(1100), vx: new Float32Array(1100), vy: new Float32Array(1100), m: new Float32Array(1100), b: new Uint8Array(1100), on: new Uint8Array(1100), next: 0, hit: [] };
+  BANKS.forEach((B, b) => { const wide = span(b);
+    for (let i = 0; i < B.n * (tall ? .7 : 1); i++) { const group = Math.floor(i / 4.4), c = (group + .5) / 3 + (rnd() - .5) * .2; puffs.push({ b, x: cam.x + (c - .5) * wide + (rnd() - .5) * B.r * 2.6, y: level(b) + (rnd() - .3) * B.r * .7, z: B.z, vx: 0, vy: 0, r0: B.r * (.55 + .6 * rnd()), r: 0, q: .4 + .5 * rnd(), lift: rnd() }); } });
+  puffs.forEach(p => { p.r = p.r0; });
+}
+const span = b => (W / scale(BANKS[b].z)) + BANKS[b].r * 5;
+const ground = (x, z) => at2(land.h, x, Math.min(z, NZ - 2));
+
+function sense() {
+  if (!ptr.on) {
+    if (ptr.away > 0) ptr.away -= DT;
+    else { ptr.spot += DT / 11; const s = SPOTS[Math.floor(ptr.spot) % SPOTS.length]; ptr.x = W * s[0]; ptr.y = tall ? box.y + (H - box.y) * (s[1] * 1.5 - .5) : H * s[1]; }
+  }
+  if (ptr.on) { ptr.vx = (ptr.x - ptr.px) / DT; ptr.vy = (ptr.y - ptr.py) / DT; const v = Math.hypot(ptr.vx, ptr.vy); ptr.speed += (v - ptr.speed) * (1 - Math.exp(-DT * 12)); ptr.px = ptr.x; ptr.py = ptr.y; } else { ptr.speed *= .9; ptr.px = ptr.x; ptr.py = ptr.y; }
+  const inWords = ptr.x < box.x && ptr.y < box.y, here = (ptr.on || ptr.away <= 0) && !inWords;
+  if (here && ptr.speed < 60) ptr.still = Math.min(1, ptr.still + DT / .35); else ptr.still = Math.max(0, ptr.still - DT * (here ? 1 + ptr.speed / 400 : 1.4));
+  if (here) {                          // the place under the visitor
+    const c = clamp(Math.round(ptr.x * pic.q), 0, pic.w - 1); let r = clamp(Math.round(ptr.y * pic.q), 0, pic.h - 1); while (r < pic.h - 1 && pic.D[r * pic.w + c] > 1e8) r++;
+    const i = r * pic.w + c; ptr.z += (pic.PZ[i] - ptr.z) * .15; ptr.wx = pic.PX[i];
+  }
+  ptr.burst = Math.max(0, ptr.burst - DT);
+}
+const aim = (p, s) => { const lid = Math.min(ptr.x - 170 * S, sx(p.x, p.z)) < box.x + p.r * s * .5 ? box.y + p.r * s * .8 + 8 : 60 * S; return Math.max(lid, ptr.y - 215 * S - (p.lift - .5) * p.r * s * .5); };  // how high over the visitor, but under the words
+function sky(h) {
+  const a = ptr.still * set.gather, tz = ptr.z; let main = 1, bd = 1e9; const hand = smooth(500, 1600, ptr.speed);
+  for (let b = 1; b < 4; b++) { const d = Math.abs(BANKS[b].z - tz); if (d < bd) { bd = d; main = b; } }
+  const gust = clamp(set.wind, 0, 3) * law.wind;
+  for (const p of puffs) {
+    const B = BANKS[p.b], pull = a * (p.b === main ? 1 : p.b === 0 ? 0 : .35), size = p.r0 * (tall ? .72 : 1) * law.full * (1 + .35 * p.q) * (p.b === main ? 1 + .1 * a : 1); if (!p.gone) p.r += (size - p.r) * (1 - Math.exp(-h / .5));
+    const under = ground(p.x, p.z) + p.r * (.35 - .75 * law.low), home = level(p.b) + (p.lift - .4) * p.r0 * 1.1;
+    if (p.gone) { p.r *= Math.exp(-h / .13); if (p.r < p.r0 * .12) { p.gone = false; const s = scale(clamp(tz, B.z - 20, B.z + 20)); p.z = clamp(tz, B.z - 20, B.z + 20); p.x = cam.x + (ptr.wx - cam.x) * (p.z - cam.z) / (tz - cam.z) + (p.lift * 2 - 1) * 150 * S / s; p.y = cam.h + (cam.y - aim(p, s)) / s + (p.lift * 7.3 % 1 - .5) * 6; p.vx = p.vy = 0; p.r = p.r0 * .15; } }
+    else if (hand > 0 && ptr.on) { const e = Math.hypot(sx(p.x, p.z) - ptr.x, sy(p.y, p.z) - ptr.y) / (170 * S); if (e < 2) { p.vx += clamp(ptr.vx, -2600, 2600) / scale(p.z) * hand * Math.exp(-e * e) * 5 * h; p.vy -= clamp(ptr.vy, -2600, 2600) / scale(p.z) * hand * Math.exp(-e * e) * 3 * h; } }   // a quick hand tears through it
+    if (!p.gone && pull > .15 && p.b === main && Math.abs(cam.x + (ptr.wx - cam.x) * (p.z - cam.z) / (tz - cam.z) - p.x) * scale(p.z) > 330 * S) p.gone = true;   // it thins away where it was, and condenses where the visitor is
+    let ax = 1.1 * (gust * (1 - .5 * pull) - p.vx), ay = 5 * (home - p.y) - 2.6 * p.vy;
+    if (p.y < under && p.b) { ay += 26 * (under - p.y); ax -= p.vx * 1.6 * (1 - Math.min(1, ptr.still)); }     // a ridge in the way lifts it, and holds it back
+    if (pull > .01) {                  // cloud gathers over a visitor who waits
+      const X = cam.x + (ptr.wx - cam.x) * (p.z - cam.z) / (tz - cam.z), d = X - p.x, over = sy(p.y, p.z) - aim(p, scale(p.z)); ax += pull * (p.b === main ? 1 : 0) * (clamp(d * 7, -150, 150) - 3.2 * p.vx);
+      if (p.b === main) ay += pull * (over / scale(p.z) * 9 - 5 * (home - p.y));
+      p.z += ((p.b === main ? clamp(tz, B.z - 20, B.z + 20) : B.z) - p.z) * (1 - Math.exp(-h * pull * 1.5));
+    } else if (p.z !== B.z) p.z += (B.z - p.z) * (1 - Math.exp(-h * .4));
+    for (const o of puffs) if (o !== p && o.b === p.b) { const dx = p.x - o.x, dy = p.y - o.y, r = Math.hypot(dx, dy) + .01, m = (p.r + o.r) * .62; if (r < m) { const f = 16 * (m - r) / r; ax += f * dx; ay += f * dy * .55; } }
+    // the words are solid to it
+    const X = sx(p.x, p.z), Y = sy(p.y, p.z), s = scale(p.z), RX = p.r * s * (p.lift > .5 ? 1.65 : 2.2) + 6 * S, RY = p.r * s * 1.08 + 5 * S, inX = box.x + RX - X, inY = box.y + RY - Y;
+    if (inX > 0 && inY > 0) { if (inY * 1.4 < inX) { p.y -= inY / s * .5; if (p.vy > 0) p.vy = 0; } else { p.x += inX / s * .5; if (p.vx < 0) p.vx = 0; } }
+    p.vx = clamp(p.vx + ax * h, -90, 90); p.vy = clamp(p.vy + ay * h, -60, 60); p.x += p.vx * h; p.y += p.vy * h;
+    const half = span(p.b) / 2, go = p.x > cam.x + half ? -1 : p.x < cam.x - half ? 1 : 0; if (go) { p.x += go * 2 * half; if (go < 0) p.y = Math.min(p.y, cam.h + (cam.y - box.y - RY - 8 * S) / s); }   // it comes round again under the words
+    p.q = Math.min(1, p.q + h * law.wet * (.12 + .5 * pull));
+    // rain: when cloud is thick enough, or is told to
+    if (!p.b) continue; const near = Math.abs(p.x - (cam.x + (ptr.wx - cam.x) * (p.z - cam.z) / (tz - cam.z))) < 20;
+    let rate = law.pour * 15 * smooth(.3, .8, p.q); if (pull > .3 && near) rate += (p.b === main ? 46 : 12) * a * smooth(.12, .5, p.q); if (ptr.burst > 0 && near && p.b === main) rate += 260;
+    p.debt = (p.debt || 0) + rate * h;
+    while (p.debt > 1) { p.debt--; p.q = Math.max(.05, p.q - .006); shed(p, ptr.burst > 0 && near); }
+  }
+}
+function shed(p, hard) {
+  const d = drops, i = d.next; d.next = (i + 1) % d.n; if (!d.on[i]) d.live++; else { fell -= d.m[i]; }
+  d.on[i] = 1; d.b[i] = p.b; d.x[i] = p.x + (rnd() - .5) * p.r * 1.7; d.y[i] = p.y - p.r * .3; d.z[i] = clamp(p.z + (rnd() - .5) * 26, 2, NZ - 4); d.vx[i] = p.vx * .6; d.vy[i] = hard ? -60 : -20;
+  d.m[i] = (hard ? 3.4 : 1.5) * set.rain; fell += d.m[i];
+}
+function fall(h) {
+  const d = drops;
+  for (let i = 0; i < d.n; i++) if (d.on[i]) {
+    d.vy[i] += (-150 - d.vy[i] * 1.1) * h; d.vx[i] += (law.wind * set.wind * 1.4 - d.vx[i]) * h * 2; d.x[i] += d.vx[i] * h; d.y[i] += d.vy[i] * h;
+    const x = clamp(d.x[i], 0, NX - 1), y = ground(x, d.z[i]);
+    if (d.y[i] <= y) { d.on[i] = 0; d.live--; const c = Math.round(d.z[i]) * NX + Math.round(x); wet[c] += d.m[i]; if (!calm && d.hit.length < 260 && rnd() < .6) d.hit.push({ x, y, z: d.z[i], b: d.b[i], t: 0, m: d.m[i] }); }
+  }
+  for (const s of d.hit) s.t += h; if (d.hit.length && d.hit[0].t > .3) d.hit = d.hit.filter(s => s.t < .3);
+}
+let tick = 0;
+function run(h) {                      // water goes down to the next place, deeper water faster; some of it stays in the soil
+  const { ord, rec, area } = land, v = 46 * set.flow;
+  for (let q = 0; q < N; q++) {
+    const i = ord[q], w = wet[i]; if (w < 1e-4) { if (w) { soaked += w; wet[i] = 0; } continue; }
+    const j = rec[i], out = w * Math.min(.9, v * (.22 + .5 * Math.min(1.4, Math.sqrt(w * .3))) * h); wet[i] = w - out; if (j !== i) wet[j] += out; else spill += out;
+    const sink = Math.min(wet[i], h * (area[i] < 26 ? 1.3 : .22) * (1.02 - moist[i])); wet[i] -= sink; soaked += sink; moist[i] = Math.min(1, moist[i] + sink * 1.4 + h * .5 * Math.min(1, w) * (1 - moist[i]));
+  }
+  if (tick++ % 4) return; const H4 = h * 4, soak = 1 - Math.exp(-H4 / 1.6), dry = H4 / (34 * Math.max(.05, set.green)), grow = 1 - Math.exp(-H4 / .9), fade = 1 - Math.exp(-H4 / (5 * Math.max(.1, set.green)));
+  for (let i = NX; i < N - NX; i++) { const m = moist[i]; moist[i] = m + (moist[i - 1] + moist[i + 1] + moist[i - NX] + moist[i + NX] - 4 * m) * .012 + (climate[i] - m) * (climate[i] > m ? soak : dry); const t = moist[i]; green[i] += (t - green[i]) * (t > green[i] ? grow : fade); }
+  const seep = law.seep * H4 * .06; for (let q = 0; q < N; q++) { const i = ord[q]; if (area[i] > 26 && area[i] < 60) { wet[i] += seep * 26; fell += seep * 26; } }
+}
+function change(h) {                   // one front at a time crosses the land, and brings the season with it
+  if (!front && want !== under && clock - lastFront > 1.3) { lastFront = clock; front = { k: want, x: -80, z: under }; paintAll(1, want); }
+  if (front) {
+    front.x += (W + H * .5 + 160) / 1.15 * h;
+    if (front.x > W + H * .5 + 60) { under = front.k; front = null; pic.img.reverse(); pic.px.reverse(); pic.cv.reverse(); pic.cx.reverse(); }
+  }
+  const to = SEASONS[front ? front.k : under], e = 1 - Math.exp(-h / .7); for (const k in law) law[k] += (to[k] - law[k]) * e;
+  if (tick % 6 === 0) for (let i = 0; i < N; i++) { climate[i] += (damp(i, to) - climate[i]) * .12; }
+}
+const paintAll = (slot, k) => paint(slot, k, 0, pic.n);
+function step() { clock += DT; sense(); change(DT); sky(DT); fall(DT); run(DT); }
+
+/* ---------- the picture ---------- */
+const beyond = C => {                  // sky and sun
+  g.fillStyle = C.sky; g.fillRect(-20, -20, W + 40, H + 40); const x = W * (tall ? .64 : .735), y = tall ? box.y + H * .1 : H * .3, r = (tall ? 92 : 118) * S;
+  [3.5, 2.35, 1.5].forEach((m, i) => { g.fillStyle = C.rings[2 - i]; g.beginPath(); g.arc(x, y, r * m, 0, 7); g.fill(); });
+  g.fillStyle = C.sun; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+};
+const LOBES = [[0, 0, 1], [-1, .36, .62], [.98, .24, .72], [1.75, .5, .42], [-.45, -.42, .7]];
+function clouds(b, C) {
+  const P = puffs.filter(p => p.b === b).map(p => { const s = scale(p.z); return [sx(p.x, p.z), sy(p.y, p.z), p.r * s, p.q, p.lift]; }), T = 6.283;
+  const pass = (grow, dx, dy, m, col) => { g.fillStyle = col; g.beginPath(); for (const [x, y, r, q, l] of P) { const R = r * (m ? 1 - m * (.5 + .5 * q) : 1) + grow; if (R < 1) continue; const X = x + dx * r, Y = y + dy * r, f = .8 - .22 * law.low; for (const [u, v, k] of LOBES) { const e = R * k + (1 - k) * grow, U = X + (l > .5 ? u : -u) * r, V = Y + v * r * f; g.moveTo(U + e, V); g.ellipse(U, V, e, e * f, 0, 0, T); } } g.fill(); };
+  pass(2.6 * S, 0, 0, 0, INK); pass(0, 0, 0, 0, C.under); pass(0, -.09, -.17, .16, C.cloud);
+}
+function rain(b, C) {
+  const d = drops; g.strokeStyle = C.rain; g.lineWidth = 2.4 * S; g.lineCap = 'butt'; g.beginPath();
+  for (let i = 0; i < d.n; i++) if (d.on[i] && d.b[i] === b) { const s = scale(d.z[i]), x = sx(d.x[i], d.z[i]), y = sy(d.y[i], d.z[i]), l = clamp(-d.vy[i] * .055, 2, 9) * s * (d.m[i] > 2.4 ? 1.5 : 1), w = d.vx[i] / (d.vy[i] || -1) * l; if (x < box.x && y - l < box.y) continue; g.moveTo(x, y); g.lineTo(x + w, y - l); }
+  g.stroke(); g.lineWidth = 1.8 * S; g.beginPath();
+  for (const s of d.hit) if (s.b === b) { const e = s.t / .3, r = (1 + 2.2 * e) * scale(s.z) * .55 * (s.m > 2.4 ? 1.6 : 1), x = sx(s.x, s.z), y = sy(s.y, s.z); g.moveTo(x - r, y - r * .5); g.lineTo(x - r * .45, y); g.moveTo(x + r, y - r * .5); g.lineTo(x + r * .45, y); } g.stroke();
+}
+function above(b) {                    // the page above the land that stands in front of bank b
+  const t = pic.tops[3 - b - 0], q = pic.q; g.beginPath(); g.moveTo(-20, -20); g.lineTo(-20, t[0]); for (let c = 0; c < t.length; c += 2) g.lineTo((c + .5) / q, t[c] + 1); g.lineTo(W + 20, t[t.length - 1]); g.lineTo(W + 20, -20); g.closePath(); g.clip();
+}
+function cover(k, slot) {
+  const C = COVERS[k]; beyond(C); clouds(0, C);
+  g.drawImage(pic.cv[slot], 0, 0, W, H); streams(C);
+  for (let b = 1; b < 4; b++) { g.save(); if (b < 3) above(b + 1); rain(b, C); clouds(b, C); g.restore(); }
+}
+function draw() {
+  const p = pic, part = Math.ceil(p.n / 7), b = Math.min(p.n, p.at + part); paint(0, under, p.at, b); if (front) paint(1, front.k, p.at, b); p.at = b >= p.n ? 0 : b;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); cover(under, 0);
+  if (front) { const x = front.x, l = H * .5; g.save(); g.beginPath(); g.moveTo(-20, -20); g.lineTo(x, -20); g.lineTo(x - l, H + 20); g.lineTo(-20, H + 20); g.closePath(); g.clip(); cover(front.k, 1); g.restore(); g.strokeStyle = INK; g.lineWidth = 5 * S; g.beginPath(); g.moveTo(x, -20); g.lineTo(x - l, H + 20); g.stroke(); }
+}
+
+/* ---------- running ---------- */
+const mark = () => links.forEach((a, i) => i === want ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'));
+function choose(k) { want = k; mark(); if (reduced.matches) { compose(); draw(); } }
+function grain() {
+  const gc = $('#grain'); gc.width = cv.width; gc.height = cv.height; const z = gc.getContext('2d'), r = rng(7);
+  const t = document.createElement('canvas'); t.width = t.height = 256; const tx = t.getContext('2d'), im = tx.createImageData(256, 256);
+  for (let i = 0; i < im.data.length; i += 4) { const l = r() > .5; im.data[i] = l ? 241 : 19; im.data[i + 1] = l ? 235 : 18; im.data[i + 2] = l ? 221 : 16; im.data[i + 3] = r() * 26; }
+  tx.putImageData(im, 0, 0); z.fillStyle = z.createPattern(t, 'repeat'); z.fillRect(0, 0, gc.width, gc.height);
+}
+function season(k) { under = want = k; front = null; lastFront = -9; Object.assign(law, SEASONS[k]); wet.fill(0); for (let i = 0; i < N; i++) moist[i] = green[i] = climate[i] = damp(i, SEASONS[k]); }
+function compose() {                   // begin with weather already in the hills
+  clock = 0; season(want); weather(); spill = fell = soaked = 0; const keep = { on: ptr.on, x: ptr.x, y: ptr.y, px: ptr.x, py: ptr.y };
+  Object.assign(ptr, { on: false, away: 0, spot: .55, still: 1, speed: 0, burst: 0 });
+  calm = true; for (let i = 0; i < 600; i++) step(); calm = false; ptr.spot = 1.1; if (keep.on) Object.assign(ptr, keep, { still: 0 });
+  paintAll(0, under);
+}
+function resize() {
+  const w = innerWidth, h = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2); W = w; H = h; tall = h > w; S = clamp(Math.min(w / 1180, h / 800), h > w ? .62 : .42, 1.7);
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); let x = 0, y = 0;
+  document.querySelectorAll('h1 span, #words p, nav a').forEach(e => { const b = e.getBoundingClientRect(); y = Math.max(y, b.bottom); if (e.tagName !== 'P') x = Math.max(x, b.right); });
+  box = { x: x + 14, y: y + 8 }; ptr.down = false; look(); survey(); channels(); compose(); grain(); mark(); draw();
+}
+let raf = 0, last = 0, acc = 0;
+function frame(now) { raf = requestAnimationFrame(frame); acc += Math.min((now - last) / 1000, .1); last = now; let n = 0; while (acc >= DT && n < 4) { step(); acc -= DT; n++; } if (n === 4) acc = 0; draw(); }
+function play() { cancelAnimationFrame(raf); raf = 0; last = performance.now(); acc = 0; if (!reduced.matches && !document.hidden) raf = requestAnimationFrame(frame); }
+
+const enter = e => { ptr.x = e.clientX; ptr.y = e.clientY; if (!ptr.on) { ptr.on = true; ptr.still = 0; ptr.px = ptr.x; ptr.py = ptr.y; ptr.speed = 0; } };
+addEventListener('pointermove', e => { if (e.isPrimary) enter(e); });
+addEventListener('pointerdown', e => { if (!e.isPrimary || e.target.closest('#tune, a')) return; enter(e); ptr.down = true; sense(); sense(); ptr.still = 1; ptr.burst = .55; });
+const leave = () => { ptr.on = false; ptr.away = 3; };
+const release = e => { if (!e.isPrimary) return; ptr.down = false; if (e.pointerType !== 'mouse') leave(); };
+addEventListener('pointerup', release); addEventListener('pointercancel', release);
+document.documentElement.addEventListener('pointerleave', leave);
+addEventListener('contextmenu', e => { if (e.target === cv) e.preventDefault(); });
+links.forEach((a, i) => { a.addEventListener('click', e => { e.preventDefault(); choose(i); }); for (const [on, v] of [['pointerenter', 1], ['pointerleave', 0], ['focus', 1], ['blur', 0]]) a.addEventListener(on, () => a.classList.toggle('stir', !!v)); });
+const inputs = [...document.querySelectorAll('#tune input')], show = () => inputs.forEach(i => { i.value = set[i.name]; });
+inputs.forEach(i => i.addEventListener('input', () => { set[i.name] = +i.value; if (reduced.matches) { compose(); draw(); } }));
+$('#reset').onclick = () => { Object.assign(set, DEFAULTS); show(); want = 0; resize(); };
+$('#copy').onclick = async e => { const b = e.currentTarget, s = JSON.stringify({ seed: SEED, ...set }); try { await navigator.clipboard.writeText(s); b.textContent = 'Copied'; } catch { prompt('Settings', s); } setTimeout(() => { b.textContent = 'Copy settings'; }, 1400); };
+let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(resize, 120); });
+document.addEventListener('visibilitychange', play);
+reduced.addEventListener('change', () => { resize(); play(); });
+
+window.study = { set, ptr, choose, step(n = 1) { for (let i = 0; i < n; i++) step(); draw(); }, pause() { cancelAnimationFrame(raf); raf = 0; }, play,
+  state() {
+    let bad = 0, sum = 0, gr = 0, top = 0; for (let i = 0; i < N; i++) { if (!Number.isFinite(wet[i] + moist[i] + green[i])) bad++; sum += wet[i]; if (green[i] > .52) gr++; top = Math.max(top, wet[i]); }
+    for (const p of puffs) if (!Number.isFinite(p.x + p.y + p.vx + p.vy + p.r)) bad++; let air = 0; for (let i = 0; i < drops.n; i++) if (drops.on[i]) air += drops.m[i];
+    return { clock: +clock.toFixed(2), season: under, want, front: front && [front.k, Math.round(front.x)], bad, water: Math.round(sum), deepest: +top.toFixed(1), rained: Math.round(fell), inAir: Math.round(air), soaked: Math.round(soaked), left: Math.round(spill), unaccounted: +(fell - air - sum - soaked - spill).toFixed(1), green: +(gr / N).toFixed(3), falling: drops.live, still: +ptr.still.toFixed(2), under: [Math.round(ptr.wx), Math.round(ptr.z)], dots: pic.n, box };
+  } };
+show();
+document.fonts.ready.then(() => Promise.all([document.fonts.load('80px "Poiret One"'), document.fonts.load('500 18px Jost')])).finally(() => { resize(); play(); });
+</script>
+</body>
+</html>

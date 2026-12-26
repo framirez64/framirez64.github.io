@@ -1,0 +1,863 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Francisco Ramirez</title>
+<meta name="theme-color" content="#8dc63f">
+<link rel="icon" href="data:,">
+<style>
+@font-face { font-family: "Poiret One"; font-display: block;
+  src: url("../../fonts/Archivo,Jost,Poiret_One/Poiret_One/PoiretOne-Regular.ttf") format("truetype"); }
+@font-face { font-family: "Jost"; font-weight: 100 900; font-display: block;
+  src: url("../../fonts/Archivo,Jost,Poiret_One/Jost/Jost-VariableFont_wght.ttf") format("truetype"); }
+:root { --ink: #131210; --cream: #f1ebdd; --left: max(5.2vw, 22px); --top: max(3.6vh, 20px); }
+* { box-sizing: border-box; }
+html { scrollbar-width: thin; scrollbar-color: var(--ink) transparent; overscroll-behavior: none; }
+html.night { scrollbar-color: var(--cream) transparent; }
+body { margin: 0; background: #8dc63f; color: var(--ink); font: 500 18px/1.45 Jost, sans-serif;
+  touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#grain { pointer-events: none; }
+/* The page only scrolls through this track; everything you see stays put while the world changes around it. */
+#track div { height: 40vh; }
+#track div:last-child { height: 100vh; }
+@media (pointer: coarse) {            /* a finger: one swipe, one section. A wheel notch is too small for snapping: it springs back. */
+  html { scroll-snap-type: y mandatory; }
+  #track div, #track div:last-child { height: 100vh; height: 100svh; scroll-snap-align: start; scroll-snap-stop: always; }
+}
+/* While day turns to night the words are painted twice, dark and light, each cut along the edge of the sky. */
+.words { color: var(--ink); }
+.night .words, .words.light { color: var(--cream); }
+.words.dark, .words.light { position: fixed; inset: 0; pointer-events: none; opacity: 0; }
+.words.dark { color: var(--ink); }
+.dusk .words { opacity: 0; } .dusk .words.dark, .dusk .words.light { opacity: 1; }
+.brand { position: fixed; left: var(--left); top: var(--top); color: inherit; text-decoration: none; white-space: nowrap;
+  font: 400 clamp(27px, 2.5vw, 38px)/1.1 "Poiret One", Jost, sans-serif; -webkit-text-stroke: .018em currentColor; }
+nav { position: fixed; left: 0; top: 0; display: flex; gap: clamp(16px, 2vw, 30px); width: max-content; transform-origin: 0 0; z-index: 2; }
+nav a { color: inherit; font-size: clamp(18px, 1.7vw, 30px); font-weight: 500; line-height: 1.3; padding: 10px 0;
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .28em; }
+@media (hover: hover) { nav a:hover { text-decoration-thickness: 3px; } }
+nav a[aria-current] { text-decoration-thickness: 4px; }
+
+.panel { position: fixed; left: var(--left); top: var(--panel, 120px); width: min(46vw, 640px); max-height: calc(100svh - var(--panel, 120px) - 16px);
+  overflow-y: auto; scrollbar-width: none; visibility: hidden; opacity: 0; transition: opacity .16s, visibility 0s .16s; outline: none; }
+.panel > * { transform: translateY(14px); opacity: 0; }
+.panel.on { visibility: visible; opacity: 1; transition: opacity 0s, visibility 0s; }
+.panel.on > * { transform: none; opacity: 1; transition: transform .6s cubic-bezier(.2,.8,.2,1), opacity .3s; transition-delay: calc(.3s + var(--i, 0) * .07s); }
+.hello { top: max(6.5vh, 26px); width: auto; overflow: visible; }
+h1, h2 { margin: 0 0 0 -.04em; font-family: "Poiret One", Jost, sans-serif; font-weight: 400; letter-spacing: -.015em; -webkit-text-stroke: .012em currentColor; }
+h1 { font-size: clamp(58px, min(8.6vw, 15vh), 176px); line-height: .92; }
+h1 span { display: block; width: max-content; }
+.hello p { margin: 1.1em 0 0; font-size: clamp(17px, 1.45vw, 26px); }
+h2 { font-size: clamp(50px, min(6.6vw, 11.5vh), 124px); line-height: 1; }
+.lead { margin: .5em 0 0; font-size: clamp(18px, 1.6vw, 25px); line-height: 1.35; max-width: 30em; text-wrap: pretty; }
+dl { margin: 1.1em 0 0; font-size: clamp(16px, 1.3vw, 20px); border-bottom: 2px solid; }
+dl div { display: grid; grid-template-columns: 8.2em 1fr; gap: 0 1em; padding: .5em 0 .55em; border-top: 2px solid; }
+dt { font-weight: 650; } dd { margin: 0; text-wrap: pretty; }
+@media (max-width: 700px) { .panel { width: calc(100vw - 2 * var(--left)); } dl div { grid-template-columns: 1fr; padding: .35em 0 .4em; } dl { line-height: 1.3; } }
+@media (max-width: 700px) and (max-height: 700px) { h2 { font-size: 42px; } .lead { font-size: 16px; line-height: 1.3; } dl { font-size: 14.5px; margin-top: .7em; } dl div { padding: .25em 0 .3em; } }
+@media (max-height: 520px) { .panel { width: 56vw; } .brand { font-size: 22px; } nav a { font-size: 16px; padding: 6px 0; }
+  h1 { font-size: 64px; } h2 { font-size: 34px; } .lead { font-size: 15px; line-height: 1.25; margin-top: .3em; }
+  dl { font-size: 13.5px; line-height: 1.25; margin-top: .6em; } dl div { grid-template-columns: 7.4em 1fr; padding: .25em 0 .3em; } }
+a:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .panel, .panel > *, .panel.on > *, nav { transition: none !important; } }
+</style>
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+<canvas id="grain" aria-hidden="true"></canvas>
+<div class="words">
+<a class="brand" href="#home">Francisco Ramirez</a>
+<nav aria-label="Main"><a href="#about">About</a><a href="#expertise">Expertise</a><a href="#skills">Skills</a><a href="#projects">Projects</a></nav>
+<main>
+  <section class="panel hello" tabindex="-1" aria-label="Francisco Ramirez">
+    <h1><span>Francisco </span><span>Ramirez</span></h1>
+    <p style="--i:1">AI engineer · Omaha, NE</p>
+  </section>
+  <section class="panel" tabindex="-1" aria-labelledby="t0">
+    <h2 id="t0">About</h2>
+    <p class="lead" style="--i:1">A bilingual computer scientist with roots in Mexico and a home in the Midwest.</p>
+    <dl style="--i:2"><div><dt>Studied</dt><dd>B.S. in Computer Science, concentration in Artificial Intelligence. University of Nebraska Omaha, 2025.</dd></div><div><dt>Speaks</dt><dd>English and Spanish. Learning French and German.</dd></div><div><dt>Off the clock</dt><dd>Rock climbing, working out, and reading about AI.</dd></div></dl>
+  </section>
+  <section class="panel" tabindex="-1" aria-labelledby="t1">
+    <h2 id="t1">Expertise</h2>
+    <p class="lead" style="--i:1">The questions and technical domains I keep returning to.</p>
+    <dl style="--i:2"><div><dt>Evaluation</dt><dd>Benchmarking open language models: LLaMA, DeepSeek, Mistral.</dd></div><div><dt>Reasoning</dt><dd>Knowledge representation and Answer Set Programming.</dd></div><div><dt>Local AI</dt><dd>Systems that run on your own machine and keep your data there.</dd></div></dl>
+  </section>
+  <section class="panel" tabindex="-1" aria-labelledby="t2">
+    <h2 id="t2">Skills</h2>
+    <p class="lead" style="--i:1">The tools and foundations I use to turn ideas into working systems.</p>
+    <dl style="--i:2"><div><dt>Languages</dt><dd>Python, C, Java, JavaScript, TypeScript</dd></div><div><dt>Web</dt><dd>React, Tailwind CSS, Django, Tomcat, SQLite, MySQL</dd></div><div><dt>AI</dt><dd>PyTorch, TensorFlow, CUDA, Jupyter</dd></div><div><dt>Systems</dt><dd>Linux, Docker, AWS, Firebase</dd></div></dl>
+  </section>
+  <section class="panel" tabindex="-1" aria-labelledby="t3">
+    <h2 id="t3">Projects</h2>
+    <p class="lead" style="--i:1">Each project starts with a question and becomes something you can use.</p>
+    <dl style="--i:2"><div><dt>Eidolon</dt><dd>An AI assistant that plans around your goals. No email or phone number, just a private key.</dd></div><div><dt>Eidolon Desktop</dt><dd>AI that runs on your own Windows computer, so conversations stay private.</dd></div><div><dt>HalGPT</dt><dd>The voice of HAL 9000, cloned for a text-to-speech app.</dd></div></dl>
+  </section>
+</main>
+</div>
+<div id="tall" style="position:fixed;top:0;height:100lvh;width:0;visibility:hidden" aria-hidden="true"></div>
+<div id="track" aria-hidden="true"><div id="home"></div><div id="about"></div><div id="expertise"></div><div id="skills"></div><div id="projects"></div></div>
+<script>
+'use strict';
+const SEED = 1965;
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const cv = $('#scene'), g = cv.getContext('2d'), root = document.documentElement;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)'), coarse = matchMedia('(pointer: coarse)');
+const DT = 1 / 120;                  // one fixed step of the visitor's time
+const HIST_EVERY = 10, HIST_N = 80;  // the past is kept at 12 Hz
+const COL = 5;                       // width of a column of land
+const TENSION = .3, LAG = 1.1;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
+const mix = (a, b, u) => a + (b - a) * u, ease = tau => 1 - Math.exp(-DT / tau);
+
+const INK = '#131210', CREAM = '#f1ebdd', RED = '#d9442b', MAG = '#e83a8c', YEL = '#f4d20c',
+      BLUE = '#1d8fd6', SKY = '#27b4e6', GREEN = '#8dc63f', ORG = '#f08a24';
+const HOME = 0, SHY = 1, CROWD = 2, SWAY = 3, SLEEP = 4;  // the five hours of the day, down the page
+
+// The same place at five hours. land: the surface, then the strata, the far land first.
+const HOURS = [
+  { sky: GREEN, rings: [YEL, GREEN, YEL], sun: RED,
+    land: [[ORG, YEL, ORG, YEL], [MAG, RED, MAG, MAG], [RED, INK, RED, INK]] },
+  { sky: YEL, rings: [CREAM, YEL, CREAM], sun: MAG,
+    land: [[GREEN, CREAM, GREEN, CREAM], [SKY, BLUE, SKY, BLUE], [BLUE, INK, BLUE, INK]] },
+  { sky: SKY, rings: [CREAM, SKY, CREAM], sun: YEL,
+    land: [[CREAM, ORG, CREAM, ORG], [GREEN, INK, GREEN, GREEN], [MAG, INK, MAG, INK]] },
+  { sky: ORG, rings: [YEL, ORG, YEL], sun: RED,
+    land: [[MAG, CREAM, MAG, RED], [BLUE, SKY, BLUE, SKY], [INK, BLUE, INK, BLUE]] },
+  { sky: INK, rings: [BLUE, INK, BLUE], sun: CREAM,
+    land: [[BLUE, SKY, BLUE, SKY], [MAG, INK, MAG, MAG], [GREEN, INK, GREEN, INK]] },
+];
+// What the hour does to the land. Numbers in the same equations.
+//   pull   the sun's pull on the ground; below zero its weight presses the ground down      reach  how far that goes
+//   cap    the most it can pull       slack  spare length in the skin       keep  how firmly the ground keeps its level
+//   humps, swells, mounds   the shapes it settles into       breath  slow rise and fall of everything
+const LAWS = [
+  { pull: 1,   reach: 30000,  cap: 190, slack: .128, keep: .42, humps: 0,  swells: 0,  mounds: 0,  breath: 0 },
+  { pull: 0,   reach: 30000,  cap: 60,  slack: .02,  keep: 6,   humps: 70, swells: 0,  mounds: 0,  breath: 0 },
+  { pull: 1,   reach: 130000, cap: 165, slack: .06,  keep: .9,  humps: 0,  swells: 0,  mounds: 0,  breath: 0 },
+  { pull: 0,   reach: 30000,  cap: 60,  slack: .02,  keep: 3,   humps: 0,  swells: 58, mounds: 0,  breath: 0 },
+  { pull: -1,  reach: 60000,  cap: 330, slack: .02,  keep: 2,   humps: 0,  swells: 0,  mounds: 34, breath: 9 },
+];
+const LAWKEYS = Object.keys(LAWS[0]);
+
+let W = 1, H = 1, S = 1, dpr = 1, tall = false; // world size, and css px per world unit
+let rnd, layers, P, V, nP, sun, box = { x: 0, y: 0 }, boxTo = box, calm = false, early = false, hist, histHead, histLen, stepN = 0, clock = 0;
+let chosen = null, scene = 0, change = null, rested = 9, day = 0, law = { ...LAWS[0] }, ruled = 0, hurry = 0, beat = 0;
+const ptr = { on: false, x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, speed: 0, still: 0, trust: 0, hold: null, held: 0, linger: 0 };
+let here = 0;                        // is the visitor somewhere the world can see
+
+function rng(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+/* ---------- the bodies ---------- */
+function build() {
+  rnd = rng(SEED); tall = H > W;
+  // depth, own time, height of rest, spacing of the masses, least room under the words
+  layers = [
+    { d: .48, yields: .8,   time: .42, base: H * (tall ? .69 : .665), a: 9,  gap: tall ? .32 : .17 },
+    { d: .72, yields: 1.35, time: .66, base: H * (tall ? .76 : .755), a: 13, gap: tall ? .52 : .38 },
+    { d: 1,   yields: .34,  time: 1,   base: H * (tall ? .87 : .885), a: 17, gap: tall ? .76 : .66 },
+  ];
+  nP = 1;
+  for (const L of layers) {
+    L.margin = 16 * L.a; L.n = Math.ceil((W + 2 * L.margin) / L.a) + 1; L.o = nP; nP += L.n;
+    for (const k of ['p', 'q', 'fx', 'fy', 'u', 'uv', 'was', 'lvl']) L[k] = new Float64Array(L.n); // p, q: pressure under the skin and its rate; u: the travelling wave
+    L.phase = rnd() * 6.28; L.top = new Float64Array(Math.ceil(W / COL)).fill(1e9);
+    L.A = L.F = L.fear = 0; L.ax = W / 2;
+    bed(L);
+  }
+  grains.n = 0; thuds = [];
+  P = new Float64Array(nP * 2); V = new Float64Array(nP * 2);
+  for (const L of layers) for (let i = 0; i < L.n; i++) {
+    P[2 * (L.o + i)] = i * L.a - L.margin;
+    P[2 * (L.o + i) + 1] = Math.max(L.base, box.y + L.gap * (H - box.y)) + (Math.sin(i * .235 + L.phase) * 30 * L.d + (rnd() - .5) * 8) * (scene === HOME ? 1 : .2);
+  }
+  law = { ...LAWS[scene] }; ruled = scene; change = null; hurry = 0; rested = 9;
+  const c = place(day), w = wander(clock, c); sun = { r: c[2], vr: 0 };
+  P[0] = c[0] + w[0]; P[1] = c[1] + w[1]; dawn();
+  hist = Array.from({ length: HIST_N }, () => new Float32Array(nP * 2)); histHead = 0; histLen = 0;
+}
+const level = (L, x) => { const m = Math.max(L.base, box.y + L.gap * (H - box.y)); return m === L.base ? m : mix(m, L.base, smooth(box.x, box.x + 190, x)); };
+// Where the sun stands at each hour: x, y, size, and how far it wanders from there.
+const STAND = [[.69, .37, 128], [.8, .32, 124], [.79, .36, 146], [.77, .4, 168], [.77, .38, 150]]; // on a wide page: x, y, size
+function hour(k) {
+  if (!tall) { const s = STAND[k]; return [W * s[0], H * s[1], s[2], W * [.13, .035, .03, .012, .01][k], H * [.075, .03, .03, .012, .008][k]]; }
+  const big = k === HOME ? 1.3 : 1;
+  if (k === HOME) return [W * .62, H * .5, 78 * big, W * (.16 - .06 * (big > 1)), H * .035];
+  const room = H - box.y, r = big * Math.min([0, 46, 84, 130, 92][k], room * [0, .1, .17, .25, .19][k]), far = level(layers[0], W * .7);
+  return [W * [0, .72, .7, .62, .62][k], [0, box.y + r * 1.5, Math.min(far - r * .3, box.y + r * 1.5), far - r * .3, far - r * .5][k], r, W * .03, room * .015];
+}
+function place(d) {                   // between two hours it is between two places
+  const i = Math.min(3, Math.floor(d)), f = d - i, e = f < .5 ? .5 * Math.pow(2 * f, 2.4) : 1 - .5 * Math.pow(2 - 2 * f, 2.4), a = hour(i), b = hour(i + 1);
+  return a.map((v, q) => mix(v, b[q], e));
+}
+const wander = (t, c) => { const w = t * 6.283 / 96 + .5; return [Math.cos(w) * c[3], Math.sin(w) * c[4]]; };
+
+/* ---------- the laws ---------- */
+function step() {
+  { const k = ease(.2); box.x += (boxTo.x - box.x) * k; box.y += (boxTo.y - box.y) * k; } // the world makes room for the words
+  clock += DT; rested += DT;
+  if (!change && scene !== chosen && rested > .15 && !calm) begin(chosen);
+  if (!early) sense(); heavens(DT); if (change) turn(DT);
+  hurry = Math.max(0, hurry - DT / (ruled === HOME ? 6 : 2.6));
+  const q = ease(.4); for (const k of LAWKEYS) law[k] += (LAWS[ruled][k] - law[k]) * q;
+  const more = calm && scene !== HOME ? 3 : Math.ceil(3 * smooth(0, .5, hurry));
+  for (let s = 0; s <= more; s++) land(DT);
+  if (!calm) waves(DT);
+  if (!early) { sand(DT); for (const L of layers) skyline(L); }
+  if (stepN % HIST_EVERY === 0) { histHead = (histHead + 1) % HIST_N; hist[histHead].set(P); histLen = Math.min(histLen + 1, HIST_N); }
+  stepN++;
+}
+
+// What the ground knows of the visitor. It runs in the visitor's time; the ground answers in its own.
+function sense() {
+  if (ptr.linger > 0 && (ptr.linger -= DT) <= 0) ptr.on = false;
+  if (ptr.on) {
+    const k = 1 - Math.exp(-DT * 14); ptr.vx += ((ptr.x - ptr.px) / DT * S - ptr.vx) * k; ptr.vy += ((ptr.y - ptr.py) / DT * S - ptr.vy) * k;
+    ptr.px = ptr.x; ptr.py = ptr.y;
+  } else { ptr.vx *= .95; ptr.vy *= .95; }
+  ptr.speed = Math.hypot(ptr.vx, ptr.vy);
+  if (ptr.on && ptr.speed < 45 && ptr.hold === null) ptr.still = Math.min(1, ptr.still + DT / .45); else ptr.still = Math.max(0, ptr.still - DT * (ptr.on ? .8 + ptr.speed / 260 : .9));
+  ptr.trust = ptr.on && ptr.speed < 60 ? Math.min(1, ptr.trust + DT / 1.3) : Math.max(0, ptr.trust - DT * (1 + ptr.speed / 200));
+  here = ptr.on && !(ptr.x < box.x && ptr.y < box.y) ? 1 : 0;
+  const S1 = smooth(.45, 1, ptr.still), rush = ptr.on ? smooth(700, 2600, ptr.speed) : 0, moving = smooth(15, 200, ptr.speed);
+  // the common beat that the swells keep; a hand that moves slowly leads it
+  const lead = here * clamp(ptr.vx / 260, -1, 1) * (1 - rush);
+  beat += (1.35 * (1 - Math.max(0, lead * Math.sin(beat))) + 3 * Math.max(0, -lead * Math.sin(beat)) + 9 * lead * Math.cos(beat)) * DT;
+  // it notices, takes fright, and shies away
+  for (const L of layers) {
+    L.A = clamp(L.A + DT * (.5 + .5 * L.time) * (9 * here * S1 * (1 - L.A) - (.3 + 1.6 * (1 - here * S1) + 5 * L.F) * L.A), 0, 1);
+    L.F = clamp(L.F + DT * (16 * rush * here * (1 - L.F) - .9 * L.F), 0, 1);
+    L.fear = clamp(L.fear + DT * (6 * here * (.35 + moving) * (1 - ptr.trust) * (1 - L.fear) - (.4 + 1.4 * ptr.trust + 1.5 * (1 - here)) * L.fear), 0, 1);
+    if (Math.max(L.A, L.F, L.fear) < .03) L.ax = ptr.x; else L.ax += (ptr.x - L.ax) * ease(.18 + .3 * (1 - L.d));
+  }
+}
+
+function heavens(h) {                 // one great mass, on its way through the day
+  const c = place(day), o = wander(clock, c);
+  let ax = 7 * (c[0] + o[0] - P[0]) - 4.6 * V[0], ay = 7 * (c[1] + o[1] - P[1]) - 4.6 * V[1];
+  const qx = Math.max(0, P[0] - box.x), qy = Math.max(0, P[1] - box.y), r = Math.hypot(qx, qy), over = sun.r + 14 - r;
+  if (over > 0) { const nx = r > 1 ? qx / r : .6, ny = r > 1 ? qy / r : .8; ax += nx * over * 14; ay += ny * over * 14; P[0] += nx * Math.max(0, over - 14); P[1] += ny * Math.max(0, over - 14); } // the words are solid to it too
+  V[0] += ax * h; V[1] += ay * h; P[0] += V[0] * h; P[1] += V[1] * h;
+  sun.vr += (22 * (c[2] - sun.r) - 7 * sun.vr) * h; sun.r = Math.max(4, sun.r + sun.vr * h);
+  eclipse(h);
+}
+
+function land(h) {                    // a skin with more length than room, over something that carries pressure
+  const sx = P[0], sy = P[1], kb = 100 + 160 * TENSION;
+  const kH = 6.283 / (tall ? 150 : 190), kS = 6.283 / (tall ? 400 : 560), kM = 6.283 / (tall ? 330 : 470);
+  for (let li = 0; li < 3; li++) {
+    const L = layers[li], n = L.n, a = L.a, ht = h * L.time, fx = L.fx, fy = L.fy, o2 = 2 * L.o;
+    const G0 = 1500 * law.pull * L.d * L.yields, top = law.cap * L.d, damp = Math.exp(-(calm ? 3 : .42 + 2.4 * smooth(0, .5, hurry) + .6 * (law.keep - .42)) * ht);
+    const base = L.lvl; for (let i = 0; i < n; i++) base[i] = level(L, i * a - L.margin);
+    fx.fill(0); fy.fill(0);
+    if (ptr.hold === li) {
+      const c = (ptr.x + L.margin) / a;
+      if (ptr.held < 1) for (let i = 0; i < n; i++) { const u = (i - c) / 4.5; L.p[i] += 160 * L.d * Math.exp(-u * u) * h; }
+      for (let i = 0; i < n; i++) { const u = (i - c) / 3; fy[i] = 260 * L.d * Math.exp(-u * u) * (1 + .7 * (law.keep - .42)); }
+    }
+    for (let i = 1; i < n; i++) {                       // stretch
+      const j = o2 + 2 * i, dx = P[j] - P[j - 2], dy = P[j + 1] - P[j - 1], r = Math.hypot(dx, dy) || 1e-6;
+      const l0 = a * (1 + law.slack * (1 + .4 * Math.sin(clock * .27 - i * a / L.d * .006 + L.phase)));
+      const f = (r - l0) * (r > l0 ? 90 + 260 * TENSION : 1500) / r;
+      fx[i] -= f * dx; fy[i] -= f * dy; fx[i - 1] += f * dx; fy[i - 1] += f * dy;
+    }
+    for (let i = 1; i < n - 1; i++) {                   // bending
+      const j = o2 + 2 * i, bx = P[j - 2] - 2 * P[j] + P[j + 2], by = P[j - 1] - 2 * P[j + 1] + P[j + 3];
+      fx[i] += 2 * kb * bx; fy[i] += 2 * kb * by; fx[i - 1] -= kb * bx; fy[i - 1] -= kb * by; fx[i + 1] -= kb * bx; fy[i + 1] -= kb * by;
+    }
+    const p = L.p, q = L.q, N = li < 2 ? layers[li + 1] : null;
+    for (let i = 1; i < n - 1; i++) {                   // pressure travels; it leaks, late, to the land behind
+      const edge = Math.min(i, n - 1 - i), k = edge < 12 ? (12 - edge) * .5 : 0;
+      let s = 60 * (p[i - 1] - 2 * p[i] + p[i + 1]) - (.07 + k) * q[i] - .02 * p[i];
+      if (N) { const u = clamp((i * a - L.margin + N.margin) / N.a, 0, N.n - 1) | 0; s += .5 * (N.p[u] * .7 - p[i]); }
+      q[i] += s * ht;
+    }
+    for (let i = 1; i < n - 1; i++) p[i] += q[i] * ht;
+    // what the ground itself does about a visitor
+    const stir = Math.max(L.A, L.F, L.fear * (ruled === SHY)), wide = [105, 140, 190][li] * (tall ? .62 : 1) * (ruled === SLEEP ? 1.25 : 1);
+    const reach = clamp(level(L, L.ax) - ptr.y - [30, 64, 130][li], li > ptr.over ? 0 : tall ? 90 : 125, li > ptr.over ? Math.max(0, level(L, L.ax) - ptr.y - 95) : tall ? 220 : 320) /* a nearer dune comes up to the hand but does not hide what it is on */, back = L.F * -95 * L.d;
+    const rise = ruled === SHY ? L.A * ptr.trust * reach * .8 - L.fear * 120 * L.d + back : ruled === CROWD ? L.A * reach * .8 + back : ruled === SLEEP ? L.A * reach * .9 + back * .5 : ruled === SWAY ? L.A * reach * .7 + back * .6 : L.A * reach + back;
+    const rock = Math.sin(beat), swing = 1.5, breath = law.breath * Math.sin(clock * .9 - li * .5) * 2.5;
+    for (let i = 1; i < n - 1; i++) {
+      const j = o2 + 2 * i, x = P[j], y = P[j + 1], X = i * a - L.margin, dx = sx - x, dy = sy - y, r2 = dx * dx + dy * dy;
+      const m = law.reach / (r2 + law.reach), pull = clamp(G0 * m * m, -top, top) / Math.sqrt(r2 + 900);
+      const lvl = base[i] - breath - (law.humps < .5 ? 0 : law.humps * L.d * Math.pow(Math.abs(Math.cos(X * kH / 2 / Math.sqrt(L.d) + L.phase)), 1.5) * 1.6)
+        - (law.swells < .5 ? 0 : law.swells * L.d * swing * Math.sin((X - 46 * rock * L.d) * kS + L.phase + li * 1.9)) - (law.mounds < .5 ? 0 : law.mounds * L.d * Math.sin(X * kM + li * 2.1 + 1));
+      let ax = fx[i] + pull * dx * (ruled === HOME ? .5 : .12) - (.45 + .5 * (law.keep - .42)) * (x - X), ay = fy[i] + pull * dy - law.keep * (y - lvl) - p[i];
+      if (law.swells > 1) ax += law.swells * 1.5 * L.d * rock * swing;
+      if (stir > .02) {
+        const u = (X - L.ax) / wide, e = Math.exp(-u * u * (ruled === CROWD ? .5 : 1)), kk = 15 / L.time, fold = ruled === CROWD ? .5 + .5 * Math.cos((X - L.ax) / (19 + 15 * L.d)) : 1; // where they crowd, folds crowd
+        if (e > .004) { const go = lvl - rise * fold - y; ay += stir * e * (kk * (go > 0 && rise > 0 ? 0 : go) - 3.4 * V[j + 1]); /* it comes up to a visitor; it never sinks away from one unless it is afraid */ ax += stir * e * (L.F * -260 * Math.sign(u || 1) * -1 + L.A * (ruled === CROWD ? 0 : clamp((ptr.x - x) * .8, -70, 70))); }
+      }
+      V[j] = clamp((V[j] + ax * ht) * damp, -900, 900); V[j + 1] = clamp((V[j + 1] + ay * ht) * damp, -900, 900);
+    }
+    for (let i = 1; i < n - 1; i++) {
+      const j = o2 + 2 * i; P[j] += V[j] * ht; P[j + 1] += V[j + 1] * ht;
+      if (P[j] < box.x && P[j + 1] < box.y) { P[j + 1] = box.y; if (V[j + 1] < 0) V[j + 1] = 0; }
+    }
+  }
+}
+// The fast wave in the ground: it is what carries a new hour across the land, and what a knock sends out.
+const speedOf = () => Math.max(1200, W / .85);
+let blows = [];
+const strike = (li, x, m) => { if (!calm) blows.push({ li, x, m, t: 0 }); };
+function waves(h) {
+  for (const b of blows) {
+    const L = layers[b.li], f = (b.t < .09 ? 1 : -1) * 9000 * b.m * L.d * h;
+    for (let i = 1; i < L.n - 1; i++) { const u = (i * L.a - L.margin - b.x) / 90; if (u > -3 && u < 3) L.uv[i] += f * Math.exp(-u * u); }
+    b.t += h;
+  }
+  blows = blows.filter(b => b.t < .18 - 1e-6);
+  for (const L of layers) {
+    const { n, u, uv, was, a, o } = L, c = speedOf() / a, sub = Math.ceil(c * h / .8), dt = h / sub; was.set(u);
+    for (let s = 0; s < sub; s++) {
+      for (let i = 1; i < n - 1; i++) { const e = Math.min(i, n - 1 - i); uv[i] += (c * c * (u[i - 1] - 2 * u[i] + u[i + 1]) - (.9 + (e < 12 ? (12 - e) * 3 : 0)) * uv[i] - 6 * u[i]) * dt; }
+      for (let i = 1; i < n - 1; i++) u[i] += uv[i] * dt;
+    }
+    for (let i = 1; i < n - 1; i++) { const j = 2 * (o + i); P[j + 1] -= u[i] - was[i]; if (P[j] < box.x && P[j + 1] < box.y) P[j + 1] = box.y; }
+  }
+}
+
+/* ---------- the loose sand ----------
+   It lies on the skin and moves with it. Three things, all simulated:
+   s      how much sand lies on (or is missing from) the crest line; steeper than REPOSE it runs down
+   face   the sand on the open face of a layer, a grid in the skin's own coordinates: hollows and heaps. A face stands near its
+          steepest angle, so a hollow is filled from above and climbs as it closes
+   grains sand in the air or rolling. What is dug out is thrown; where a grain comes to rest it is added to the heap */
+const CS = COL / 2, FD = 4.4;        // width of a fine column, depth of a cell of the face
+const REPOSE = .66, G = 1500;         // the steepest a crest stands, and how hard things fall
+const HEAL = 2.6;                    // seconds in which the wind smooths a mark away
+const HEAVE = 560;                   // speed of the wave a blow sends out
+const MAXG = 1500, grains = { n: 0 };
+for (const k of ['x', 'y', 'vx', 'vy', 'r', 'at', 'li', 'roll', 'age', 'R', 'G', 'B', 'wind']) grains[k] = new Float32Array(MAXG);
+let thuds = [], dice = rng(29);
+function bed(L) {
+  L.sub = Math.round(L.a / 4.4); L.fn = (L.n - 2) * L.sub + 1; L.fh = Math.round([64, 96, 76][layers.indexOf(L)]); L.du = L.a / L.sub;
+  for (const k of ['sx', 'sy', 's', 'sw', 'flow']) L[k] = new Float64Array(L.fn);
+  for (const k of ['w', 'wv']) L[k] = new Float64Array(L.n);
+  L.face = new Float32Array(L.fn * L.fh); L.run = new Float32Array(L.fn * L.fh); L.live = 0; L.fresh = true;
+  const m = 2 * L.top.length; for (const k of ['cy', 'cY', 'cu', 'cw', 'dark', 'y1', 'y2', 'y3']) L[k] = new Float32Array(m);
+  L.shade = null;
+}
+const colAt = (L, x) => clamp(x / CS | 0, 0, L.cy.length - 1);
+const under = (x, y) => { for (let li = 2; li >= 0; li--) if (y > layers[li].cy[colAt(layers[li], x)]) return li; return -1; };
+const slopeAt = (L, x) => { const c = clamp(colAt(L, x), 3, L.cy.length - 4); return clamp((L.cy[c + 3] - L.cy[c - 3]) / (6 * CS), -3, 3); };
+const rgb = {}; const RGB = h => rgb[h] || (rgb[h] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255));
+const other = (col, k) => col.find(c => c !== col[k]) || CREAM;       // what lies under a colour
+function throwOne(li, x, y, vx, vy, r, at, wind) {
+  const q = grains; if (q.n >= MAXG || reduced.matches) return;
+  const L = layers[li], c = colAt(L, x), pal = HOURS[change && frontOf(li) > Math.abs(x - change.gx) ? change.to : scene].land[li];
+  const k = y > L.y3[c] ? 3 : y > L.y2[c] ? 2 : y > L.y1[c] ? 1 : 0, z = dice(), col = RGB(z < .4 ? pal[k] : z < .75 ? other(pal, k) : z < .88 ? CREAM : INK), i = q.n++;
+  q.x[i] = x; q.y[i] = y; q.vx[i] = vx; q.vy[i] = vy; q.r[i] = r; q.at[i] = Math.max(0, at); q.li[i] = li; q.roll[i] = 0; q.age[i] = 0; q.wind[i] = wind || 0;
+  q.R[i] = col[0]; q.G[i] = col[1]; q.B[i] = col[2];
+}
+// Push the sand out of a hollow and heap it on the rim: more of it ahead (ax, ay) and downhill. `rim` is the share that stays on the ground.
+function dig(li, x, y, r, deep, ax, ay, rim) {
+  const L = layers[li], c = colAt(L, x), ku = L.cu[c], kv = (y - L.cY[c]) / FD, m = clamp(slopeAt(L, x), -1.2, 1.2), R = r * 1.8, w = L.fn, F = L.face;
+  const k0 = Math.max(1, Math.floor(ku - R / L.du)), k1 = Math.min(w - 2, Math.ceil(ku + R / L.du)), j0 = Math.max(0, Math.floor(kv - R * 2 / FD)), j1 = Math.min(L.fh - 3, Math.ceil(kv + R * 2 / FD));
+  let out = 0, sum = 0;
+  for (let pass = 0; pass < 2; pass++) for (let j = j0; j <= j1; j++) for (let k = k0; k <= k1; k++) {
+    const X = (k - ku) * L.du, Y = (j - kv) * FD + m * X, d = Math.hypot(X, Y), th = r > 30 ? Math.atan2(Y, X) : 0, q = d / (r * (1 + .07 * Math.sin(th * 3 + x) + .05 * Math.sin(th * 5 + y))), i = j * w + k;
+    if (q < 1) { if (!pass) { const t = -deep * (1 - q * q); if (F[i] > t) { out += F[i] - t; F[i] = t; L.run[i] = 1; } } }
+    else if (q < 1.75) { const e = (1 - Math.abs(q - 1.32) / .45) * Math.max(.1, 1 + .9 * (ax * X + ay * Y) / d + .4 * Y / d); if (e > 0) { if (!pass) sum += e; else F[i] = Math.min(10, F[i] + out * rim * e / sum); } }
+  }
+  if (kv * FD < r) { // it reaches the crest: the outline breaks too
+    const g = deep * 1.5 * (1 - Math.max(0, kv * FD) / r);
+    for (let k = k0; k <= k1; k++) { const q = Math.abs(k - ku) * L.du / r; if (q < 1) L.s[k] = Math.min(L.s[k], -g * (1 - q * q)); else if (q < 1.7) L.s[k] = Math.max(L.s[k], g * .4 * (1 - Math.abs(q - 1.3) / .4)); }
+  }
+  L.live = 1;
+}
+function press(li) {                  // a blow: a crater, sand in the air, and a wave to follow
+  const L = layers[li], x = ptr.x, y = ptr.y, big = (tall ? .78 : 1) * (.72 + .28 * L.d), at = y - L.cy[colAt(L, x)];
+  ptr.still = 0; dig(li, x, y, 60 * big, 30, 0, 0, .4);
+  for (let i = 0; i < 260; i++) {
+    const a = (dice() + dice() - 1) * 1.2, v = (270 + 720 * Math.pow(dice(), 1.3)) * Math.sqrt(big), e = Math.sqrt(dice()) * 44 * big, th = dice() * 6.28;
+    throwOne(li, x + Math.cos(th) * e, y + Math.sin(th) * e * .6, Math.sin(a) * v * .8, -Math.cos(a) * v, 1.5 + 4.2 * Math.pow(dice(), 2.4) + (i < 20 ? 3 : 0), at + (dice() * 1.5 - .55) * 60 * big);
+  }
+  for (let k = 0; k < 3; k++) thuds.push({ li: k, x, m: k === li ? 1 : .55, t: -.07 * Math.abs(k - li) });
+  for (let i = 1; i < L.n - 1; i++) { const j = 2 * (L.o + i), u = (P[j] - x) / 80; V[j + 1] += 240 * L.d * Math.exp(-u * u); }
+  strike(li, x, .3);
+}
+function letGo() {                    // what was held down comes back up
+  if (ptr.hold === null || ptr.held < .25) return; const L = layers[ptr.hold], m = Math.min(1, ptr.held / 1.2);
+  thuds.push({ li: ptr.hold, x: ptr.x, m: -.9 * m, t: 0 });
+  const at = ptr.y - L.cy[colAt(L, ptr.x)]; for (let i = 0; i < 90 * m; i++) { const a = (dice() - .5) * 1.1, v = 160 + 330 * dice(); throwOne(ptr.hold, ptr.x + (dice() - .5) * 60, ptr.y + (dice() - .3) * 20, Math.sin(a) * v, -Math.cos(a) * v, 1.3 + 2.6 * Math.pow(dice(), 2), at + (dice() - .3) * 50); }
+}
+function rub(h) {                     // a hand that passes: slow, it draws a furrow; fast, it tears the sand up and carries it along
+  if (!ptr.on || calm) { ptr.rx = undefined; return; }
+  if (ptr.rx === undefined) { ptr.rx = ptr.x; ptr.ry = ptr.y; ptr.quick = 0; }
+  const dx = ptr.x - ptr.rx, dy = ptr.y - ptr.ry, d = Math.hypot(dx, dy); ptr.quick += (d / h - ptr.quick) * ease(.05);
+  if (ptr.hold !== null && d < 1) { // held: it goes on sinking, and the sand above runs in
+    if (stepN % 6 === 0) { const b = (tall ? .78 : 1) * Math.min(1, .5 + ptr.held); dig(ptr.hold, ptr.x, Math.max(ptr.y, layers[ptr.hold].cy[colAt(layers[ptr.hold], ptr.x)] + 16), (56 + 26 * Math.min(1.4, ptr.held)) * b, 30 + 6 * Math.min(2, ptr.held), 0, 0, .12); }
+    return;
+  }
+  if (d < 3) return;
+  const steps = Math.min(40, Math.ceil(d / 6)), nx = dx / d, ny = dy / d, v = Math.min(ptr.quick, 3200), fast = smooth(900, 1900, v), held = ptr.hold !== null;
+  for (let i = 1; i <= steps; i++) {
+    const x = ptr.rx + dx * i / steps, y = ptr.ry + dy * i / steps, li = held ? ptr.hold : under(x, y + 14 + 34 * fast); if (li < 0) continue;
+    const L = layers[li], top = L.cy[colAt(L, x)], yy = Math.max(top, y), big = (tall ? .85 : 1) * (.75 + .25 * L.d);
+    dig(li, x, yy, (held ? 30 : 15 + 7 * fast) * big, held ? 22 : mix(13, 8, fast), nx, ny, held ? .8 : .9);
+    const many = held ? 1.6 : 2.6 * fast; let n = many | 0; if (dice() < many - n) n++;
+    while (n-- > 0) throwOne(li, x, yy + 3, nx * (120 + v * .3 * dice()), ny * 60 - 90 - 300 * dice() * (.4 + fast), 1.2 + 2.6 * Math.pow(dice(), 2), yy - top + (dice() - .3) * 50, fast * nx * v * .22);
+  }
+  ptr.rx = ptr.x; ptr.ry = ptr.y;
+}
+function slump(L) {                   // the face: what stands too steep slides, and it slides down
+  const w = L.fn, F = L.face, R = L.run; let most = 0;
+  for (let j = L.fh - 2; j >= 0; j--) for (let i = j * w + 1, end = i + w - 2; i < end; i++) {
+    let e = F[i], d = e - F[i + w]; R[i] *= .9;
+    if (e === 0 && d === 0 && F[i + 1] === 0) continue;
+    if (d > 2.2) { const q = .16 * (d - 2.2); e -= q; F[i + w] += q; if (q > .1) R[i] = Math.min(1, R[i] + 2 * q); } else if (d < -10) { const q = .2 * (d + 10); e -= q; F[i + w] += q; }
+    d = e - F[i + 1]; if (d > 4.5) { const q = .2 * (d - 4.5); e -= q; F[i + 1] += q; } else if (d < -4.5) { const q = .2 * (d + 4.5); e -= q; F[i + 1] += q; }
+    e *= 1 - 1 / (60 * HEAL); if (e < .05 && e > -.05) e = 0; F[i] = e; if (e > most) most = e; else if (-e > most) most = -e;
+  }
+  F.fill(0, (L.fh - 1) * w); if (most < .3) { L.live = 0; F.fill(0); R.fill(0); } L.fresh = true;
+}
+function sand(h) {
+  if (stepN % 12 === 0) { const li = under(ptr.x, ptr.y); ptr.over = li < 0 ? 9 : li; }
+  rub(h);
+  for (const t of thuds) { t.t += h; if (t.t < 0) continue; const L = layers[t.li];
+    for (let i = 1; i < L.n - 1; i++) { const q = (i * L.a - L.margin - t.x) / 74, e = q * q; if (e < 9) L.wv[i] -= 1250 * t.m * (.7 + .3 * L.d) * (1 - 2 * e) * Math.exp(-e) * h / .05; } }
+  thuds = thuds.filter(t => t.t < .05);
+  layers.forEach((L, li) => {
+    const { n, a, sub, fn, sx, sy, s, sw, flow, w, wv } = L, o = 2 * L.o, c2 = HEAVE * HEAVE / (a * a);
+    for (let i = 1; i < n - 1; i++) { const e = Math.min(i, n - 1 - i); wv[i] += (c2 * (w[i - 1] - 2 * w[i] + w[i + 1]) - (1.1 + (e < 12 ? (12 - e) * 2 : 0)) * wv[i] - 8 * w[i]) * h; }
+    for (let i = 1; i < n - 1; i++) w[i] = clamp(w[i] + wv[i] * h, -46, 46);
+    for (let i = 1, k = 0; i < n - 1; i++) {       // the skin, finely
+      const j = o + 2 * i, ax = (P[j - 2] + P[j]) / 2, ay = (P[j - 1] + P[j + 1]) / 2, bx = P[j], by = P[j + 1], ex = (bx + P[j + 2]) / 2, ey = (by + P[j + 3]) / 2, wa = (w[i - 1] + w[i]) / 2, wb = (w[i] + w[i + 1]) / 2;
+      for (let t = 0; t < sub; t++, k++) { const u = t / sub, v = 1 - u, p = v * v, q = 2 * u * v, r = u * u; sx[k] = ax * p + bx * q + ex * r; sy[k] = ay * p + by * q + ey * r; sw[k] = wa + (wb - wa) * u; }
+      if (i === n - 2) { sx[k] = ex; sy[k] = ey; sw[k] = wb; }
+    }
+    const heal = 1 - h / (HEAL * 1.3), rest = Math.exp(-h / .3);
+    for (let k = 1; k < fn - 2; k++) {              // a crest too steep to stand runs down
+      const dx = Math.max(1.2, Math.abs(sx[k + 1] - sx[k])), D = (sy[k + 1] - s[k + 1]) - (sy[k] - s[k]), over = Math.abs(D) - REPOSE * dx; flow[k] *= rest;
+      if (over > 0) { const hi = D > 0 ? k : k + 1, lo = D > 0 ? k + 1 : k, q = Math.min(.2 * over, .9, Math.max(0, s[hi] + 9), Math.max(0, 24 - s[lo])); s[hi] -= q; s[lo] += q; flow[k] = Math.min(1, flow[k] + q * .2);
+        if (q > .03 && !calm && grains.n < 300 && dice() < q * .08) throwOne(li, sx[k], sy[k] - s[k] - 1, Math.sign(D) * 60, -20 - 50 * dice(), 1.2 + 2 * dice() * dice(), dice() * dice() * 60); }
+      s[k] *= heal;
+    }
+    if (!calm) for (let i = 14; i < n - 14; i += 2) if (wv[i] > 95 && dice() < wv[i] * .00042) { // the wave tosses what lies loose on it
+      const j = o + 2 * i, x = P[j]; if (x > 0 && x < W) throwOne(li, x, L.cy[colAt(L, x)] - 1, (dice() - .5) * 90, -wv[i] * (.7 + .9 * dice()), 1.3 + 2.4 * dice() * dice(), dice() * 26); }
+    if (L.live && !(stepN & 1)) slump(L);
+  });
+  fly(h);
+}
+function fly(h) {
+  const q = grains;
+  for (let i = 0; i < q.n; i++) {
+    const L = layers[q.li[i]]; let x = q.x[i], y = q.y[i], gone = x < -60 || x > W + 60;
+    if (!gone) {
+      const top = L.cy[colAt(L, x)]; q.age[i] += h;
+      if (!q.roll[i]) {
+        q.vy[i] += G * h; q.wind[i] *= 1 - 1.6 * h; q.vx[i] += (q.wind[i] - q.vx[i] * .5) * h * 1.5; x += q.vx[i] * h; y += q.vy[i] * h;
+        const ground = top + q.at[i];
+        if (q.vy[i] > 0 && y > ground) { y = ground; if (q.vy[i] > 330 && q.r[i] > 2) { q.vy[i] *= -.24; q.vx[i] *= .6; } else { q.roll[i] = 1; q.vy[i] *= .12; q.age[i] = 0; } }
+      } else {                         // on the ground it rolls downhill and is stopped by the rest
+        const m = slopeAt(L, x), pull = G * .5 * m / (1 + m * m), v = q.vx[i], hold = 420 * h;
+        let nv = v + pull * h; nv = Math.abs(nv) < hold ? 0 : nv - Math.sign(nv) * hold; q.vx[i] = clamp(nv, -420, 420); q.vy[i] = Math.max(0, q.vy[i] - 130 * h);
+        x += q.vx[i] * h; q.at[i] += (q.vy[i] + Math.abs(q.vx[i]) * .12) * h; y = L.cy[colAt(L, x)] + q.at[i];
+        if (Math.abs(q.vx[i]) > 14 && q.age[i] < 2.5) q.age[i] = Math.min(q.age[i], .3);
+        if (q.age[i] > .75) { gone = true; const c = colAt(L, x), k = clamp(L.cu[c] | 0, 1, L.fn - 2), j = (y - L.cY[c]) / FD | 0; if (j >= 0 && j < L.fh - 2) { const F = L.face, f = j * L.fn + k; F[f] = Math.min(9, F[f] + q.r[i] * .8); L.live = 1; } }
+      }
+      if (x < box.x + q.r[i] + 2 && y < box.y + q.r[i] + 2) { if (q.x[i] >= box.x + q.r[i] + 2) { x = q.x[i]; q.vx[i] *= -.3; } else { y = box.y + q.r[i] + 2; q.vy[i] = Math.abs(q.vy[i]) * .2; } } // the words are solid to it too
+      q.x[i] = x; q.y[i] = y;
+    }
+    if (gone) { const z = --q.n; for (const k in q) if (k !== 'n') q[k][i] = q[k][z]; i--; }
+  }
+}
+
+/* ---------- from one hour to the next ----------
+   Later in the day: a wave leaves the foot of the sun, runs through the land with the new colours behind it, and as it passes
+   it throws the new sky up from behind the horizon. Earlier: the sky sinks back, and where it lands the wave starts. */
+const CW = 24;                       // a column of sky
+function begin(k) {
+  const nc = Math.ceil(W / CW) + 1, fwd = k > scene, x = clamp(place(day)[0], 0, W);
+  change = { from: scene, to: k, fwd, lo: Math.max(k, scene), hi: Math.min(k, scene), x, t: 0, ground: -1, Y: new Float64Array(nc).fill(fwd ? H : -70), v: new Float64Array(nc), done: false };
+  $('meta[name=theme-color]').content = HOURS[k].sky; dusk(true);
+  if (fwd) quake(x);
+}
+function quake(x) { change.ground = change.t; change.gx = x; ruled = change.to; hurry = 1; for (let li = 0; li < 3; li++) change['s' + li] = false; }
+const skinAt = (L, x) => Math.min(L.top[clamp(x / COL, 0, L.top.length - 1) | 0], H + 40);
+const frontOf = li => change.ground < 0 ? -1 : (change.t - change.ground - .09 * li) * speedOf(); // how far the wave has gone in this layer
+function turn(h) {
+  const c = change, far = layers[0], g0 = 2 * (H * .7) / .36, nc = c.Y.length; c.t += h; let busy = false;
+  for (let i = 0; i < nc; i++) {
+    const x = i * CW, foot = skinAt(far, x) + 12, d = Math.abs(x - c.x) / speedOf();
+    if (c.fwd ? c.t > d * .8 : c.t > d * .55) {
+      const l = c.Y[Math.max(0, i - 1)], r = c.Y[Math.min(nc - 1, i + 1)];
+      if (c.v[i] === 0) c.Y[i] = c.fwd ? Math.min(c.Y[i], foot) : c.Y[i];
+      c.v[i] += ((c.fwd ? -g0 : g0) * .8 + 60 * clamp(l - 2 * c.Y[i] + r, -120, 120)) * h;
+      if (c.fwd) c.v[i] = Math.min(c.v[i], -1);
+      c.Y[i] += c.v[i] * h;
+      if (!c.fwd && c.Y[i] >= foot) { if (c.ground < 0) quake(x); c.Y[i] = H + 40; c.v[i] = 0; }
+    } else if (c.fwd) c.Y[i] = foot;
+    if (c.fwd ? c.Y[i] > -70 : c.Y[i] < foot - 2) busy = true;
+    c.Y[i] = clamp(c.Y[i], -90, H + 60);
+  }
+  if (c.ground >= 0) {
+    for (let li = 0; li < 3; li++) if (frontOf(li) >= 0 && !c['s' + li]) { c['s' + li] = true; strike(li, c.gx, li ? .85 : 1); }
+    if (frontOf(2) < Math.max(c.gx, W - c.gx) + 330) busy = true;
+  } else busy = true;
+  if (!busy || c.t > 4) { scene = c.to; change = null; rested = 0; dusk(false); }
+}
+let dusky = false;
+function dusk(on) {                   // which words are dark and which are light
+  dusky = on && change && (change.lo === SLEEP); root.classList.toggle('dusk', !!dusky); root.classList.toggle('night', scene === SLEEP);
+  document.body.style.background = HOURS[scene].sky;
+  if (!dusky) copies.forEach(c => { c.style.clipPath = 'inset(0 0 100% 0)'; });
+}
+function cutWords() {
+  if (!dusky || !change) return;
+  let a = '', w = innerWidth, y = i => ((change.Y[i] + 30) * S).toFixed(1) + 'px';
+  for (let i = 0; i < change.Y.length; i++) a += `${(i * CW * S).toFixed(1)}px ${y(i)},`;
+  copies[0].style.clipPath = `polygon(${a}${w + 60}px ${y(change.Y.length - 1)},${w + 60}px -200px,-60px -200px,-60px ${y(0)})`;
+  copies[1].style.clipPath = `polygon(${a}${w + 60}px ${y(change.Y.length - 1)},${w + 60}px 9999px,-60px 9999px,-60px ${y(0)})`;
+}
+
+function skyline(L) {                 // height of the land above each column of the page: the skin, the loose sand on it, the wave under it
+  const { cy, cY, cu, cw, top } = L, m = cy.length; cy.fill(1e9);
+  for (let k = 1; k < L.fn; k++) {
+    let a = k - 1, b = k; if (L.sx[a] > L.sx[b]) { a = k; b = k - 1; }
+    const x0 = L.sx[a], x1 = L.sx[b], y0 = L.sy[a], y1 = L.sy[b], z0 = L.s[a] + L.sw[a], z1 = L.s[b] + L.sw[b];
+    const c0 = Math.max(0, Math.ceil(x0 / CS - .5)), c1 = Math.min(m - 1, Math.floor(x1 / CS - .5)), w = 1 / ((x1 - x0) || 1);
+    for (let c = c0; c <= c1; c++) {
+      const x = (c + .5) * CS, t = (x - x0) * w, Y = y0 + (y1 - y0) * t; let y = Y - z0 - (z1 - z0) * t;
+      if (x < box.x + 2 && y < box.y) y = box.y;
+      if (y < cy[c]) { cy[c] = y; cY[c] = Y; cu[c] = a + (b - a) * t; cw[c] = L.sw[a]; }
+    }
+  }
+  for (let c = 1; c < m; c++) if (cy[c] > 1e8) { cy[c] = cy[c - 1]; cY[c] = cY[c - 1]; cu[c] = cu[c - 1]; cw[c] = cw[c - 1]; }
+  for (let c = 0; c < top.length; c++) top[c] = Math.min(cy[2 * c], cy[2 * c + 1]);
+}
+const pastBuf = [];
+function past(sec, slot) {            // the state as it was `sec` seconds ago
+  const f = clamp(sec / (DT * HIST_EVERY), 0, Math.max(0, histLen - 2)), i = Math.floor(f), u = f - i;
+  const A = hist[(histHead - i + HIST_N) % HIST_N], B = hist[(histHead - i - 1 + HIST_N) % HIST_N];
+  let to = pastBuf[slot]; if (!to || to.length !== A.length) to = pastBuf[slot] = new Float32Array(A.length);
+  for (let k = 0; k < A.length; k++) to[k] = A[k] + (B[k] - A[k]) * u;
+  return to;
+}
+
+/* ---------- the sun ----------
+   It is eclipsed: a moon covers a little more of it in every section, until the last one is dark, so the sun shows how far down the page
+   you are. The daylight round it shrinks to match.
+   Everything here is stepped with forces, except where the sun and the moon want to stand, which follows the scroll. */
+const DOT0 = 34, DOTK = 1.32;
+let star = null, luck = null;
+const roll = (a, b) => a + (b - a) * luck();
+function dawn() {
+  luck = rng(SEED + 3); const m = moonAt(day); star = { x: P[0] + m[0] * sun.r, y: P[1] + m[1] * sun.r, vx: 0, vy: 0, edge: new Float64Array(RIM), ve: new Float64Array(RIM) };
+}
+function speckle(x, y, r) {           // the sprayed dots, thicker on the side away from the light
+  const q = clamp(Math.round(Math.log(r / DOT0) / Math.log(DOTK)), 0, dots.length - 1); g.drawImage(dots[q], x - r, y - r, 2 * r, 2 * r);
+}
+function loop(p, pts) {               // a closed soft line through points
+  const n = pts.length, m = i => { const a = pts[i % n], b = pts[(i + 1) % n]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
+  p.moveTo(...m(n - 1)); for (let i = 0; i < n; i++) p.quadraticCurveTo(...pts[i], ...m(i)); p.closePath();
+}
+
+/* The moon has its own weight, so it swings after the sun; the daylight round the sun is a loose skin,
+   as wide as the part of the sun that still shows; when all of it is covered only the sun's edge and its outer light are left. */
+const RIM = 60, MOON = .885;
+const MOONS = [[2.02, -1.24], [1.06, -.96], [.86, -.55], [.46, -.26], [.012, -.012]]; // where the moon stands from the sun, in sizes of the sun
+function moonAt(d) { const i = Math.min(3, Math.floor(d)), f = d - i, e = f * f * (3 - 2 * f); const m = MOONS[i].map((v, q) => mix(v, MOONS[i + 1][q], e)); if (tall) { m[0] *= .88; m[1] *= mix(1, .3, Math.min(1, d)); } return m; }
+function eclipse(h) {
+  const m = moonAt(day), near = smooth(3.4, 4, day), t = clock * .21, sway = mix(.05, .035, near), R = sun.r;
+  const tx = P[0] + (m[0] + sway * Math.cos(t)) * R, ty = P[1] + (m[1] + sway * Math.sin(t)) * R, s = star, k = mix(5, 16, near), c = mix(2.9, 7, near);
+  s.vx += (k * (tx - s.x) - c * s.vx) * h; s.vy += (k * (ty - s.y) - c * s.vy) * h; s.x += s.vx * h; s.y += s.vy * h;
+  { const qx = s.x - box.x, qy = s.y - box.y, need = R * MOON + 8; if (qx < need && qy < need) { if (qx > qy) { s.x = box.x + need; s.vx = Math.max(0, s.vx); } else { s.y = box.y + need; s.vy = Math.max(0, s.vy); } } } // the words are solid to it
+  if (luck() < h * 5) { const i = luck() * RIM | 0, a = roll(-.16, .2); for (let j = -5; j <= 5; j++) s.ve[(i + j + RIM) % RIM] += a * Math.exp(-j * j / 9); }
+  for (let i = 0; i < RIM; i++) s.ve[i] += (9 * (s.edge[(i + 1) % RIM] - 2 * s.edge[i] + s.edge[(i + RIM - 1) % RIM]) - 1.4 * s.edge[i] - .8 * s.ve[i]) * h;
+  for (let i = 0; i < RIM; i++) s.edge[i] += s.ve[i] * h;
+}
+function eclipsed(C) {
+  const x = P[0], y = P[1], R = sun.r, s = star, free = Math.hypot(Math.max(0, x - box.x), Math.max(0, y - box.y)) / R - .06, D = Math.hypot(s.x - x, s.y - y) / R;
+  const day = 1.33 + .95 * smooth(.1, 2.2, D), pts = [];
+  for (let i = 0; i < RIM; i++) { const a = i / RIM * 6.2832, r = R * Math.min(day * (1 + .8 * clamp(s.edge[i], -.16, .2)), Math.max(1, free)); pts.push([x + Math.cos(a) * r, y + Math.sin(a) * r]); }
+  const p = new Path2D(); loop(p, pts); g.fillStyle = C.rings[0]; g.fill(p);
+  g.fillStyle = C.sun; g.beginPath(); g.arc(x, y, R, 0, 7); g.fill(); speckle(x, y, R);
+  g.fillStyle = INK; g.beginPath(); g.arc(s.x, s.y, R * MOON, 0, 7); g.fill();
+}
+
+/* ---------- the picture ---------- */
+let stip = null, dots = [];
+function textures() {
+  // sprayed paint: dots that thin out down the land and across the sun
+  const r = rng(7), c = document.createElement('canvas'); c.width = 512; c.height = Math.ceil(300 * dpr);
+  const x = c.getContext('2d'); x.fillStyle = INK;
+  for (let i = 0; i < 26000; i++) { const v = Math.pow(r(), 2.4) * c.height, s = dpr * (.5 + r() * .7); x.fillRect(r() * 512, v, s, s); }
+  stip = c; dots = [];
+  for (let q = 0; q < 8; q++) {         // one for every size of sun, so the dots are always the same size
+    const R = Math.ceil(DOT0 * Math.pow(DOTK, q) * S * dpr), b = document.createElement('canvas'); b.width = b.height = 2 * R;
+    const y = b.getContext('2d'); y.fillStyle = INK;
+    for (let i = 0; i < R * R * .5 / dpr; i++) {
+      const a = r() * 6.283, q = Math.sqrt(r()) * R, px = Math.cos(a) * q, py = Math.sin(a) * q, e = Math.hypot(px + R * .35, py + R * .4) / (R * 1.5);
+      if (r() < Math.pow(e, 4) * .8) y.fillRect(R + px, R + py, dpr * .9, dpr * .9);
+    }
+    dots.push(b);
+  }
+  const gc = $('#grain'); gc.width = cv.width; gc.height = cv.height; const z = gc.getContext('2d');
+  const t = document.createElement('canvas'); t.width = t.height = 256; const tx = t.getContext('2d'), im = tx.createImageData(256, 256);
+  for (let i = 0; i < im.data.length; i += 4) { const l = r() > .5; im.data[i] = l ? 241 : 19; im.data[i + 1] = l ? 235 : 18; im.data[i + 2] = l ? 221 : 16; im.data[i + 3] = r() * 26; }
+  tx.putImageData(im, 0, 0); z.fillStyle = z.createPattern(t, 'repeat'); z.fillRect(0, 0, gc.width, gc.height);
+}
+function landPath(A, L, off, flat) {
+  const p = new Path2D(), b = level(L, box.x), Y = k => b + (A[k] - b) * flat + off; let j = 2 * L.o;
+  p.moveTo(A[j], H + 60); p.lineTo(A[j], Y(j + 1));
+  for (let i = 1; i < L.n - 1; i++) { j = 2 * (L.o + i); const y = Y(j + 1); p.quadraticCurveTo(A[j], y, (A[j] + A[j + 2]) / 2, (y + Y(j + 3)) / 2); }
+  p.lineTo(A[2 * (L.o + L.n - 1)], H + 60); p.closePath(); return p;
+}
+function spray(L) {       // sprayed dots hang from the skin, column by column
+  const hh = 190 * L.d, w = COL * S * dpr;
+  g.globalAlpha = .55;
+  for (let c = 0; c < L.top.length; c++) if (L.top[c] < H) g.drawImage(stip, (c * w) % (512 - w), 0, w, stip.height, c * COL, L.top[c], COL, hh);
+  g.globalAlpha = 1;
+}
+function heaven(C) {
+  g.fillStyle = C.sky; g.fillRect(0, 0, W, H);
+  eclipsed(C);
+}
+function strata(li, k, ps, p1) {
+  const col = HOURS[k].land[li];
+  g.fillStyle = col[0]; g.fill(ps[0]);
+  for (let q = 1; q < 4; q++) { g.fillStyle = col[q]; g.fill(ps[q]); } // under the skin, the skin as it used to be
+}
+function reached(li) {                // the part of the land the wave has crossed: quick along the skin, late in the depths
+  const f = frontOf(li), L = layers[li], p = new Path2D(); if (f <= 0) return null;
+  for (const s of [-1, 1]) {
+    const x0 = change.gx + s * f, y0 = skinAt(L, x0);
+    if (s < 0) p.moveTo(x0, -200); else p.lineTo(change.gx, H + 80);
+    const pts = []; for (let y = y0; y < H + 90; y += 18) { const e = y - y0; pts.push([s * Math.max(0, f - e * .55 - 30 * Math.sin(e / 46)) + change.gx, y]); }
+    if (s < 0) for (const q of pts) p.lineTo(...q); else { for (const q of pts.reverse()) p.lineTo(...q); p.lineTo(x0, -200); }
+  }
+  p.closePath(); return p;
+}
+/* ---------- the sand as it is painted ----------
+   Every point of the land is asked which grain it belongs to. Grains are fixed in the skin's own coordinates, so they ride with the
+   ground, and a grain has one flat colour: that of its stripe, or of the shade it lies in. No WebGL: strata() and spray() do the work. */
+const FRAG = `#version 300 es
+precision highp float; precision highp int;
+uniform sampler2D D, F; uniform vec2 size, fdim, face; uniform float Z, t; uniform int li; uniform vec4 front; uniform vec2 foot; uniform vec3 A[4], B[4], ink, cream; uniform float sunx, depth;
+out vec4 o;
+vec4 h4(vec2 p) { uvec2 q = uvec2(ivec2(p) + 32768); uint a = q.x * 1597334677u ^ q.y * 3812015801u; a = (a ^ a >> 15) * 2246822519u; uint b = (a ^ a >> 13) * 3266489917u, c = (b ^ b >> 16) * 668265263u, d = (c ^ c >> 15) * 374761393u; return vec4(uvec4(b, c, d, d * 2654435761u) >> 8) / 16777216.; }
+vec4 row(int r, float x) { float q = clamp(x / ${CS.toFixed(2)} - .5, 0., size.x - 1.001); int i = int(q); return mix(texelFetch(D, ivec2(i, r), 0), texelFetch(D, ivec2(i + 1, r), 0), q - float(i)); }
+void main() {
+  vec2 p = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y) / Z;
+  vec4 a = row(3 * li, p.x); if (p.y < a.y - 3.) discard;
+  if (li < 2 && p.y > row(3 * li + 3, p.x).y + 4.) discard;
+  vec4 b = row(3 * li + 1, p.x), e = row(3 * li + 2, p.x), a2 = row(3 * li, p.x + 3.);
+  float m = clamp((a2.x - a.x) / 3., -1.5, 1.5), du = max(.25, (a2.z - a.z) / 3.), U = a.z * face.x, V = p.y - a.x + e.y;
+  vec2 fuv = (vec2(a.z, V / face.y) + .5) / fdim; vec2 dent = texture(F, fuv).rg;
+  float slide = max(dent.g, e.x * step(p.y - a.y, 46. * depth)); // sand that is running: its grains go down the face
+  float run = slide > .16 ? floor(t * 26.) : 0.;
+  // the grain this point belongs to
+  float g = 2.5 + .9 * depth, best = 1e9; vec2 q = vec2(U, V) / g, c = floor(q), id = c, at = vec2(0);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 k = c + vec2(i, j), w = k + .15 + .7 * h4(k - vec2(0, run)).xy; vec2 z = (w - q) * g; z.x /= du * face.x; z.y += m * z.x; float r = dot(z, z);
+    if (r < best) { best = r; id = k; at = w * g; }
+  }
+  vec4 h = h4(id - vec2(0, run)), h2 = h4(id + 971.); best = sqrt(best);
+  float y = p.y + (at.y - V);              // the grain's own height decides its colour, so that every edge is an edge of grains
+  if (p.y < a.y + (h.x - .5) * 1.8 * depth) { if (p.y < a.y - .5 / Z) discard; }
+  float stray = (h.y - .5) * 2. + (h.z > .86 ? (h2.x - .5) * 26. * depth * h2.y : 0.), yy = y + stray;
+  int k = yy > b.z ? 3 : yy > b.y ? 2 : yy > b.x ? 1 : 0;
+  bool nw = false; if (front.z > .5) { float s = p.x < front.x ? foot.x : foot.y, ee = max(0., p.y - s); nw = abs(p.x - front.x) + (h.x - .5) * 14. < front.y - ee * .55 - 30. * sin(ee / 46.); }
+  vec3 col = nw ? B[k] : A[k], alt = ink; for (int i = 3; i >= 0; i--) { vec3 v = nw ? B[i] : A[i]; if (distance(v, col) > .02) alt = v; }
+  float hole = dent.r + (h.w - .5) * 1.6;
+  if (hole < -4.) { vec3 v = col; col = alt; alt = v; }
+  bool black = distance(col, ink) < .02; vec3 dot_ = black ? alt : ink;
+  // how much of it lies in shade
+  float d = y - a.y, away = p.x < sunx ? -1. : 1., shade = .025;
+  shade += .3 * exp(-d / (7. * depth));
+  float edge = b.w * (1. + .16 * sin(U * .03 + 1.) + .1 * sin(U * .083)) ;
+  bool dusk = d < edge; if (dusk) shade += .16 + .72 * pow(d / max(edge, 1.), 1.6); // the far side of a dune: a crisp ridge line, sprayed towards the crest
+  float L = (13. + 13. * depth) * (.8 + .5 * smoothstep(0., 190., V)), ph = (at.y + 8. * depth * sin(at.x * .013 / depth + float(li) * 2.) + 3.5 * depth * sin(at.x * .037 / depth + at.y * .02)) / L + t * .012, f = fract(ph), n = floor(ph);
+  float broken = smoothstep(-.35, .75, sin(at.x * .0085 / depth + n * 2.4) + .45 * sin(at.x * .021 / depth + n * 5.));
+  float w = .24 * broken;                  // wind ripples: long strokes that taper, a crisp lip, and a sprayed lee that thins out
+  if (f < w) shade = 1.; else if (f < .66) shade += .5 * broken * pow(1. - (f - w) / (.66 - w), 1.5);
+  bool lip = f > .86 && broken > .45 && !dusk;
+  vec2 px = 1.6 / fdim; float gx = (texture(F, fuv + vec2(px.x, 0)).r - texture(F, fuv - vec2(px.x, 0)).r), gy = texture(F, fuv + vec2(0, px.y)).r - texture(F, fuv - vec2(0, px.y)).r, lit = gy * .75 + gx * away * .75;
+  bool bright = false;
+  if (hole < -4.) shade = 0.; if (lit < -4.6) shade = 1.; else if (lit > 4.6) { shade = 0.; bright = true; } // a hollow: clean colour, one wall in shade and one in the light
+  float rad = g * (.3 + .25 * h2.z), hit = shade > .93 ? 1. : smoothstep(.5, -.5, (best - rad) * Z);
+  if (h.z < shade * (black && shade < .93 ? .55 : 1.)) col = mix(col, dot_, hit);
+  else if (!black && h.w < (bright ? .8 : lip ? .42 : 0.)) col = mix(col, cream, smoothstep(.5, -.5, (best - g * .5) * Z));
+  float cover = clamp((p.y - a.y) * Z + .5, 0., 1.); o = vec4(col * cover, cover);
+}`;
+const PVERT = `#version 300 es
+layout(location=0) in vec4 a; layout(location=1) in vec4 b; uniform vec2 size; uniform float Z; out vec4 c; out float r;
+void main() { gl_Position = vec4(a.x * Z / size.x * 2. - 1., 1. - a.y * Z / size.y * 2., 0, 1); r = a.z * Z; gl_PointSize = 2. * r + 2.; c = vec4(b.rgb, a.w); }`;
+const PFRAG = `#version 300 es
+precision highp float; in vec4 c; in float r; out vec4 o;
+void main() { vec2 p = (gl_PointCoord - .5) * (2. * r + 2.); float th = atan(p.y, p.x) + c.a, k = clamp(r * (.88 + .1 * sin(th * 2.) + .05 * sin(th * 4. + 1. + c.a)) - length(p) + .5, 0., 1.); if (k <= 0.) discard; o = vec4(c.rgb * k, k); }`;
+let gl = null, glTried = false, G1, G2, glD, glF, glV, dataD, dataP = new Float32Array(MAXG * 8);
+function openGL() {
+  glTried = true; const c = document.createElement('canvas'), x = c.getContext('webgl2', { alpha: true, antialias: false, premultipliedAlpha: true, powerPreference: 'high-performance' }); if (!x) return;
+  c.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = null; }); c.addEventListener('webglcontextrestored', () => { openGL(); });
+  const make = (v, f) => { const p = x.createProgram(); for (const [t, s] of [[x.VERTEX_SHADER, v], [x.FRAGMENT_SHADER, f]]) { const q = x.createShader(t); x.shaderSource(q, s); x.compileShader(q); if (!x.getShaderParameter(q, x.COMPILE_STATUS)) { console.error(x.getShaderInfoLog(q)); return null; } x.attachShader(p, q); } x.linkProgram(p);
+    const u = {}; for (let i = 0, n = x.getProgramParameter(p, x.ACTIVE_UNIFORMS); i < n; i++) { const w = x.getActiveUniform(p, i).name.replace('[0]', ''); u[w] = x.getUniformLocation(p, w); } return { p, u }; };
+  G1 = make('#version 300 es\nvoid main() { gl_Position = vec4(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1., 0, 1); }', FRAG); G2 = make(PVERT, PFRAG); if (!G1 || !G2) return;
+  const tex = f => { const t = x.createTexture(); x.bindTexture(x.TEXTURE_2D, t); for (const k of [x.TEXTURE_MIN_FILTER, x.TEXTURE_MAG_FILTER]) x.texParameteri(x.TEXTURE_2D, k, f); for (const k of [x.TEXTURE_WRAP_S, x.TEXTURE_WRAP_T]) x.texParameteri(x.TEXTURE_2D, k, x.CLAMP_TO_EDGE); return t; };
+  glD = tex(x.NEAREST); glF = [0, 1, 2].map(() => tex(x.LINEAR)); glV = x.createBuffer(); x.enable(x.BLEND); x.blendFunc(x.ONE, x.ONE_MINUS_SRC_ALPHA); layers.forEach(L => { L.fresh = true; }); gl = x;
+}
+function oldLine(A, L, off, flat, out) { // the skin as it used to be, column by column
+  const b = level(L, box.x), m = out.length, sub = 3; out.fill(1e9); let x0 = 0, y0 = 0;
+  for (let i = 1; i < L.n - 1; i++) { const j = 2 * (L.o + i);
+    for (let t = i === 1 ? 0 : 1; t <= sub; t++) { const u = t / sub, v = 1 - u, x = (A[j - 2] + A[j]) / 2 * v * v + 2 * u * v * A[j] + (A[j] + A[j + 2]) / 2 * u * u, y = b + ((A[j - 1] + A[j + 1]) / 2 * v * v + 2 * u * v * A[j + 1] + (A[j + 1] + A[j + 3]) / 2 * u * u - b) * flat + off;
+      if (i > 1 || t) { const p = Math.min(x0, x), q = Math.max(x0, x), k = (y - y0) / ((x - x0) || 1); for (let c = Math.max(0, Math.ceil(p / CS - .5)), e = Math.min(m - 1, Math.floor(q / CS - .5)); c <= e; c++) { const w = y0 + ((c + .5) * CS - x0) * k; if (w < out[c]) out[c] = w; } }
+      x0 = x; y0 = y; } }
+}
+function darkSide(L) {                // away from the sun a falling face lies in shade; the shade grows as it falls and closes where the land rises
+  const Y = L.cY, m = Y.length, z = clamp(P[0] / CS, 0, m - 1) | 0, k = L.shade ? .2 : 1; L.shade = true; const r = 9;
+  for (const s of [-1, 1]) { let v = 0; for (let c = z; c >= 0 && c < m; c += s) { const p = Y[clamp(c - s * r, 0, m - 1)], q = Y[clamp(c + s * r, 0, m - 1)], g = (q - p) / (2 * r * CS);
+    v += CS * (g > 0 ? 1.5 * Math.pow(g, .7) : 2.2 * g) - v * CS / 120; v = clamp(v, 0, 190); L.dark[c] += (v * L.d - L.dark[c]) * k; } }
+}
+function paintSand(olds) {
+  if (!glTried) openGL(); if (!gl) return false;
+  const x = gl, c = x.canvas, m = layers[0].cy.length, Z = S * dpr, u = G1.u; if (c.width !== cv.width || c.height !== cv.height) { c.width = cv.width; c.height = cv.height; }
+  if (!dataD || dataD.length !== m * 9 * 4) dataD = new Float32Array(m * 9 * 4);
+  layers.forEach((L, li) => {
+    ['y1', 'y2', 'y3'].forEach((k, q) => oldLine(olds[q], L, (26 + 30 * q + 7 * q * q) * L.d, 1 - .1 * q, L[k])); darkSide(L);
+    for (let i = 0; i < m; i++) { const a = (3 * li * m + i) * 4, b = a + m * 4, e = b + m * 4, w = L.cw[i];
+      dataD[a] = L.cY[i]; dataD[a + 1] = L.cy[i]; dataD[a + 2] = L.cu[i]; dataD[b] = L.y1[i] - w; dataD[b + 1] = L.y2[i] - w; dataD[b + 2] = L.y3[i] - w; dataD[b + 3] = L.dark[i]; dataD[e] = L.flow[clamp(L.cu[i] | 0, 0, L.fn - 1)]; dataD[e + 1] = w; }
+  });
+  x.viewport(0, 0, c.width, c.height); x.clearColor(0, 0, 0, 0); x.clear(x.COLOR_BUFFER_BIT);
+  x.activeTexture(x.TEXTURE0); x.bindTexture(x.TEXTURE_2D, glD); x.texImage2D(x.TEXTURE_2D, 0, x.RGBA32F, m, 9, 0, x.RGBA, x.FLOAT, dataD);
+  x.activeTexture(x.TEXTURE1);
+  const flat = k => HOURS[k].land.map(l => l.flatMap(RGB)), was = flat(change ? change.from : scene), now = change ? flat(change.to) : was;
+  layers.forEach((L, li) => {
+    x.useProgram(G1.p); x.bindTexture(x.TEXTURE_2D, glF[li]);
+    if (L.fresh) { L.fresh = false; const n = L.face.length; if (!L.up) L.up = new Float32Array(n * 2); for (let i = 0; i < n; i++) { L.up[2 * i] = L.face[i]; L.up[2 * i + 1] = L.run[i]; } x.texImage2D(x.TEXTURE_2D, 0, x.RG16F, L.fn, L.fh, 0, x.RG, x.FLOAT, L.up); }
+    x.uniform1i(u.D, 0); x.uniform1i(u.F, 1); x.uniform2f(u.size, c.width, c.height); x.uniform1f(u.Z, Z); x.uniform1f(u.t, clock); x.uniform1i(u.li, li); x.uniform2f(u.fdim, L.fn, L.fh); x.uniform2f(u.face, L.du, FD);
+    x.uniform1f(u.sunx, P[0]); x.uniform1f(u.depth, L.d); x.uniform3fv(u.A, was[li]); x.uniform3fv(u.B, now[li]); x.uniform3fv(u.ink, RGB(INK)); x.uniform3fv(u.cream, RGB(CREAM));
+    const f = change ? frontOf(li) : -1; x.uniform4f(u.front, f > 0 ? change.gx : 0, f, f > 0 ? 1 : 0, 0); if (f > 0) x.uniform2f(u.foot, skinAt(L, change.gx - f), skinAt(L, change.gx + f));
+    x.drawArrays(x.TRIANGLES, 0, 3);
+    let n = 0; const q = grains; for (let i = 0; i < q.n; i++) if (q.li[i] === li) { const k = 8 * n++; dataP[k] = q.x[i]; dataP[k + 1] = q.y[i]; dataP[k + 2] = q.r[i] * (q.roll[i] ? clamp((.75 - q.age[i]) * 3, 0, 1) : 1); dataP[k + 3] = i % 7 + q.age[i] * 5; dataP[k + 4] = q.R[i]; dataP[k + 5] = q.G[i]; dataP[k + 6] = q.B[i]; }
+    if (n) { x.useProgram(G2.p); x.bindBuffer(x.ARRAY_BUFFER, glV); x.bufferData(x.ARRAY_BUFFER, dataP.subarray(0, 8 * n), x.DYNAMIC_DRAW); for (const k of [0, 1]) { x.enableVertexAttribArray(k); x.vertexAttribPointer(k, 4, x.FLOAT, false, 32, 16 * k); } x.uniform2f(G2.u.size, c.width, c.height); x.uniform1f(G2.u.Z, Z); x.drawArrays(x.POINTS, 0, n); }
+  });
+  g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(c, 0, 0); g.setTransform(S * dpr, 0, 0, S * dpr, 0, 0); return true;
+}
+function draw() {
+  const olds = [past(LAG, 0), past(LAG * 2.4, 1), past(LAG * 4.5, 2)], c = change;
+  g.setTransform(S * dpr, 0, 0, S * dpr, 0, 0);
+  heaven(HOURS[c ? c.hi : scene]);
+  if (c) {                              // the later sky, with its bright edge
+    const edge = off => { g.beginPath(); g.moveTo(-9, c.Y[0] + off); for (let i = 0; i < c.Y.length - 1; i++) g.quadraticCurveTo(i * CW, c.Y[i] + off, (i + .5) * CW, (c.Y[i] + c.Y[i + 1]) / 2 + off); g.lineTo(W + 60, H + 60); g.lineTo(0, H + 60); g.closePath(); };
+    g.save(); edge(0); g.fillStyle = HOURS[c.lo].rings[0]; g.fill(); edge(30); g.clip(); heaven(HOURS[c.lo]); g.restore();
+  }
+  if (!paintSand(olds)) layers.forEach((L, li) => { // without WebGL: the plain stripes
+    const ps = [landPath(P, L, 0, 1), ...[0, 1, 2].map(k => landPath(olds[k], L, (26 + 30 * k + 7 * k * k) * L.d, 1 - .1 * k))];
+    g.save(); g.clip(ps[0]); strata(li, c ? c.from : scene, ps);
+    if (c) { const r = reached(li); if (r) { g.save(); g.clip(r); strata(li, c.to, ps); g.restore(); } }
+    spray(L); g.restore();
+  });
+  cutWords();
+}
+
+/* ---------- the page ---------- */
+const words = $('.words'), copies = ['dark', 'light'].map(n => { const c = words.cloneNode(true); c.classList.add(n); c.setAttribute('aria-hidden', 'true'); c.inert = true;
+  c.querySelectorAll('*').forEach(e => { e.removeAttribute('id'); e.removeAttribute('aria-labelledby'); e.removeAttribute('tabindex'); }); $('#tall').before(c); return c; });
+const all = [words, ...copies], links = [words.querySelector('.brand'), ...words.querySelectorAll('nav a')], panels = [...words.querySelectorAll('.panel')], track = [...$('#track').children];
+function lay() {                      // where the words are for this section, and how much room they need
+  const k = chosen, home = k === HOME, B = links[0], N = words.querySelector('nav'), b = B.getBoundingClientRect(), phone = innerWidth < 700;
+  const small = Math.min(1, phone ? (innerWidth - 2 * b.left) / N.offsetWidth : .86), row = phone ? b.bottom - 2 : b.top + b.height / 2 - N.offsetHeight * small / 2;
+  root.style.setProperty('--panel', Math.round(row + N.offsetHeight * small + (phone ? 6 : innerHeight * .045)) + 'px');
+  const p = panels[k], x0 = p.offsetLeft, right = home ? x0 + Math.max(...[...p.querySelectorAll('h1 span')].map(e => e.offsetWidth)) : x0 + p.offsetWidth, bottom = p.offsetTop + p.offsetHeight;
+  const nx = home ? x0 : phone ? b.left : b.right + 40, ny = home ? bottom + 6 : row, ns = home ? Math.min(1, (innerWidth - 2 * x0) / N.offsetWidth) : small;
+  for (const w of all) { w.querySelector('nav').style.transform = `translate(${nx}px, ${ny}px) scale(${ns})`; w.querySelector('.brand').style.visibility = home ? 'hidden' : 'visible'; }
+  const X = Math.max(right, nx + N.offsetWidth * ns), Y = home ? ny + N.offsetHeight * ns : bottom;
+  boxTo = { x: (X + 14) / S, y: Math.min((Y + 8) / S, H * .9) };
+}
+function choose(k, now) {
+  if (k === chosen && !now) return;
+  chosen = k; for (const w of all) { [...w.querySelectorAll('.panel')].forEach((p, i) => p.classList.toggle('on', i === k)); [...w.querySelectorAll('nav a')].forEach((a, i) => i + 1 === k ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')); }
+  lay(); document.title = k === HOME ? 'Francisco Ramirez' : links[k].textContent + ' · Francisco Ramirez';
+  if (reduced.matches && !now) still();
+}
+const at = () => clamp(scrollY / track[1].offsetTop, 0, 4);
+addEventListener('scroll', () => { if (reduced.matches) { const k = Math.round(at()); if (k !== chosen) { choose(k); mark(k); } return; }
+  day = at(); const k = Math.round(day); if (k !== chosen) { choose(k); mark(k); } }, { passive: true });
+const mark = k => history.replaceState(history.state, '', '#' + track[k].id);
+addEventListener('keydown', e => {   // a page key is one section
+  const by = e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey) ? 1 : e.key === 'PageUp' || e.key === ' ' ? -1 : 0;
+  if (!by || e.ctrlKey || e.metaKey || e.altKey) return;
+  e.preventDefault(); go(clamp(chosen + by, 0, 4));
+});
+function go(k, push) {
+  if (push && k !== chosen) history.pushState(null, '', '#' + track[k].id);
+  track[k].scrollIntoView({ behavior: 'instant' }); day = k; choose(k); mark(k);
+}
+addEventListener('popstate', () => { const k = track.findIndex(t => '#' + t.id === location.hash); go(k < 0 ? 0 : k); });
+history.scrollRestoration = 'manual';
+let wide = 0, high = 0;
+function resize() {
+  if (wide) track[chosen].scrollIntoView({ behavior: 'instant' }); // stay in the same section
+  else { const k = track.findIndex(t => '#' + t.id === location.hash); if (k > 0) track[k].scrollIntoView({ behavior: 'instant' }); }
+  const w = innerWidth, h = Math.max(innerHeight, coarse.matches ? $('#tall').offsetHeight : 0); dpr = Math.min(devicePixelRatio || 1, 2);
+  S = clamp(Math.min(w / 1180, h / 800), h > w ? .62 : .42, 1.7);
+  W = w / S; H = h / S; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.width = w + 'px'; cv.style.height = h + 'px'; wide = w; high = innerHeight;
+  choose(Math.round(at()), true); textures(); still();
+}
+function still() {                    // the world, whole and at rest, in the chosen hour
+  scene = day = chosen; clock = 0; beat = .9; blows = []; box = { ...boxTo }; ptr.on = false; ptr.hold = null; build(); dusk(false); $('meta[name=theme-color]').content = HOURS[scene].sky;
+  settle(scene === HOME ? 30 : 14); draw();
+}
+function settle(sec) { const n = sec * 120 | 0; for (let i = 0; i < n; i++) { calm = scene !== HOME || i < n * .5; early = i < n * .6; step(); } calm = early = false; }
+let raf = 0, last = 0, acc = 0;
+function tick() { if (ptr.hold !== null) ptr.held += DT; step(); }
+function frame(now) {
+  raf = requestAnimationFrame(frame);
+  acc += clamp((now - last) / 1000, 0, .1); last = now;
+  let n = 0; while (acc >= DT && n < 12) { tick(); acc -= DT; n++; }
+  if (n === 12) acc = 0;
+  draw();
+}
+function run() {
+  cancelAnimationFrame(raf); raf = 0; last = performance.now(); acc = 0;
+  if (!reduced.matches && !document.hidden) raf = requestAnimationFrame(frame);
+}
+
+const to = e => { ptr.x = e.clientX / S; ptr.y = e.clientY / S; };
+const enter = e => { to(e); ptr.linger = 0; if (!ptr.on) { ptr.on = true; ptr.px = ptr.x; ptr.py = ptr.y; ptr.vx = ptr.vy = 0; } };
+addEventListener('pointermove', e => { if (e.isPrimary) enter(e); });
+addEventListener('pointerdown', e => {
+  if (!e.isPrimary || e.target.closest('a, .panel')) return;
+  enter(e); ptr.held = 0; ptr.hold = null;
+  for (let li = 2; li >= 0; li--) if (ptr.y > skinAt(layers[li], ptr.x)) {
+    ptr.hold = li; press(li);                    // a blow on the ground
+    return;
+  }
+});
+const release = e => { if (!e.isPrimary) return; letGo(); ptr.hold = null; if (e.pointerType !== 'mouse') { if (e.type === 'pointerup') ptr.linger = 3; else ptr.on = false; } }; // a finger is remembered for a moment
+addEventListener('pointerup', release); addEventListener('pointercancel', release);
+root.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') ptr.on = false; ptr.hold = null; });
+addEventListener('blur', () => { ptr.hold = null; });
+addEventListener('contextmenu', e => { if (e.target === cv) e.preventDefault(); });
+links.forEach((a, k) => a.addEventListener('click', e => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); go(k, true); if (e.detail === 0) panels[k].focus({ preventScroll: true }); }));
+let rt; addEventListener('resize', () => {
+  if (coarse.matches && innerWidth === wide && Math.abs(innerHeight - high) < 160) return; // only a phone's address bar sliding: leave the land alone
+  clearTimeout(rt); rt = setTimeout(resize, 120);
+});
+document.addEventListener('visibilitychange', run);
+reduced.addEventListener('change', () => { if (reduced.matches) still(); run(); });
+
+window.study = {
+  ptr, choose, go, step(n = 1) { for (let i = 0; i < n; i++) tick(); draw(); }, pause() { cancelAnimationFrame(raf); raf = 0; }, run,
+  state() {
+    let bad = 0, far = 0, vmax = 0;
+    for (let i = 0; i < P.length; i++) { if (!Number.isFinite(P[i] + V[i])) bad++; vmax = Math.max(vmax, Math.abs(V[i])); far = Math.max(far, Math.abs(P[i] - (i % 2 ? H : W) / 2)); }
+    for (const L of layers) { for (const v of L.s) if (!Number.isFinite(v)) bad++; for (const v of L.face) if (!Number.isFinite(v)) bad++; }
+    for (let i = 0; i < grains.n; i++) if (!Number.isFinite(grains.x[i] + grains.y[i])) bad++;
+    return { bad, grains: grains.n, clock: +clock.toFixed(1), chosen, scene, change: change && [change.from, change.to, +change.t.toFixed(2)], day: +day.toFixed(2), sun: [P[0], P[1], sun.r].map(Math.round), far: Math.round(far), vmax: Math.round(vmax), W: Math.round(W), H: Math.round(H), S, box, boxTo,
+      hold: ptr.hold, on: ptr.on,
+      crest: layers.map(L => Math.round(Math.min(...L.top))), low: layers.map(L => Math.round(Math.max(...L.top))), land: layers.map(L => [L.A, L.F, L.fear].map(v => +v.toFixed(2))) };
+  },
+};
+document.fonts.ready.then(() => Promise.all([document.fonts.load('80px "Poiret One"'), document.fonts.load('500 18px Jost')])).finally(() => {
+  const t = performance.now(); resize(); window.study.boot = Math.round(performance.now() - t); run(); setTimeout(() => all.forEach(w => { w.querySelector('nav').style.transition = 'transform .5s cubic-bezier(.2,.8,.2,1)'; }), 50); });
+</script>
+</body>
+</html>

@@ -1,0 +1,71 @@
+/* The landing page. Every rule is scoped under .landing so generic names (.page, .panel, .lead) can't meet the site's CSS,
+   and the first rule rolls the site's bare-element styles back inside it. The page scrolls the document itself, so
+   Landing.tsx puts .landing-open on <html> while it is up. */
+@font-face { font-family: "Landing Poiret"; font-display: block;
+  src: url("../../fonts/Archivo,Jost,Poiret_One/Poiret_One/PoiretOne-Regular.ttf") format("truetype"); }
+@font-face { font-family: "Landing Jost"; font-weight: 100 900; font-display: block;
+  src: url("../../fonts/Archivo,Jost,Poiret_One/Jost/Jost-VariableFont_wght.ttf") format("truetype"); }
+.landing, .landing :where(*) { all: revert; }
+.landing, .landing * { box-sizing: border-box; }
+.landing { --ink: #131210; --cream: #f1ebdd; --left: max(5.2vw, 22px); --top: max(3.6vh, 20px); }
+html.landing-open { scrollbar-width: thin; scrollbar-color: var(--bar, var(--cream)) transparent; overscroll-behavior: none; }
+html.landing-open body { background: #131210; touch-action: pan-y; }
+html.landing-open main { background: none; }
+.landing { color: var(--ink); font: 500 18px/1.45 "Landing Jost", sans-serif; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none;
+  -webkit-font-smoothing: auto; -moz-osx-font-smoothing: auto; text-rendering: auto; }
+.landing canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; -webkit-user-select: none; user-select: none; }
+.landing .tall { position: fixed; top: 0; width: 0; height: 100lvh; visibility: hidden; }
+.landing .grain { pointer-events: none; }
+/* The page only scrolls through this track. The viewpoint stays; how far the land has worn down follows the scroll. */
+.landing .track div { height: 40vh; }
+.landing .track div:last-child { height: 100vh; }
+@media (pointer: coarse) {            /* a finger: one swipe, one section. A wheel notch is too small for snapping: it springs back. */
+  html.landing-open { scroll-snap-type: y mandatory; }
+  .landing .track div, .landing .track div:last-child { height: 100vh; height: 100svh; scroll-snap-align: start; scroll-snap-stop: always; }
+}
+/* Two copies of the words: the season that is here and the one going. The edge of the season cuts between them. */
+.landing .layer { position: fixed; left: 0; top: 0; width: calc(200vw + 100lvh); height: 100lvh; overflow: clip; pointer-events: none; transform-origin: 0 0; will-change: transform; }
+.landing:not(.ready) .layer { visibility: hidden; }                   /* until world.js has placed the words */
+.landing.greeting:not(.ready) .hello { visibility: visible; }         /* but the name knows its place already */
+.landing .page { position: absolute; left: 0; top: 0; width: 100vw; height: 100%; transform-origin: 0 0; will-change: transform; }
+.landing .night { color: var(--cream); }
+.landing .brand { position: absolute; left: var(--left); top: var(--top); color: inherit; text-decoration: none; white-space: nowrap; pointer-events: auto;
+  font: 400 clamp(27px, 2.5vw, 38px)/1.1 "Landing Poiret", "Landing Jost", sans-serif; -webkit-text-stroke: .018em currentColor; }
+.landing nav { position: absolute; left: 0; top: 0; display: flex; gap: clamp(16px, 2vw, 30px); width: max-content; transform-origin: 0 0; }
+.landing nav a { pointer-events: auto; color: inherit; font-size: clamp(18px, 1.7vw, 30px); font-weight: 500; line-height: 1.3; position: relative;
+  padding: 10px 0 34px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .28em; }
+.landing nav a::after { content: ""; position: absolute; left: 0; bottom: 10px; width: 16%; height: 11px;
+  background: currentColor; transition: width .5s cubic-bezier(.2,.8,.2,1); }
+.landing nav a[aria-current] { text-decoration-thickness: 4px; }
+.landing nav a.stir::after { width: 40%; }
+.landing nav a[aria-current]::after, .landing nav a[aria-current].stir::after { width: 100%; }
+@media (hover: hover) { .landing nav a:hover { text-decoration-thickness: 3px; } }
+
+.landing .panel { position: absolute; left: var(--left); top: var(--panel, 120px); width: clamp(420px, 46vw, 640px); max-height: calc(100svh - var(--panel, 120px) - 16px);
+  overflow-y: auto; scrollbar-width: none; visibility: hidden; outline: none; }
+.landing .panel.on { visibility: visible; pointer-events: auto; }
+.landing .hello { top: max(6.5vh, 26px); width: auto; overflow: visible; }
+.landing h1, .landing h2 { margin: 0 0 0 -.04em; font-family: "Landing Poiret", "Landing Jost", sans-serif; font-weight: 400; letter-spacing: -.015em; -webkit-text-stroke: .012em currentColor; }
+.landing h1 { font-size: clamp(58px, min(8.6vw, 15vh), 176px); line-height: .92; }
+.landing h1 span { display: block; width: max-content; }
+.landing .hello p { margin: 1.1em 0 0; font-size: clamp(17px, 1.45vw, 26px); }
+.landing h2 { font-size: clamp(50px, min(6.6vw, 11.5vh), 124px); line-height: 1; }
+.landing .lead { margin: .5em 0 0; font-size: clamp(18px, 1.6vw, 25px); line-height: 1.35; max-width: 30em; text-wrap: pretty; }
+.landing dl { margin: 1.1em 0 0; font-size: clamp(16px, 1.3vw, 20px); border-bottom: 2px solid; }
+.landing dl div { display: grid; grid-template-columns: 8.2em 1fr; gap: 0 1em; padding: .5em 0 .55em; border-top: 2px solid; }
+.landing dt { font-weight: 650; } .landing dd { margin: 0; text-wrap: pretty; }
+.landing .panel a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: .22em; overflow-wrap: anywhere; }
+.landing .profiles { display: flex; gap: clamp(20px, 2.4vw, 36px); margin: 1.1em 0 0; padding: 0 4px 6px; list-style: none; font-size: clamp(15px, 1.15vw, 18px); }
+.landing .profiles a { display: grid; justify-items: center; gap: .35em; text-decoration: none; }
+.landing .profiles img { display: block; width: clamp(48px, 4.4vw, 64px); height: auto; transition: transform .35s cubic-bezier(.2,.8,.2,1); }
+.landing .profiles a:active img { transform: scale(.94); transition-duration: .1s; }
+@media (hover: hover) { .landing .panel a:hover { text-decoration: underline; text-decoration-thickness: 3px; } .landing .profiles a:hover img { transform: translateY(-4px); } }
+@media (max-width: 700px) { .landing .panel { width: calc(100vw - 2 * var(--left)); } .landing dl div { grid-template-columns: 1fr; padding: .35em 0 .4em; } .landing dl { line-height: 1.3; }
+  .landing h2 { font-size: 46px; } .landing .lead { font-size: 17px; line-height: 1.3; } .landing dl { font-size: 15.5px; margin-top: .8em; } }
+@media (max-width: 700px) and (max-height: 700px) { .landing h1 { font-size: 54px; } .landing h2 { font-size: 38px; } .landing .lead { font-size: 15.5px; line-height: 1.25; } .landing dl { font-size: 14px; line-height: 1.25; margin-top: .6em; } .landing dl div { padding: .2em 0 .25em; } }
+@media (max-height: 520px) { .landing .panel { width: 54vw; } .landing .hello { width: auto; } .landing .brand { font-size: 22px; } .landing nav a { font-size: 16px; padding: 6px 0 24px; } .landing nav a::after { height: 8px; }
+  .landing h1 { font-size: 60px; } .landing h2 { font-size: 30px; } .landing .lead { font-size: 14.5px; line-height: 1.25; margin-top: .25em; }
+  .landing .profiles { font-size: 12.5px; margin-top: .6em; } .landing .profiles img { width: 34px; }
+  .landing dl { font-size: 13px; line-height: 1.25; margin-top: .5em; } .landing dl div { grid-template-columns: 7.4em 1fr; padding: .2em 0 .25em; } }
+@media (prefers-reduced-motion: reduce) { .landing nav a::after, .landing .profiles img { transition: none; } .landing .profiles a:hover img { transform: none; } }
+.landing a:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }

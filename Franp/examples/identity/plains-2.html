@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Francisco Ramirez</title>
+<link rel="icon" href="data:,">
+<style>
+@font-face { font-family: "Poiret One"; font-display: block;
+  src: url("../../fonts/Archivo,Jost,Poiret_One/Poiret_One/PoiretOne-Regular.ttf") format("truetype"); }
+@font-face { font-family: "Jost"; font-weight: 100 900; font-display: block;
+  src: url("../../fonts/Archivo,Jost,Poiret_One/Jost/Jost-VariableFont_wght.ttf") format("truetype"); }
+:root { --ink: #131210; --cream: #f1ebdd; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+body { background: #131210; color: var(--cream); font-family: Jost, sans-serif;
+  touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#grain { pointer-events: none; }
+#words { position: fixed; left: max(5.2vw, 22px); top: max(6.5vh, 26px); pointer-events: none; }
+h1 { margin: 0 0 0 -.04em; font: 400 clamp(58px, min(8.6vw, 15vh), 176px)/.92 "Poiret One", Jost, sans-serif;
+  letter-spacing: -.015em; -webkit-text-stroke: .012em var(--cream); }
+h1 span { display: block; width: max-content; }
+#words p { margin: 1.1em 0 0; font-size: clamp(17px, 1.45vw, 26px); font-weight: 500; }
+nav { display: flex; gap: clamp(16px, 2vw, 30px); margin-top: .35em; width: max-content; }
+nav a { pointer-events: auto; color: inherit; font-size: clamp(18px, 1.7vw, 30px); font-weight: 500; position: relative;
+  padding: 10px 0 30px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .28em; }
+nav a::after { content: ""; position: absolute; left: 0; bottom: 6px; width: 100%; height: 14px;
+  background: var(--sun); border: 2px solid var(--cream); transform: scale(.34, .6); transform-origin: 0 50%; transition: transform .35s cubic-bezier(.2,.8,.2,1); }
+nav a[aria-current] { text-decoration-thickness: 4px; }
+nav a[aria-current]::after { transform: none; }
+@media (prefers-reduced-motion: reduce) { nav a::after { transition: none; } }
+@media (hover: hover) { nav a:hover { text-decoration-thickness: 3px; } nav a:not([aria-current]):hover::after { transform: scale(.7, .8); } }
+a:focus-visible { outline: 3px solid var(--cream); outline-offset: 3px; }
+button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+#tune { position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom));
+  background: var(--cream); color: var(--ink); font-size: 14px; font-weight: 500; touch-action: auto; }
+#tune summary { list-style: none; cursor: pointer; padding: 8px 14px; }
+#tune summary::-webkit-details-marker { display: none; }
+#tune form { padding: 2px 14px 14px; width: 232px; }
+#tune label { display: block; margin-top: 8px; }
+#tune input { display: block; width: 100%; margin: 4px 0 0; accent-color: var(--ink); touch-action: none; }
+#tune button { font: inherit; color: var(--cream); background: var(--ink); border: 0; padding: 7px 11px; margin: 14px 6px 0 0; cursor: pointer; }
+</style>
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+<canvas id="grain" aria-hidden="true"></canvas>
+<main id="words">
+  <h1><span>Francisco </span><span>Ramirez</span></h1>
+  <p>AI engineer · Omaha, NE</p>
+  <nav aria-label="Main"><a href="#" style="--sun:#d9442b" aria-current="true">About</a><a href="#" style="--sun:#f4d20c">Expertise</a><a href="#" style="--sun:#1d8fd6">Skills</a><a href="#" style="--sun:#8dc63f">Projects</a></nav>
+</main>
+<details id="tune"><summary>Tuning</summary>
+  <form>
+    <label>Lift under you<input type="range" name="lift" min="0" max="2" step="0.01"></label>
+    <label>Cloudburst weight<input type="range" name="weight" min="0" max="2" step="0.01"></label>
+    <label>Soil memory<input type="range" name="memory" min="0" max="1" step="0.01"></label>
+    <label>Contour lines<input type="range" name="lines" min="0" max="2" step="0.01"></label>
+    <label>Storm speed<input type="range" name="storm" min="0" max="3" step="0.01"></label>
+    <button type="button" id="reset">Reset</button><button type="button" id="copy">Copy settings</button>
+  </form>
+</details>
+<script>
+'use strict';
+// Farmland on the section grid, seen from high up under a storm that is leaving.
+// The land is one sheet of soil: it has tension, weight and a memory. Rows are ploughed on the level, so whatever moves the soil moves the rows.
+// The cloud is a stack of layers turning about the storm's core, each pulled along by the ones beside it.
+const DEFAULTS = { lift: 1, weight: 1, memory: .45, lines: 1, storm: 1 };
+const SEED = 1965;
+const set = { ...DEFAULTS };
+const $ = s => document.querySelector(s);
+const cv = $('#scene'), g = cv.getContext('2d');
+const links = [...document.querySelectorAll('nav a')];
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const DT = 1 / 60;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
+const INK = '#131210', CREAM = '#f1ebdd', RED = '#d9442b', MAG = '#e83a8c', YEL = '#f4d20c',
+      BLUE = '#1d8fd6', SKY = '#27b4e6', GREEN = '#8dc63f', ORG = '#f08a24';
+
+// What each time of year does to the soil and the storm.
+//   c  speed of a wave in the soil   k  how hard it pulls level   damp   turn  how fast the storm turns   rough  how torn its edge is   thick  depth of its layers
+const SEASONS = [
+  { c: 300, k: 7,  damp: 1.7, turn: .16,  rough: 1,   thick: 1 },    // July, a storm at six in the evening
+  { c: 350, k: 12, damp: 2.1, turn: -.10, rough: .6,  thick: .72 },  // October, dry ground and strips cut on the contour
+  { c: 210, k: 4,  damp: 1.1, turn: .24,  rough: .45, thick: 1.15 }, // August, wet ground under the pivots
+  { c: 250, k: 9,  damp: 2.1, turn: .30,  rough: 1.6, thick: .85 },  // May, bare soil and straight new rows
+];
+const KEYS = Object.keys(SEASONS[0]);
+// cloud: the core first, then its layers outward. fields: how a field is worked, and its two colours
+const ROWS = 0, CROSS = 1, CONTOUR = 2, PIVOT = 3;
+const COVERS = [
+  { cloud: [INK, BLUE, INK, SKY, INK, CREAM], sky: YEL, rings: [ORG, YEL, ORG], sun: RED, far: [GREEN, INK, ORG],
+    fields: [[ROWS, YEL, GREEN], [PIVOT, GREEN, YEL, ORG], [CONTOUR, ORG, YEL], [CROSS, GREEN, INK], [ROWS, RED, ORG], [CONTOUR, YEL, GREEN], [PIVOT, YEL, RED, GREEN]] },
+  { cloud: [INK, ORG, INK, RED, INK, MAG], sky: CREAM, rings: [YEL, CREAM, YEL], sun: ORG, far: [RED, INK, YEL],
+    fields: [[CONTOUR, RED, ORG], [CONTOUR, YEL, RED], [CONTOUR, ORG, CREAM], [CONTOUR, MAG, RED], [CONTOUR, YEL, ORG]] },
+  { cloud: [INK, GREEN, INK, BLUE, INK, SKY], sky: MAG, rings: [ORG, MAG, ORG], sun: YEL, far: [BLUE, INK, GREEN],
+    fields: [[PIVOT, SKY, BLUE, GREEN], [PIVOT, GREEN, SKY, BLUE], [PIVOT, BLUE, GREEN, SKY], [PIVOT, GREEN, INK, BLUE]] },
+  { cloud: [INK, RED, INK, MAG, INK, YEL], sky: SKY, rings: [CREAM, SKY, CREAM], sun: MAG, far: [INK, GREEN, INK],
+    fields: [[ROWS, INK, GREEN], [ROWS, GREEN, YEL], [ROWS, INK, CREAM], [ROWS, INK, YEL], [ROWS, GREEN, INK]] },
+];
+
+let W = 1, H = 1, S = 1, dpr = 1, tall = false, sun, view, soil, storm, rain = [], box = { x: 0, y: 0 }, clock = 0, lastBurst = -9;
+let law = { ...SEASONS[0] }, chosen = 0, shown = 0, under = 0, front = null, lastFront = -9;
+const ptr = { on: false, x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, speed: 0, still: 0, hold: false, held: 0, A: 0, gx: 0, gv: 0, C: 0, th: 0 };
+
+function rng(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const TAB = (() => { const r = rng(SEED + 1), t = new Float32Array(65536); for (let i = 0; i < 65536; i++) t[i] = r(); return t; })();
+function noise(x, y) {
+  const i = Math.floor(x), j = Math.floor(y); let u = x - i, v = y - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
+  const a = (i & 255) | (j & 255) << 8, b = (i + 1 & 255) | (j & 255) << 8, c = (i & 255) | (j + 1 & 255) << 8, d = (i + 1 & 255) | (j + 1 & 255) << 8;
+  return (TAB[a] * (1 - u) + TAB[b] * u) * (1 - v) + (TAB[c] * (1 - u) + TAB[d] * u) * v;
+}
+
+/* ---------- the view ---------- */
+// The ground is kept in two numbers: x, a place across the page, and v, how far below the horizon it would be if the land lay flat.
+function build() {
+  tall = H > W;
+  const roll = tall ? .10 : .115, xv = W * (tall ? .7 : .71), yh = tall ? H * .555 : Math.max(H * .455, box.y + 78 - xv * Math.tan(roll));
+  view = { xv, yh, c: Math.cos(roll), s: Math.sin(roll), k: (tall ? 26 : 34) / (W * W), G: tall ? 1.25 : 1.45, B: 430, V: 0 };
+  view.V = (W - xv) * view.s + (H - yh) * view.c + 95;
+  const a = tall ? 11 : 15, b = a * .56, x0 = -110, nx = Math.ceil((W + 220) / a) + 1, ny = Math.ceil(view.V / b) + 2, N = nx * ny;
+  soil = { a, b, x0, nx, ny, z: new Float32Array(N), w: new Float32Array(N), m: new Float32Array(N), amp: new Float32Array(ny) };
+  for (let j = 0; j < ny; j++) soil.amp[j] = .22 + .78 * Math.min(1, j * b / 230);
+  const n = 220, r = rng(SEED + 3); storm = { n, L: 5, x: -W * .05, y: -H * .2, w: [], q: [], th0: -.35, th1: 1.95, phase: [], noise: Array.from({ length: 5 }, () => r() * 99) };
+  for (let k = 0; k < 5; k++) { storm.w.push(new Float32Array(n)); storm.q.push(new Float32Array(n)); storm.phase.push(r() * 40); }
+  const p = sunPlace(chosen); sun = { x: p[0], y: p[1], vx: 0, vy: 0, r: tall ? 74 : 108, trail: [1.5, 2.15, 3].map(m => ({ x: p[0], y: p[1], m })) };
+  rain = []; ptr.A = ptr.C = 0;
+}
+const sunPlace = k => tall ? [W * [.72, .66, .74, .62][k], view.yh - H * [.03, .06, .0, .05][k]] : [W * [.80, .77, .81, .78][k], view.yh - H * [.10, .15, .05, .12][k]];
+const scr = (x, y) => { const d = x - view.xv; return [view.xv + d * view.c + y * view.s, view.yh - d * view.s + y * view.c]; };
+function ground(px, py) { const dx = px - view.xv, dy = py - view.yh, x = dx * view.c - dy * view.s; return [view.xv + x, dx * view.s + dy * view.c - view.k * x * x]; }
+function lift(x, v) {                 // height of the soil there
+  const { a, b, x0, nx, ny, z } = soil, i = clamp((x - x0) / a, 0, nx - 1.001), j = clamp(v / b, 0, ny - 1.001), p = i | 0, q = j | 0, f = i - p, e = j - q, o = q * nx + p;
+  return (z[o] * (1 - f) + z[o + 1] * f) * (1 - e) + (z[o + nx] * (1 - f) + z[o + nx + 1] * f) * e;
+}
+
+/* ---------- the laws ---------- */
+function step() {
+  clock += DT;
+  const learn = 1 - Math.exp(-DT / .5), S0 = SEASONS[shown]; for (const k of KEYS) law[k] += (S0[k] - law[k]) * learn;
+  sense(); heavens(); earth(); clouds(); shower();
+}
+function sense() {
+  if (ptr.on) {
+    const vx = (ptr.x - ptr.px) / DT, vy = (ptr.y - ptr.py) / DT, k = 1 - Math.exp(-DT * 16);
+    ptr.vx += (vx - ptr.vx) * k; ptr.vy += (vy - ptr.vy) * k; ptr.ox = ptr.px; ptr.oy = ptr.py; ptr.px = ptr.x; ptr.py = ptr.y;
+  } else { ptr.vx *= .9; ptr.vy *= .9; }
+  ptr.speed = Math.hypot(ptr.vx, ptr.vy) * S;
+  if (ptr.on && ptr.speed < 45) ptr.still = Math.min(1, ptr.still + DT / .34); else ptr.still = Math.max(0, ptr.still - DT * (ptr.on ? .8 + ptr.speed / 260 : 1.4));
+  if (ptr.hold) ptr.held += DT;
+  const words = ptr.x < box.x && ptr.y < box.y, seen = ptr.on && !words && !ptr.hold ? smooth(.1, .9, ptr.still) : 0, [gx, gv] = ground(ptr.x, ptr.y);
+  ptr.A += (seen - ptr.A) * (1 - Math.exp(-DT / (seen > ptr.A ? .3 : .22)));
+  // under a visitor in the sky, the land beneath comes up; on the land, it comes up right there
+  const tv = Math.max(gv + 40, 46), k = ptr.A < .03 ? 1 : 1 - Math.exp(-DT / .2); ptr.gx += (gx - ptr.gx) * k; ptr.gv += (tv - ptr.gv) * k; ptr.up = Math.max(0, -gv);
+  const th = Math.atan2(ptr.y - storm.y, ptr.x - storm.x), sky = gv < 20 ? seen : seen * .35;
+  ptr.C += (sky - ptr.C) * (1 - Math.exp(-DT / .5)); ptr.th += (th - ptr.th) * (ptr.C < .03 ? 1 : 1 - Math.exp(-DT / .25));
+}
+function heavens() {
+  if (front) { front.p += DT / 1.15; if (front.p >= 1) { under = front.k; front = null; } }
+  if (chosen !== shown && !front && clock - lastFront > 1.35) {
+    lastFront = clock; shown = chosen; front = { k: shown, p: 0, x: sun.x, y: sun.y };
+    const { nx, w } = soil; for (let j = 1; j < 9; j++) for (let i = 0; i < nx; i++) w[j * nx + i] += 230 * Math.sin(j / 9 * Math.PI); // the new season rolls in from the horizon
+  }
+  const p = sunPlace(shown); sun.vx += (7 * (p[0] - sun.x) - 4.4 * sun.vx) * DT; sun.vy += (7 * (p[1] - sun.y) - 4.4 * sun.vy) * DT; sun.x += sun.vx * DT; sun.y += sun.vy * DT;
+  sun.trail.forEach((t, i) => { const k = 1 - Math.exp(-DT / (.35 + .4 * i)); t.x += (sun.x - t.x) * k; t.y += (sun.y - t.y) * k; });
+}
+function earth() {                    // the sheet of soil; the storm's pressure leans on it all the time, so it is never quite level
+  const roll = clock * .42 * set.storm;
+  const { a, b, x0, nx, ny, z, w, m, amp } = soil, sub = 2, dt = DT / sub, A = ptr.A * set.lift, R = tall ? 105 : 165;
+  const top = clamp(118 + ptr.up * .5, 0, tall ? 170 : 230), hot = ptr.on && !ptr.hold ? smooth(150, 1000, ptr.speed) : 0, [mx, mv] = ground(ptr.x, ptr.y), [ox, ov] = ground(ptr.ox ?? ptr.x, ptr.oy ?? ptr.y);
+  const mem = set.memory, creep = (1 - Math.exp(-dt / .5)) * mem, heal = Math.exp(-dt / (1 + 7 * mem));
+  for (let s = 0; s < sub; s++) {
+    for (let j = 1; j < ny - 1; j++) {
+      const v = j * b, c = law.c * (.45 + .55 * Math.min(1, v / 260)) * dt, cx = (c / a) ** 2 / dt, cy = (c * .56 / b) ** 2 / dt;
+      for (let i = 1; i < nx - 1; i++) {
+        const o = j * nx + i, x = x0 + i * a; let f = cx * (z[o - 1] - 2 * z[o] + z[o + 1]) + cy * (z[o - nx] - 2 * z[o] + z[o + nx]) - (law.k * (z[o] - m[o] - 19 * amp[j] * (Math.sin(x / 150 - roll) * Math.cos(v / 74 + roll * .6) + .5 * Math.sin(x / 83 + v / 60 + roll * .8))) + law.damp * w[o]) * dt;
+        if (A > .01) { const u = (x - ptr.gx) / R, q = (v - ptr.gv) / (R * .62), e = u * u + q * q; if (e < 7) f += A * (law.k + 4 * (law.c / R) ** 2) * top * amp[j] * Math.exp(-e) * dt; }
+        if (hot > .01) {               // a hand drawn over the soil ploughs it: down under the hand, up on both sides
+          const lx = mx - ox, lv = (mv - ov) / .56, t = clamp(((x - ox) * lx + (v - ov) / .56 * lv) / (lx * lx + lv * lv + 1), 0, 1), e = ((x - ox - lx * t) ** 2 + ((v - ov) / .56 - lv * t) ** 2) / 3000; if (e < 7) f -= hot * 14000 * amp[j] * (1 - .75 * e) * Math.exp(-e) * dt;
+        }
+        if (ptr.hold && ptr.held > .12 && ptr.held < 1.6) { const e = ((x - mx) ** 2 + ((v - mv) / .56) ** 2) / 5200; if (e < 7) f -= 2600 * set.weight * amp[j] * Math.exp(-e) * dt; }
+        w[o] = clamp(w[o] + f, -1600, 1600);
+      }
+    }
+    for (let j = 1; j < ny - 1; j++) for (let i = 0; i < nx; i++) {
+      const o = j * nx + i; z[o] += w[o] * dt; const hi = 250 * amp[j], lo = -150 * amp[j];
+      if (z[o] > hi) { z[o] = hi; w[o] = Math.min(0, w[o]); } else if (z[o] < lo) { z[o] = lo; w[o] = Math.max(0, w[o]); }
+      m[o] = (m[o] + (z[o] * .5 - m[o]) * creep * (z[o] < m[o] ? 1 : .3)) * heal;
+    }
+    for (let i = 0; i < nx; i++) { const o = (ny - 1) * nx + i; z[o] = z[o - nx]; z[i] = z[i + nx] * .5; }
+    for (let j = 0; j < ny; j++) { z[j * nx] = z[j * nx + 1]; z[j * nx + nx - 1] = z[j * nx + nx - 2]; }
+  }
+}
+function strike(x, v, m) {            // something heavy lands
+  const { a, b, x0, nx, ny, w, amp } = soil, R2 = 62 * 62;
+  for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const e = ((x0 + i * a - x) ** 2 + ((j * b - v) / .56) ** 2) / R2; if (e < 7) w[j * nx + i] -= m * amp[j] * Math.exp(-e); }
+}
+function burst(x, y) {                // the cloud lets go of its water
+  if (clock - lastBurst < .3) return; lastBurst = clock; const [gx, gv] = ground(x, y), v = Math.max(gv, 30), [sx, sy] = scr(gx, v);
+  strike(gx, v, 260 * set.weight);    // the wind of it comes first
+  rain.push({ x: sx, y: sy, gx, v, t: 0, hit: false });
+}
+function shower() {
+  for (const d of rain) { d.t += DT; if (!d.hit && d.t > .17) { d.hit = true; strike(d.gx, d.v, 1800 * set.weight); } }
+  rain = rain.filter(d => d.t < .7);
+}
+function clouds() {                   // layers of air, turning; each is dragged by its neighbours
+  const { n, L, w, q, phase } = storm, da = (storm.th1 - storm.th0) / (n - 1), g0 = set.storm;
+  for (let k = 0; k < L; k++) {
+    phase[k] += DT * law.turn * g0 * (1.5 - .2 * k);
+    const W0 = w[k], Q = q[k], up = w[k - 1], dn = w[k + 1], N = storm.noise[k];
+    for (let i = 0; i < n; i++) {
+      const th = storm.th0 + i * da, a = th - phase[k];
+      const lump = law.rough * (64 * (noise(a * 5 + N, clock * .10 * g0) - .5) + 40 * (noise(a * 12 + N, clock * .2 * g0 + 9) - .5)) * (.55 + .3 * k);
+      let f = 9 * (lump - W0[i]) - 2.2 * Q[i] + 3 * ((up ? up[i] : W0[i]) + (dn ? dn[i] : W0[i]) - 2 * W0[i]);
+      if (i > 0 && i < n - 1) f += 900 * (W0[i - 1] - 2 * W0[i] + W0[i + 1]) * .5;
+      const u = (th - ptr.th) / .3; f += 9 * ptr.C * (tall ? 60 : 95) * (.3 + .2 * k) * Math.exp(-u * u); // low air over the visitor draws the cloud down
+      Q[i] += f * DT;
+    }
+    for (let i = 0; i < n; i++) W0[i] = clamp(W0[i] + Q[i] * DT, -60, 160);
+  }
+}
+
+/* ---------- the picture ---------- */
+function shelf(k) {                   // the outer edge of cloud layer k
+  const { n, x, y, w } = storm, da = (storm.th1 - storm.th0) / (n - 1), rx = tall ? W * 1.12 : W * .545 - x, ry = box.y + (tall ? 10 : 6) - y, p = new Path2D(), T = law.thick; let lx = 0, ly = 0;
+  p.moveTo(x, y);
+  for (let i = 0; i < n; i++) {
+    const th = storm.th0 + i * da, c = Math.cos(th), s = Math.sin(th), base = Math.pow(Math.pow(Math.abs(c) / rx, 5) + Math.pow(Math.abs(s) / ry, 5), -.2);
+    const wide = smooth(1.35, .35, th), r = base + (k === 0 ? 0 : T * (k * (tall ? 13 : 15) + wide * (tall ? 8 : 26) * k * (1 + .1 * k))) + Math.max(k ? -8 : 0, w[Math.max(0, k - 1)][i] * (k ? 1 : .25)) * (.35 + .65 * wide);
+    const X = x + r * c, Y = y + r * s; if (i) p.quadraticCurveTo(lx, ly, (lx + X) / 2, (ly + Y) / 2); else p.lineTo(X, Y); lx = X; ly = Y;
+  }
+  p.lineTo(lx, ly); p.closePath(); return p;
+}
+const hash = (i, j) => TAB[(i * 131 + j * 7919 + 40000) & 65535];
+function field(type, X, Y, n) {       // which furrow this is, before the soil moved
+  if (type === ROWS) return X * n * 1.5; if (type === CROSS) return Y * n * 1.5;
+  if (type === CONTOUR) return n * (2.3 * noise(X * 1.15 + 3, Y * 1.15 + 5) + .8 * Y + .3 * Math.sin(X * 2.2 + Y));
+  return 0;
+}
+const PTS = [new Float64Array(24), new Float64Array(24), new Float64Array(24)];
+function slice(path, P, n, lo, hi) {  // the part of a small quad whose furrow number is between lo and hi
+  let [A, B] = [PTS[1], PTS[2]], m = 0;
+  for (let i = 0; i < n; i++) { const a = i * 3, b = ((i + 1) % n) * 3, fa = P[a + 2] - lo, fb = P[b + 2] - lo; if (fa >= 0) { A[m++] = P[a]; A[m++] = P[a + 1]; A[m++] = P[a + 2]; } if (fa >= 0 !== fb >= 0) { const t = fa / (fa - fb); A[m++] = P[a] + (P[b] - P[a]) * t; A[m++] = P[a + 1] + (P[b + 1] - P[a + 1]) * t; A[m++] = lo; } }
+  const q = m / 3; m = 0; if (q < 3) return;
+  for (let i = 0; i < q; i++) { const a = i * 3, b = ((i + 1) % q) * 3, fa = hi - A[a + 2], fb = hi - A[b + 2]; if (fa >= 0) { B[m++] = A[a]; B[m++] = A[a + 1]; B[m++] = A[a + 2]; } if (fa >= 0 !== fb >= 0) { const t = fa / (fa - fb); B[m++] = A[a] + (A[b] - A[a]) * t; B[m++] = A[a + 1] + (A[b + 1] - A[a + 1]) * t; B[m++] = hi; } }
+  if (m < 9) return; path.moveTo(B[0], B[1]); for (let i = 3; i < m; i += 3) path.lineTo(B[i], B[i + 1]); path.closePath();
+}
+let quads = 0;
+const LAST = 13;                      // sections beyond this are only bands of colour
+function land(C) {
+  const { xv, G, B, V, k: bend, c, s, yh } = view, Yn = B / V, Y0 = Math.floor(Yn) + (tall ? .32 : .18), cell = tall ? 22 : 18;
+  if (floorY.length !== Math.ceil(W / COLS)) floorY = new Float32Array(Math.ceil(W / COLS)); floorY.fill(-1e9);
+  // the far land first
+  g.fillStyle = C.far[0]; g.beginPath(); const vf = B / (Y0 + LAST), edge = [0, vf * .34, vf * .6, vf * 1.02];
+  const line = v => { const p = []; for (let x = -100; x <= W + 100; x += 20) { const d = x - xv, y = v - lift(x, v) + bend * d * d; p.push(xv + d * c + y * s, yh - d * s + y * c); } return p; };
+  for (let q = 0; q < 3; q++) { const u = line(edge[q]), w = line(edge[q + 1] + 2); g.beginPath(); for (let i = 0; i < u.length; i += 2) g.lineTo(u[i], u[i + 1]); for (let i = w.length - 2; i >= 0; i -= 2) g.lineTo(w[i], w[i + 1]); g.closePath(); g.fillStyle = C.far[q]; g.fill(); if (q === 2) for (let i = 0; i < floorY.length; i++) floorY[i] = w[2 * Math.min(w.length / 2 - 1, Math.round((i * COLS + 100) / 20)) + 1] - 3; if (q === 0) { g.strokeStyle = INK; g.lineWidth = 5; g.beginPath(); for (let i = 0; i < u.length; i += 2) g.lineTo(u[i], u[i + 1]); g.stroke(); } }
+  { const u = line(edge[3] - 2); g.fillStyle = INK; g.beginPath(); for (let i = 0; i < u.length; i += 2) g.lineTo(u[i], u[i + 1]); g.lineTo(W + 100, H + 100); g.lineTo(-100, H + 100); g.closePath(); g.fill(); } // roads and ditches are what lies under the fields
+  for (let iy = LAST - 1; iy >= -1; iy--) {
+    const Ya = Y0 + iy, Yb = Ya + 1, va = Math.min(V, Ya > 0 ? B / Ya : V), vb = B / Yb; if (va <= vb) continue;  // va near edge, vb far edge
+    const nyBase = Math.max(1, Math.round((va - vb) / (cell * .62))), n0 = iy < 1 ? 6 : iy < 2 ? 4.4 : 3, xa = Math.floor((-90 - xv) / (G * vb)), xb = Math.ceil((W + 90 - xv) / (G * vb));
+    for (let ix = xa; ix < xb; ix++) {
+      const sx0 = Math.min(ix * G * va, ix * G * vb) + xv, sx1 = Math.max((ix + 1) * G * va, (ix + 1) * G * vb) + xv; if (sx0 > W + 90 || sx1 < -90) continue;
+      const F = C.fields[hash(ix + 50, iy + 9) * C.fields.length | 0], type = F[0], fine = type === PIVOT && iy < 6 && iy > 0 ? 1.5 : 1, ny = Math.round(nyBase * fine), nx = Math.max(1, Math.round(G * va / cell * fine)), gap = .012 + .003 * iy, flat = iy > 4 || Math.abs(ix + .5) > 5, n = n0 / (1 + .16 * Math.max(0, Math.abs(ix + .5) - 1)), rows = [];
+      for (let j = 0; j <= ny; j++) {
+        const v = vb + (va - vb) * j / ny, Y = clamp(B / v, Ya + gap, Yb - gap), vv = B / Y, row = new Float64Array((nx + 1) * 4);
+        for (let i = 0; i <= nx; i++) {
+          const X = ix + gap + (1 - 2 * gap) * i / nx, x = xv + X * G * vv, z = lift(x, vv), d = x - xv, y = vv - z + bend * d * d, f = z * .034 * set.lines * Math.min(1, n / 4);
+          row[4 * i] = xv + d * c + y * s; row[4 * i + 1] = yh - d * s + y * c;
+          if (type === PIVOT) { const r = Math.hypot(X - ix - .5, Y - Ya - .5); row[4 * i + 2] = r * n * 1.7 + f; row[4 * i + 3] = r; } else row[4 * i + 2] = field(type, X, Y, n) + f;
+        }
+        rows.push(row);
+      }
+      patch(rows, nx, F, type, flat, 1.4 * gap * G * va);
+    }
+  }
+}
+const COLS = 8; let floorY = new Float32Array(1); // how far down each column of the page is painted already
+function patch(rows, nx, F, type, flat, road) { // one field, far edge to near edge
+  const P = PTS[0], four = (u, w, a, b, e) => { P[0] = u[a]; P[1] = u[a + 1]; P[2] = u[a + e]; P[3] = u[b]; P[4] = u[b + 1]; P[5] = u[b + e]; P[6] = w[b]; P[7] = w[b + 1] + .7; P[8] = w[b + e]; P[9] = w[a]; P[10] = w[a + 1] + .7; P[11] = w[a + e]; };
+  const span = (p, u, w, i, k, y, side = 0) => { const l = i ? 0 : side, r = k === nx ? side : 0; p.moveTo(u[4 * i] - l, u[4 * i + 1]); for (let q = i + 1; q <= k; q++) p.lineTo(u[4 * q] + (q === k ? r : 0), u[4 * q + 1]); for (let q = k; q >= i; q--) p.lineTo(w[4 * q] + (q === k ? r : q === i ? -l : 0), w[4 * q + 1] + y); p.closePath(); }, gapV = road * .55 + 1;
+  const ink = type === CONTOUR ? .035 : .07; let pa = new Path2D(), pb = new Path2D(), pc = new Path2D(), pr = new Path2D(); const col = x => clamp(x / COLS, 0, floorY.length - 1) | 0;
+  const flush = () => { g.fillStyle = F[1]; g.fill(pa); g.fillStyle = F[2]; g.fill(pb); if (type === PIVOT) { g.fillStyle = INK; g.fill(pr); g.fillStyle = F[3]; g.fill(pc); } };
+  for (let j = 1; j < rows.length; j++) {
+    const u = rows[j - 1], w = rows[j]; let under = null, run = -1;
+    for (let i = 0; i <= nx; i++) {   // where the land folds in front of itself the near side covers the far side
+      const a = 4 * i, on = i < nx && (w[a + 1] > u[a + 1] || w[a + 5] > u[a + 5]) && u[a + 1] < floorY[col(u[a])] - 2.5;
+      if (on && run < 0) run = i; else if (!on && run >= 0) { under = under || new Path2D(); span(under, u, w, run, i, j === rows.length - 1 ? gapV + 2 : 2, road); run = -1; }
+    }
+    if (under) { flush(); pa = new Path2D(); pb = new Path2D(); pc = new Path2D(); pr = new Path2D(); g.fillStyle = INK; g.fill(under); }
+    let tone = -1e9, from = -1; const close = i => { if (from >= 0) span(tone % 1 ? pb : pa, u, w, from, i, .7); from = -1; };
+    for (let i = 0; i < nx; i++) {
+      const a = 4 * i, b = a + 4; if (w[a + 1] <= u[a + 1] && w[b + 1] <= u[b + 1]) { close(i); continue; } quads++;
+      for (let q = col(w[a]), e = col(w[b]); q <= e; q++) if (w[a + 1] > floorY[q]) floorY[q] = w[a + 1];
+      if (type === PIVOT) {           // the corners a turning arm can't reach
+        const near = Math.min(u[a + 3], u[b + 3], w[a + 3], w[b + 3]), far = Math.max(u[a + 3], u[b + 3], w[a + 3], w[b + 3]);
+        if (far > .455) { four(u, w, a, b, 3); slice(pr, P, 4, .455, 9); if (far > .48) { four(u, w, a, b, 3); slice(pc, P, 4, .48, 9); } }
+        if (near > .455) { close(i); continue; }
+      }
+      if (flat) { if (from < 0) { from = i; tone = 0; } continue; }
+      const lo = Math.min(u[a + 2], u[b + 2], w[a + 2], w[b + 2]), hi = Math.max(u[a + 2], u[b + 2], w[a + 2], w[b + 2]), half = Math.floor(lo * 2) / 2;
+      if (hi <= half + .5 - ink) { if (half !== tone || from < 0) { close(i); from = i; tone = half; } continue; } // whole cells of one colour go in one piece
+      close(i); four(u, w, a, b, 2);
+      for (let q = Math.floor(lo); q <= hi; q++) { if (hi > q && lo < q + .5 - ink) slice(pa, P, 4, q, q + .5 - ink); if (hi > q + .5 && lo < q + 1 - ink) slice(pb, P, 4, q + .5, q + 1 - ink); }
+    }
+    close(nx);
+  }
+  flush();
+}
+let layersOfCloud;
+function cover(k) {
+  const C = COVERS[k];
+  g.fillStyle = C.sky; g.fillRect(0, 0, W, H);
+  for (let q = 2; q >= 0; q--) { const t = sun.trail[q]; g.fillStyle = C.rings[q]; g.beginPath(); g.arc(t.x, t.y, sun.r * t.m, 0, 7); g.fill(); }
+  g.fillStyle = C.sun; g.beginPath(); g.arc(sun.x, sun.y, sun.r, 0, 7); g.fill();
+  for (let q = 5; q >= 0; q--) { g.fillStyle = C.cloud[q]; g.fill(layersOfCloud[q]); }
+  land(C);
+  for (const d of rain) {             // the water comes down as one heavy sheet, wider where it lands
+    const y1 = Math.min(d.y + 14, d.y - 520 + d.t * 3100), y0 = Math.max(-20, y1 - 620 + Math.max(0, d.t - .17) * 3400); if (y1 - y0 < 4) continue;
+    const edge = (y, k, m) => d.x + (d.y - y) * .16 + k * (30 + 34 * Math.pow(clamp(1 - (d.y - y) / 260, 0, 1), 3) + m);
+    const sheet = (a, b, m) => { g.beginPath(); for (let i = 0; i <= 12; i++) { const y = y0 - m + (y1 - y0 + 2 * m) * i / 12; g.lineTo(edge(y, a, m), y); } for (let i = 12; i >= 0; i--) { const y = y0 - m + (y1 - y0 + 2 * m) * i / 12; g.lineTo(edge(y, b, m), y); } g.closePath(); g.fill(); };
+    g.save(); g.beginPath(); if (d.x - 130 < box.x) { g.rect(box.x, -50, W, H); g.rect(-200, box.y, W + 400, H); } else g.rect(-200, -50, W + 400, H + 100); g.clip();
+    g.fillStyle = INK; sheet(-1, 1, 5); g.fillStyle = C.cloud[1]; sheet(-1, 1, 0); g.fillStyle = C.cloud[3]; sheet(-.62, -.1, 0); sheet(.3, .62, 0); g.restore();
+  }
+}
+function draw() {
+  quads = 0; layersOfCloud = [0, 1, 2, 3, 4, 5].map(shelf);
+  g.setTransform(S * dpr, 0, 0, S * dpr, 0, 0);
+  cover(under);
+  if (front) {                        // the change spreads from the sun
+    const r = front.p * Math.hypot(Math.max(front.x, W - front.x), Math.max(front.y, H - front.y)) * 1.02, edge = () => { g.beginPath(); g.arc(front.x, front.y, r, 0, 7); };
+    g.save(); edge(); g.clip(); cover(front.k); g.restore(); edge(); g.lineWidth = 9; g.strokeStyle = INK; g.stroke();
+  }
+}
+function textures() {
+  const r = rng(7), gc = $('#grain'); gc.width = cv.width; gc.height = cv.height; const z = gc.getContext('2d');
+  const t = document.createElement('canvas'); t.width = t.height = 256; const tx = t.getContext('2d'), im = tx.createImageData(256, 256);
+  for (let i = 0; i < im.data.length; i += 4) { const l = r() > .5; im.data[i] = l ? 241 : 19; im.data[i + 1] = l ? 235 : 18; im.data[i + 2] = l ? 221 : 16; im.data[i + 3] = r() * 30; }
+  tx.putImageData(im, 0, 0); z.fillStyle = z.createPattern(t, 'repeat'); z.fillRect(0, 0, gc.width, gc.height);
+}
+
+/* ---------- running ---------- */
+function mark() { links.forEach((a, i) => i === chosen ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')); }
+function choose(k) { chosen = k; mark(); if (reduced.matches) still(); }
+function resize() {
+  const w = innerWidth, h = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2);
+  S = clamp(Math.min(w / 1180, h / 800), h > w ? .62 : .42, 1.7);
+  W = w / S; H = h / S; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  let x = 0, y = 0;
+  document.querySelectorAll('h1 span, #words p, nav a').forEach(e => { const b = e.getBoundingClientRect(); y = Math.max(y, b.bottom); if (e.tagName !== 'P') x = Math.max(x, b.right); });
+  box = { x: (x + 14) / S, y: (y + 8) / S };
+  ptr.hold = false; shown = under = chosen; front = null; law = { ...SEASONS[chosen] }; build(); textures(); settle(2); mark(); draw();
+}
+function settle(sec) { const on = ptr.on; ptr.on = false; for (let i = 0; i < sec * 60; i++) step(); ptr.on = on; }
+let raf = 0, last = 0, acc = 0;
+function frame(now) {
+  raf = requestAnimationFrame(frame);
+  acc += clamp((now - last) / 1000, 0, .1); last = now;
+  let n = 0; while (acc >= DT && n < 4) { step(); acc -= DT; n++; }
+  if (n === 4) acc = 0;
+  if (n) draw();
+}
+function run() { cancelAnimationFrame(raf); raf = 0; last = performance.now(); acc = 0; if (!reduced.matches && !document.hidden) raf = requestAnimationFrame(frame); }
+function still() { ptr.on = false; resize(); }
+
+const enter = e => { ptr.x = e.clientX / S; ptr.y = e.clientY / S; if (!ptr.on) { ptr.on = true; ptr.px = ptr.x; ptr.py = ptr.y; ptr.speed = ptr.vx = ptr.vy = 0; } };
+addEventListener('pointermove', e => { if (e.isPrimary && !reduced.matches) enter(e); });
+addEventListener('pointerdown', e => {
+  if (!e.isPrimary || reduced.matches || e.target.closest('#tune, a')) return;
+  enter(e);
+  if (e.pointerType === 'mouse') { ptr.hold = true; ptr.held = 0; burst(ptr.x, ptr.y); } else tap = { x: ptr.x, y: ptr.y, t: performance.now() };
+});
+let tap = null;                       // a finger that rests is waiting; one that taps is a downburst
+const release = e => {
+  if (!e.isPrimary) return; ptr.hold = false;
+  if (e.pointerType !== 'mouse') { if (tap && e.type === 'pointerup' && performance.now() - tap.t < 260 && Math.hypot(ptr.x - tap.x, ptr.y - tap.y) < 14) burst(tap.x, tap.y); tap = null; ptr.on = false; }
+};
+addEventListener('pointerup', release); addEventListener('pointercancel', release);
+document.documentElement.addEventListener('pointerleave', () => { ptr.on = false; ptr.hold = false; });
+addEventListener('blur', () => { ptr.hold = false; });
+addEventListener('contextmenu', e => { if (e.target === cv) e.preventDefault(); });
+links.forEach((a, i) => a.addEventListener('click', e => { e.preventDefault(); choose(i); }));
+const inputs = [...document.querySelectorAll('#tune input')];
+const show = () => inputs.forEach(i => { i.value = set[i.name]; });
+inputs.forEach(i => i.addEventListener('input', () => { set[i.name] = +i.value; if (reduced.matches) still(); }));
+$('#reset').onclick = () => { Object.assign(set, DEFAULTS); show(); chosen = 0; resize(); };
+$('#copy').onclick = async e => {
+  const b = e.currentTarget, s = JSON.stringify({ seed: SEED, ...set });
+  try { await navigator.clipboard.writeText(s); b.textContent = 'Copied'; } catch { prompt('Settings', s); }
+  setTimeout(() => { b.textContent = 'Copy settings'; }, 1400);
+};
+let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(resize, 120); });
+document.addEventListener('visibilitychange', run);
+reduced.addEventListener('change', () => { still(); run(); });
+
+window.study = {
+  set, ptr, choose, step(n = 1) { for (let i = 0; i < n; i++) step(); draw(); },
+  pause() { cancelAnimationFrame(raf); raf = 0; }, run,
+  state() {
+    let bad = 0, hi = 0, lo = 0, v = 0; for (let o = 0; o < soil.z.length; o++) { const z = soil.z[o]; if (!Number.isFinite(z + soil.w[o] + soil.m[o])) bad++; hi = Math.max(hi, z); lo = Math.min(lo, z); v = Math.max(v, Math.abs(soil.w[o])); }
+    for (const w of storm.w) for (const q of w) if (!Number.isFinite(q)) bad++;
+    return { clock: +clock.toFixed(2), chosen, shown, under, front: front && +front.p.toFixed(2), bad, high: Math.round(hi), low: Math.round(lo), v: Math.round(v), A: +ptr.A.toFixed(2), C: +ptr.C.toFixed(2), cloud: storm.w.map(w => Math.round(Math.max(...w))), quads, W: Math.round(W), H: Math.round(H), S, box, horizon: [scr(0, 0), scr(W, 0)].map(p => Math.round(p[1])), cells: soil.z.length };
+  },
+};
+show();
+document.fonts.ready.then(() => Promise.all([document.fonts.load('80px "Poiret One"'), document.fonts.load('500 18px Jost')])).finally(() => { resize(); run(); });
+</script>
+</body>
+</html>

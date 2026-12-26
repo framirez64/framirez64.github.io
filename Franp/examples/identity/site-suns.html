@@ -1,0 +1,621 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Francisco Ramirez</title>
+<meta name="theme-color" content="#131210">
+<link rel="icon" href="data:,">
+<style>
+@font-face { font-family: "Poiret One"; font-display: block;
+  src: url("../../fonts/Archivo,Jost,Poiret_One/Poiret_One/PoiretOne-Regular.ttf") format("truetype"); }
+@font-face { font-family: "Jost"; font-weight: 100 900; font-display: block;
+  src: url("../../fonts/Archivo,Jost,Poiret_One/Jost/Jost-VariableFont_wght.ttf") format("truetype"); }
+* { box-sizing: border-box; }
+html { scrollbar-width: thin; scrollbar-color: #8a857a transparent; overscroll-behavior: none; }
+body { margin: 0; background: #131210; font: 500 18px/1.45 Jost, sans-serif; touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#grain { pointer-events: none; }
+/* The page only scrolls through this track; everything you see stays put while the suns change places. */
+#track div { height: 40vh; }
+#track div:last-child { height: 100vh; }
+@media (pointer: coarse) {            /* a finger: one swipe, one section. A wheel notch is too small for snapping: it springs back. */
+  html { scroll-snap-type: y mandatory; }
+  #track div, #track div:last-child { height: 100vh; height: 100svh; scroll-snap-align: start; scroll-snap-stop: always; }
+}
+:root { --left: max(5.2vw, 22px); --top: max(3.6vh, 20px); }
+/* All the words, twice: once in ink and once in cream. When light sweeps a dark sky, each copy shows on its own side of the edge. */
+.words { --ink: #131210; position: fixed; inset: 0; pointer-events: none; color: var(--ink); z-index: 1; }
+.words.night { --ink: #f1ebdd; }
+.ghost { opacity: 0; }
+.ghost * { pointer-events: none !important; }
+.words a, .panel.on { pointer-events: auto; }
+.brand { position: absolute; left: var(--left); top: var(--top); color: inherit; text-decoration: none; white-space: nowrap;
+  font: 400 clamp(27px, 2.5vw, 38px)/1.1 "Poiret One", Jost, sans-serif; -webkit-text-stroke: .018em var(--ink); }
+nav { position: absolute; left: 0; top: 0; display: flex; gap: clamp(16px, 2vw, 30px); width: max-content; transform-origin: 0 0; z-index: 2; }
+nav a { color: inherit; font-size: clamp(18px, 1.7vw, 30px); font-weight: 500; line-height: 1.3; position: relative;
+  padding: 10px 0 34px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .28em; }
+nav a::after { content: ""; position: absolute; left: 0; bottom: 6px; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--sun); border: 2px solid var(--ink); transform: scale(.6); transform-origin: 0 50%; transition: transform .35s cubic-bezier(.2,.8,.2,1); }
+nav a[aria-current] { text-decoration-thickness: 4px; }
+nav a[aria-current]::after { transform: none; }
+nav a.stir::after { transform: scale(.85); }
+nav a[aria-current].stir::after { transform: scale(1.15); }
+@media (hover: hover) { nav a:hover { text-decoration-thickness: 3px; } }
+
+.panel { position: absolute; left: var(--left); top: var(--panel, 120px); width: min(44vw, 620px); max-height: calc(100svh - var(--panel, 120px) - 16px);
+  overflow-y: auto; scrollbar-width: none; visibility: hidden; opacity: 0; transition: opacity .16s, visibility 0s .16s; outline: none; }
+.panel > * { transform: translateY(14px); opacity: 0; }
+.panel.on { visibility: visible; opacity: 1; transition: opacity 0s, visibility 0s; }
+.panel.on > * { transform: none; opacity: 1; transition: transform .6s cubic-bezier(.2,.8,.2,1), opacity .3s; transition-delay: calc(.3s + var(--i, 0) * .07s); }
+.hello { top: max(6.5vh, 26px); width: auto; overflow: visible; }
+h1, h2 { margin: 0 0 0 -.04em; font-family: "Poiret One", Jost, sans-serif; font-weight: 400; letter-spacing: -.015em; -webkit-text-stroke: .012em var(--ink); }
+h1 { font-size: clamp(58px, min(8.6vw, 15vh), 176px); line-height: .92; }
+h1 span { display: block; width: max-content; }
+.hello p { margin: 1.1em 0 0; font-size: clamp(17px, 1.45vw, 26px); }
+h2 { font-size: clamp(50px, min(6.6vw, 11.5vh), 124px); line-height: 1; }
+.lead { margin: .5em 0 0; font-size: clamp(18px, 1.6vw, 25px); line-height: 1.35; max-width: 30em; text-wrap: pretty; }
+dl { margin: 1.1em 0 0; font-size: clamp(16px, 1.3vw, 20px); border-bottom: 2px solid var(--ink); }
+dl div { display: grid; grid-template-columns: 8.2em 1fr; gap: 0 1em; padding: .5em 0 .55em; border-top: 2px solid var(--ink); }
+dt { font-weight: 650; } dd { margin: 0; text-wrap: pretty; }
+@media (max-width: 700px) and (orientation: portrait) { .panel { width: calc(100vw - 2 * var(--left)); } dl div { grid-template-columns: 1fr; padding: .35em 0 .4em; } dl { line-height: 1.3; } }
+@media (max-width: 700px) and (max-height: 700px) and (orientation: portrait) { h2 { font-size: 42px; } .lead { font-size: 16px; line-height: 1.3; } dl { font-size: 14.5px; margin-top: .6em; } dl div { padding: .2em 0 .25em; }
+  .brand { font-size: 24px; } nav a { padding: 6px 0 28px; } nav a::after { width: 17px; height: 17px; } }
+@media (max-height: 520px) { .panel { width: 56vw; } .brand { font-size: 22px; } nav a { font-size: 16px; padding: 6px 0 24px; } nav a::after { width: 14px; height: 14px; }
+  h1 { font-size: 64px; } h2 { font-size: 34px; } .lead { font-size: 15px; line-height: 1.25; margin-top: .3em; }
+  dl { font-size: 13.5px; line-height: 1.25; margin-top: .6em; } dl div { grid-template-columns: 7.4em 1fr; padding: .25em 0 .3em; } }
+@media (prefers-reduced-motion: reduce) { nav a::after, .panel, .panel > *, .panel.on > *, nav { transition: none !important; } }
+a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+</style>
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+<canvas id="grain" aria-hidden="true"></canvas>
+<div class="words night" id="words">
+<a class="brand" href="#home">Francisco Ramirez</a>
+<nav aria-label="Main"><a href="#about" style="--sun:#d9442b">About</a><a href="#expertise" style="--sun:#131210">Expertise</a><a href="#skills" style="--sun:#e83a8c">Skills</a><a href="#projects" style="--sun:#8dc63f">Projects</a></nav>
+<main>
+  <section class="panel hello" data-k="4" tabindex="-1" aria-label="Francisco Ramirez">
+    <h1><span>Francisco </span><span>Ramirez</span></h1>
+    <p style="--i:1">AI engineer · Omaha, NE</p>
+  </section>
+  <section class="panel" data-k="0" tabindex="-1" aria-labelledby="t0">
+    <h2 id="t0">About</h2>
+    <p class="lead" style="--i:1">A bilingual computer scientist with roots in Mexico and a home in the Midwest.</p>
+    <dl style="--i:2"><div><dt>Studied</dt><dd>B.S. in Computer Science, concentration in Artificial Intelligence. University of Nebraska Omaha, 2025.</dd></div><div><dt>Speaks</dt><dd>English and Spanish. Learning French and German.</dd></div><div><dt>Off the clock</dt><dd>Rock climbing, working out, and reading about AI.</dd></div></dl>
+  </section>
+  <section class="panel" data-k="1" tabindex="-1" aria-labelledby="t1">
+    <h2 id="t1">Expertise</h2>
+    <p class="lead" style="--i:1">The questions and technical domains I keep returning to.</p>
+    <dl style="--i:2"><div><dt>Evaluation</dt><dd>Benchmarking open language models: LLaMA, DeepSeek, Mistral.</dd></div><div><dt>Reasoning</dt><dd>Knowledge representation and Answer Set Programming.</dd></div><div><dt>Local AI</dt><dd>Systems that run on your own machine and keep your data there.</dd></div></dl>
+  </section>
+  <section class="panel" data-k="2" tabindex="-1" aria-labelledby="t2">
+    <h2 id="t2">Skills</h2>
+    <p class="lead" style="--i:1">The tools and foundations I use to turn ideas into working systems.</p>
+    <dl style="--i:2"><div><dt>Languages</dt><dd>Python, C, Java, JavaScript, TypeScript</dd></div><div><dt>Web</dt><dd>React, Tailwind CSS, Django, Tomcat, SQLite, MySQL</dd></div><div><dt>AI</dt><dd>PyTorch, TensorFlow, CUDA, Jupyter</dd></div><div><dt>Systems</dt><dd>Linux, Docker, AWS, Firebase</dd></div></dl>
+  </section>
+  <section class="panel" data-k="3" tabindex="-1" aria-labelledby="t3">
+    <h2 id="t3">Projects</h2>
+    <p class="lead" style="--i:1">Each project starts with a question and becomes something you can use.</p>
+    <dl style="--i:2"><div><dt>Eidolon</dt><dd>An AI assistant that plans around your goals. No email or phone number, just a private key.</dd></div><div><dt>Eidolon Desktop</dt><dd>AI that runs on your own Windows computer, so conversations stay private.</dd></div><div><dt>HalGPT</dt><dd>The voice of HAL 9000, cloned for a text-to-speech app.</dd></div></dl>
+  </section>
+</main>
+</div>
+<div id="tall" style="position:fixed;top:0;height:100lvh;width:0;visibility:hidden" aria-hidden="true"></div>
+<div id="track" aria-hidden="true"><div id="home"></div><div id="about"></div><div id="expertise"></div><div id="skills"></div><div id="projects"></div></div>
+<script>
+'use strict';
+const SEED = 1965;
+const $ = s => document.querySelector(s);
+const cv = $('#scene'), g = cv.getContext('2d');
+const words = $('#words'), ghost = words.cloneNode(true);
+ghost.removeAttribute('id'); ghost.classList.add('ghost'); ghost.classList.remove('night'); ghost.setAttribute('aria-hidden', 'true'); ghost.inert = true;
+ghost.querySelectorAll('[id]').forEach(e => e.removeAttribute('id')); words.after(ghost);
+const linksIn = r => [...r.querySelectorAll('nav a'), r.querySelector('.brand')];   // in the order of the suns; home is the fifth
+const panelsIn = r => [...r.querySelectorAll('.panel')].sort((a, b) => a.dataset.k - b.dataset.k);
+const links = linksIn(words), panels = panelsIn(words), links2 = linksIn(ghost), panels2 = panelsIn(ghost), track = [...$('#track').children];
+const ORDER = [4, 0, 1, 2, 3], IDX = [1, 2, 3, 4, 0];   // down the page, and each sun's place in that order
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const DT = 1 / 120;                  // one fixed step
+const HIST_EVERY = 10, HIST_N = 56;  // the past is kept at 12 Hz
+const COL = 5;                       // width of a column of land
+const CELL = 8, EDGE = 420;          // grid of the great wave, and how far the land goes on beyond the page
+const LAG = 1.1;                     // how far behind the strata and the rings follow, in seconds
+const SWEEP = 1.35, REST = 1.75;     // seconds for light to cross the page, and the least time between two changes of light
+const NS = 5;                        // suns, laws, links
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
+
+const INK = '#131210', CREAM = '#f1ebdd', RED = '#d9442b', MAG = '#e83a8c', YEL = '#f4d20c',
+      BLUE = '#1d8fd6', SKY = '#27b4e6', GREEN = '#8dc63f', ORG = '#f08a24';
+
+// What each sun does to the world. Everything here is a number in the same equations.
+//   lift   how hard the light matter in the ground is drawn up      lean    how far height bends toward the sun
+//   dune   lift of the loose matter     drift  how fast it streams  wind    sideways weight, growing with height
+//   hollow the sun holds the ground at a distance                   keep    how firmly the ground keeps its level
+//   tide   every sun in the sky draws the ground up under itself
+//   skin   tension   slack  spare length   firm, bend  against crowding and folding   c   speed of a wave   hum  ripples the sun sets going
+const LAWS = [
+  { lift: 1, lean: 1, dune: 0, drift: 0,  wind: 0, hollow: 0, tide: 0, keep: 2.4, skin: 22,  slack: .05, firm: 200, bend: 9, c: 210, hum: 0 },
+  { lift: 0, lean: 0, dune: 0, drift: 0,  wind: 0, hollow: 0, tide: 0, keep: 9,   skin: 420, slack: 0,   firm: 900, bend: 1,   c: 330, hum: 1 },
+  { lift: 0, lean: 0, dune: 1, drift: 22, wind: 1, hollow: 0, tide: 0, keep: 2.4, skin: 30,  slack: .02, firm: 260, bend: 4,   c: 230, hum: 0 },
+  { lift: 0, lean: 0, dune: 0, drift: 0,  wind: 0, hollow: 1, tide: 0, keep: 2.2, skin: 40,  slack: 0,   firm: 30,  bend: 14,  c: 190, hum: 0 },
+  { lift: 0, lean: 0, dune: 0, drift: 0,  wind: 0, hollow: 0, tide: 1, keep: 2.6, skin: 16,  slack: 0, firm: 220, bend: 6,   c: 200, hum: 0 },
+];
+const KEYS = Object.keys(LAWS[0]);
+const COVERS = [ // surface first, then the strata under it; the far land first
+  { sky: YEL, rings: [ORG, YEL, ORG], line: INK, lit: BLUE,
+    land: [[SKY, INK, SKY, BLUE], [BLUE, SKY, BLUE, SKY], [RED, INK, RED, INK], [INK, BLUE, INK, BLUE]] },
+  { sky: CREAM, rings: [YEL, CREAM, YEL], line: INK, lit: RED,
+    land: [[RED, CREAM, RED, CREAM], [INK, RED, INK, RED], [RED, INK, RED, INK], [INK, CREAM, INK, RED]] },
+  { sky: SKY, rings: [YEL, SKY, CREAM], line: INK, lit: ORG,
+    land: [[YEL, CREAM, YEL, CREAM], [ORG, YEL, ORG, YEL], [MAG, RED, MAG, RED], [INK, ORG, INK, ORG]] },
+  { sky: ORG, rings: [YEL, ORG, YEL], line: INK, lit: GREEN,
+    land: [[MAG, CREAM, MAG, RED], [INK, MAG, INK, MAG], [GREEN, INK, GREEN, INK], [INK, GREEN, INK, GREEN]] },
+  { sky: INK, night: true, rings: [BLUE, INK, BLUE], line: CREAM, lit: BLUE,
+    land: [[SKY, CREAM, SKY, CREAM], [BLUE, INK, BLUE, INK], [MAG, INK, MAG, INK], [CREAM, INK, CREAM, INK]] },
+];
+const SUNS = [ // size while it waits, size while it rules, mass, colour, distance it keeps, and where it lies once it has set
+  { r: 80, R: 165, m: 1.3, col: RED,   rho: 285, bed: .435 },
+  { r: 72, R: 98,  m: 1.7, col: INK,   rho: 300, bed: .3 },
+  { r: 50, R: 68,  m: .7,  col: MAG,   rho: 330, bed: .16 },
+  { r: 74, R: 104, m: 1,   col: GREEN, rho: 310, bed: .05 },
+  { r: 78, R: 118, m: 1.2, col: CREAM, rho: 300, bed: .955 },
+];
+
+let learned = 0;
+let W = 1, H = 1, S = 1, dpr = 1;    // world size, and css px per world unit
+let rnd, tall, layers, suns, P, V, nP, box = { x: 0, y: 0 }, boxTo = box, wave, blows, hist, histHead, histLen, stepN = 0, clock = 0;
+let ruler = 4, heir = 4, chosen = 4, under = 4, front = null, lastFront = -9, asked = 0, way0 = 1, calm = false;
+const ptr = { on: false, x: 0, y: 0, px: 0, py: 0, speed: 0, still: 0, A: 0, gx: 0, hold: null, held: 0 };
+
+function rng(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+/* ---------- the bodies ---------- */
+const fit = () => tall ? .74 : 1;
+function place(k) {                   // where a sun rules from. The small one never stands still.
+  const run = k === 2 && !calm ? clock * .62 : k === 2 ? .7 : 0, R = SUNS[k].R * fit();
+  if (tall) return [W * [.6, .62, .6, .58, .6][k] + (k === 2 ? 90 * Math.cos(run) : 0), Math.min(Math.max(H * [.62, .5, .58, .66, .56][k], box.y + R * [1.12, 1.5, 1.9, 1.35, 1.6][k]), H * .81) + (k === 2 ? 26 * Math.sin(run) : 0)];
+  return [W * [.785, .765, .765, .735, .73][k] + (k === 2 ? 118 * Math.cos(run) : 0), H * [.41, .3, .32, .5, .37][k] + (k === 2 ? 74 * Math.sin(run) : 0)];
+}
+const pole = () => tall ? [W * .6, H * .6] : [W * .75, H * .39];
+const part = i => i === heir ? 'rule' : IDX[i] < IDX[heir] ? 'set' : 'wait';   // those behind you have set, those ahead still wait in the sky
+const bedOf = i => [W * (tall ? [.2, .42, .68, .05, .94][i] : SUNS[i].bed), layers[0].base + suns[i].r0 * .12];
+function build() {
+  rnd = rng(SEED); tall = H > W;
+  layers = [
+    { d: .4,  time: .6,  base: H * (tall ? .81 : .745),  a: 6,  hole: 1.65 },
+    { d: .58, time: .72, base: H * (tall ? .845 : .79),  a: 7,  hole: 2.2 },
+    { d: .8,  time: .86, base: H * (tall ? .885 : .855), a: 8,  hole: 2.95 },
+    { d: 1,   time: 1,   base: H * (tall ? .94 : .945),  a: 10, hole: 4.25 },
+  ];
+  for (const L of layers) L.base0 = L.base; sink();
+  // light matter in the ground: where, half width, how high it can go. The far land holds the tallest.
+  const veins = tall
+    ? [[[.12, 34, 260], [.95, 40, 330]], [[.3, 30, 150], [.82, 26, 200]], [[.05, 50, 150]], [[.6, 70, 40]]]
+    : [[[.31, 28, 170], [.575, 34, 430], [1.0, 46, 480]], [[.17, 26, 110], [.5, 28, 190], [.665, 26, 150], [.91, 28, 230]], [[.6, 34, 110], [1.04, 44, 260]], [[.2, 110, 40], [.75, 130, 50]]];
+  nP = NS;
+  layers.forEach((L, li) => {
+    L.n = Math.ceil((W + 2 * EDGE) / L.a) + 1; L.o = nP; nP += L.n;
+    L.phase = rnd() * 6.28; L.top = new Float64Array(Math.ceil(W / COL)).fill(1e9); L.low = L.top.slice();
+    L.fx = new Float64Array(L.n); L.fy = new Float64Array(L.n); L.w = new Float64Array(L.n * NS); L.k = {};
+    for (const k of KEYS) L.k[k] = new Float64Array(L.n);
+    L.vein = new Float64Array(L.n);
+    for (const [x, w, h] of veins[li]) for (let i = 0; i < L.n; i++) L.vein[i] += h * Math.exp(-Math.pow(Math.abs(i * L.a - EDGE - x * W) / w, 2.6));
+    L.span = W + 2 * EDGE; L.dunes = []; L.slip = 0;
+    const nd = Math.max(3, Math.round(L.span / (tall ? 330 : 400)));
+    for (let k = 0; k < nd; k++) L.dunes.push([(k + .5 + (rnd() - .5) * .5) / nd * L.span, 60 + 50 * rnd(), (75 + 130 * rnd()) * [1.1, 1, .85, .45][li]]);
+  });
+  P = new Float64Array(nP * 2); V = new Float64Array(nP * 2);
+  suns = SUNS.map((s, i) => { const r0 = s.r * (tall ? .8 : 1), R = s.R * fit(), on = i === heir; return { ...s, r0, R, r: on ? R : r0, vr: 0, heavy: on ? 1 : 0, stir: 0, stirred: false, rho: s.rho * (tall ? .8 : 1), down: 0, ring: [1, 1, 1] }; });
+  const c = place(ruler), o = pole();
+  suns.forEach((s, i) => {
+    const how = part(i), a = [.35, -.75, -2.0, 2.3, 0][i], b = bedOf(i);
+    P[2 * i] = how === 'rule' ? c[0] : how === 'set' ? b[0] : o[0] + Math.cos(a) * s.rho; P[2 * i + 1] = how === 'rule' ? c[1] : how === 'set' ? b[1] : o[1] + Math.sin(a) * s.rho * .9;
+    s.down = how === 'set' ? 1 : 0;
+  });
+  heir = ruler; under = ruler; front = null; blows = []; learned = 1; lastFront = -9;
+  for (const L of layers) for (let i = 0; i < L.n; i++) {
+    P[2 * (L.o + i)] = i * L.a - EDGE; P[2 * (L.o + i) + 1] = L.base + Math.sin(i * L.a * .012 + L.phase) * 10 * L.d;
+    L.w[i * NS + ruler] = 1;
+  }
+  const nw = Math.ceil((W + 2 * EDGE) / CELL) + 1;
+  wave = { n: nw, p: new Float64Array(nw), q: new Float64Array(nw), was: new Float64Array(nw) };
+  hist = Array.from({ length: HIST_N }, () => new Float32Array(nP * 2)); histHead = 0; histLen = 0;
+}
+
+/* ---------- the laws ---------- */
+// If the words run long, the whole land settles lower to clear them.
+function sink() { const low = clamp(box.y + 30 - layers[0].base0, 0, H * .13); layers.forEach((L, li) => { L.base = L.base0 + low * (1 - .27 * li); }); }
+function step() {
+  { const k = 1 - Math.exp(-DT / .14); box.x += (boxTo.x - box.x) * k; box.y += (boxTo.y - box.y) * k; sink(); } // the land and the suns make room for the words
+  sense(); world(DT);
+  if (stepN % HIST_EVERY === 0) { histHead = (histHead + 1) % HIST_N; hist[histHead].set(P); histLen = Math.min(histLen + 1, HIST_N); }
+  stepN++;
+}
+
+// The visitor counts as one more small body: resting somewhere gives them weight there, and the ground obeys them by the law of the day.
+function sense() {
+  if (ptr.on) {
+    const v = Math.hypot(ptr.x - ptr.px, ptr.y - ptr.py) / DT * S;
+    ptr.speed += (v - ptr.speed) * (1 - Math.exp(-DT * 14)); ptr.px = ptr.x; ptr.py = ptr.y;
+  } else ptr.speed *= .95;
+  if (ptr.on && ptr.speed < 45) ptr.still = Math.min(1, ptr.still + DT / .7);
+  else ptr.still = Math.max(0, ptr.still - DT * (ptr.on ? .8 + ptr.speed / 260 : .9));
+  const here = ptr.on && !(ptr.x < box.x && ptr.y < box.y) ? 1 : 0, seen = here * smooth(.25, 1, ptr.still), rush = here * smooth(700, 2600, ptr.speed);
+  ptr.A += (seen - ptr.A) * (1 - Math.exp(-DT / (seen > ptr.A ? .5 : .35)));
+  if (ptr.A < .02) ptr.gx = ptr.x; else ptr.gx += (ptr.x - ptr.gx) * (1 - Math.exp(-DT / .25));
+}
+
+const lawAt = (x, y) => front && (x - front.x) ** 2 + (y - front.y) ** 2 < front.r * front.r ? front.k : under;  // which law has arrived at this point
+const toward = (d, stop) => Math.sign(d) * smooth(stop, stop + 150, Math.abs(d)); // which way, easing off on arrival
+const blow = (x, m) => { if (!calm && blows.length < 6) blows.push({ x, m, t: 0 }); };
+
+function heavens(h) {
+  asked += h;
+  { // One change of light at a time, however fast they are asked for. The last one asked for wins.
+    const c = place(heir), d = Math.hypot(P[2 * heir] - c[0], P[2 * heir + 1] - c[1]);
+    if (heir !== ruler && !front && clock - lastFront > REST && (d < 90 || asked > .75)) {
+      lastFront = clock; ruler = heir; front = { k: ruler, x: P[2 * ruler], y: P[2 * ruler + 1], r: 0 }; tone();
+      blow(P[2 * ruler], 120 * suns[ruler].m);           // its weight comes to bear on the ground
+    }
+  }
+  if (front) {                                            // the light leaves the sun and goes with it
+    front.x = P[2 * front.k]; front.y = P[2 * front.k + 1];
+    const reach = Math.hypot(Math.max(front.x, W - front.x), Math.max(front.y, H - front.y));
+    front.t = (front.t || 0) + h; const u = front.t / SWEEP; front.r = suns[front.k].r + (reach + 30) * (.55 * u + .45 * u * u);
+    if (front.r > reach + 8) { under = front.k; front = null; tone(); }
+  }
+  const acc = [], horizon = layers[0].base, o = pole();
+  for (let i = 0; i < NS; i++) {
+    const s = suns[i], how = part(i), x = P[2 * i], y = P[2 * i + 1], vx = V[2 * i], vy = V[2 * i + 1], hv = s.heavy;
+    s.heavy += ((how === 'rule' ? 1 : 0) - s.heavy) * (1 - Math.exp(-h / .22));
+    s.stir += ((s.stirred ? 1 : 0) - s.stir) * (1 - Math.exp(-h / .25));
+    s.vr += (46 * ((s.r0 + (s.R - s.r0) * hv) * (1 + .16 * s.stir) - s.r) - 8 * s.vr) * h; s.r += s.vr * h;
+    let ax = 0, ay = 0;
+    for (let j = 0; j < NS; j++) if (j !== i) {          // gravity, softened; and no two share one place
+      const q = suns[j], dx = P[2 * j] - x, dy = P[2 * j + 1] - y, r2 = dx * dx + dy * dy, r = Math.sqrt(r2) + 1e-3;
+      if (how !== 'set') { const f = 105000 * q.m * (1 + 5 * q.heavy) * (1 - q.down) / Math.pow(r2 + 130 * 130, 1.5); ax += f * dx; ay += f * dy; }
+      const over = s.r + q.r + 22 - r;
+      if (over > 0) { const p = over * 7 * (1 - .88 * hv) * (.3 + .7 * q.m); ax -= p * dx / r; ay -= p * dy / r; }
+    }
+    if (how === 'rule') { const c = place(i); ax += 9 * (c[0] - x) - 5.2 * vx; ay += 9 * (c[1] - y) - 5.2 * vy; }
+    if (how === 'wait') {                                // a weak hold on its circle, and a slow turning
+      const dx = o[0] - x, dy = o[1] - y, r = Math.hypot(dx, dy) + 1e-3, k = .5 * (r - (s.rho + Math.max(0, suns[heir].R - 110)) * (1 - .22 * s.stir)), vt = heir === 4 ? 40 : 30;
+      ax += k * dx / r + .9 * (dy / r * vt - vx); ay += k * dy / r + .9 * (-dx / r * vt - vy) - 26 * smooth(horizon - 40, horizon + 60, y);
+    }
+    if (how === 'set') {                                 // let go, it falls, and the ground takes it in
+      const b = bedOf(i); ax += 5 * (b[0] - x) - 3 * vx;
+      if (y < b[1]) ay += Math.min(760, 60 + 14 * (b[1] - y)) - .35 * vy; else ay += -20 * (y - b[1]) - 5 * vy;
+      ay -= 60 * s.stir;
+    }
+    s.down += ((how === 'set' && y > horizon - s.r * .8 ? 1 : 0) - s.down) * (1 - Math.exp(-h / .35));
+    // soft shores: nothing leaves for good
+    ax += 5 * Math.max(0, -s.r * .2 - x) - 5 * Math.max(0, x - W - s.r * .1); ay += 5 * Math.max(0, s.r * .1 - y) - 5 * Math.max(0, y - H * .9);
+    acc.push(ax, ay);
+  }
+  for (let i = 0; i < NS; i++) {
+    const s = suns[i], j = 2 * i, was = P[j + 1];
+    V[j] = clamp(V[j] + acc[j] * h, -1100, 1100); V[j + 1] = clamp(V[j + 1] + acc[j + 1] * h, -1100, 1100);
+    P[j] = clamp(P[j] + V[j] * h, -300, W + 300); P[j + 1] = clamp(P[j + 1] + V[j + 1] * h, -200, H + 200);
+    const edge = horizon - s.r * .5;
+    if (was < edge && P[j + 1] >= edge && V[j + 1] > 150) { blow(P[j], Math.min(V[j + 1] * .62, 330) * Math.sqrt(s.m)); V[j + 1] *= .55; } // it comes down hard, and is felt
+    if (was > edge && P[j + 1] <= edge && V[j + 1] < -150) blow(P[j], Math.min(-V[j + 1] * .4, 170) * Math.sqrt(s.m));                      // and tears loose again
+    // the words are solid to them
+    const qx = Math.max(0, P[j] - box.x), qy = Math.max(0, P[j + 1] - box.y), r = Math.hypot(qx, qy), over = s.r + 12 - r;
+    if (over > 0) {
+      let nx = qx / r, ny = qy / r;
+      if (r < 1) { nx = box.x < W * .8 && box.x - P[j] < box.y - P[j + 1] ? 1 : 0; ny = 1 - nx; }
+      P[j] += nx * over; P[j + 1] += ny * over;
+      const vn = V[j] * nx + V[j + 1] * ny; if (vn < 0) { V[j] -= vn * nx; V[j + 1] -= vn * ny; }
+    }
+  }
+}
+
+function world(h) {
+  clock += h; heavens(h);
+  // Every point of the ground obeys the law that last reached it, and takes a moment to learn a new one.
+  learned += h;
+  if (learned > .045) {
+    const learn = 1 - Math.exp(-learned / .5); learned = 0;
+    for (const L of layers) for (let i = 0; i < L.n; i++) {
+      const t = lawAt(i * L.a - EDGE, L.base), w = L.w, o = i * NS;
+      for (let k = 0; k < NS; k++) w[o + k] += ((k === t ? 1 : 0) - w[o + k]) * learn;
+      for (const key of KEYS) { let v = 0; for (let k = 0; k < NS; k++) v += w[o + k] * LAWS[k][key]; L.k[key][i] = v; }
+    }
+  }
+  { // the great wave: one field that all the ground rides
+    const { n, p, q, was } = wave, M = layers[2], sx = P[2]; was.set(p);
+    const heave = (x, m) => { for (let i = 1; i < n - 1; i++) { const e = (i * CELL - EDGE - x) / 95; p[i] += m * Math.exp(-e * e) * clamp(1 - p[i] / 190, 0, 1) * h; } };
+    if (ptr.hold !== null && ptr.held < .9) heave(ptr.x, ptr.hold === 'sky' ? 150 : 290);
+    for (const b of blows) { heave(b.x, b.m * 1.6); b.t += h; }
+    blows = blows.filter(b => b.t < .6);
+    for (let i = 1; i < n - 1; i++) {
+      const u = clamp(Math.round(i * CELL / M.a), 0, M.n - 1), cc = M.k.c[u] / CELL, edge = Math.min(i, n - 1 - i) * CELL, hum = M.k.hum[u];
+      let f = cc * cc * (p[i - 1] - 2 * p[i] + p[i + 1]) - (.05 + (edge < 300 ? (300 - edge) * .02 : 0)) * q[i];
+      if (hum > .01) { const e = (i * CELL - EDGE - sx) / 34; f += hum * 230 * Math.exp(-e * e) * Math.sin(clock * 11) - .6 * hum * q[i]; }
+      q[i] += f * h;
+    }
+    for (let i = 1; i < n - 1; i++) p[i] += q[i] * h;
+  }
+  const breath = 1 + .05 * Math.sin(clock * .31), A = ptr.A, gx = ptr.gx, gy = ptr.y;
+  for (let li = 0; li < layers.length; li++) {
+    const L = layers[li], K = L.k, n = L.n, a = L.a, ht = h * L.time, fx = L.fx, fy = L.fy, o2 = 2 * L.o, damp = Math.exp(-(calm ? 2.6 : 1.5) * ht);
+    fx.fill(0); fy.fill(0);
+    if (ptr.hold === li) { const c = (ptr.x + EDGE) / a; for (let i = 0; i < n; i++) { const u = (i - c) * a / 70; fy[i] = 330 * L.d * Math.exp(-u * u); } }
+    for (let i = 1; i < n; i++) {                       // stretch
+      const j = o2 + 2 * i, dx = P[j] - P[j - 2], dy = P[j + 1] - P[j - 1], r = Math.hypot(dx, dy) || 1e-6;
+      const l0 = a * (1 + K.slack[i] * (1 + .4 * Math.sin(clock * .27 - i * a / L.d * .006 + L.phase)));
+      const f = (r - l0) * (r > l0 ? K.skin[i] : K.firm[i]) / r;
+      fx[i] -= f * dx; fy[i] -= f * dy; fx[i - 1] += f * dx; fy[i - 1] += f * dy;
+    }
+    for (let i = 1; i < n - 1; i++) {                   // bending
+      const j = o2 + 2 * i, bx = P[j - 2] - 2 * P[j] + P[j + 2], by = P[j - 1] - 2 * P[j + 1] + P[j + 3], kb = 38 * K.bend[i];
+      fx[i] += 2 * kb * bx; fy[i] += 2 * kb * by; fx[i - 1] -= kb * bx; fy[i - 1] -= kb * by; fx[i + 1] -= kb * bx; fy[i + 1] -= kb * by;
+    }
+    L.slip = (L.slip + K.drift[n >> 1] * L.d * ht) % L.span;
+    const hx = P[6], hy = P[7], R = suns[3].R * L.hole, wide = (tall ? [70, 90, 115, 150] : [90, 125, 170, 230])[li];
+    for (let i = 1; i < n - 1; i++) {
+      const j = o2 + 2 * i, x = P[j], y = P[j + 1], X = i * a - EDGE, wv = wave.p[clamp(Math.round((X + EDGE) / CELL), 0, wave.n - 1)] * (.6 + .5 * L.d);
+      const lvl = L.base - wv + 20 * L.d * (1 - K.hum[i]) * Math.sin(X * .0055 / L.d + L.phase + clock * .06), up = Math.max(0, lvl - y), room = X < box.x + 60 ? clamp((y - box.y - 40) / 90, 0, 1) : 1;
+      let ax = fx[i] - K.keep[i] * (x - X), ay = fy[i] - K.keep[i] * (y - lvl);
+      if (K.lift[i] > .01) {
+        ay -= K.lift[i] * 2.1 * L.vein[i] * breath * room;
+        ax += K.lean[i] * toward(P[0] - x, suns[0].r * .5) * Math.min(up * up * .0022, 240);
+      }
+      if (K.tide[i] > .01) for (let q = 0; q < NS; q++) {  // the ground under every sun is drawn up to it, more the nearer it hangs
+        const dx = P[2 * q] - x, near = clamp(1.25 - (L.base - P[2 * q + 1]) / 620, .25, 1.1), w = (36 + suns[q].r * .4) / Math.sqrt(L.d * 1.4), u = dx / w;
+        if (u < 4 && u > -4) { const f = K.tide[i] * near * suns[q].m * 900 * [1, .8, .55, .3][li] * Math.exp(-Math.pow(Math.abs(u), 1.6)) * room; ay -= f * clamp((y - P[2 * q + 1] - suns[q].r - 24) / 80, 0, 1); }
+      }
+      if (K.dune[i] > .01) {
+        let b = 0;
+        for (const [q, w, m] of L.dunes) { let u = (X + EDGE - q - L.slip) % L.span; if (u < 0) u += L.span; if (u > L.span / 2) u -= L.span; u /= w; if (u > -3 && u < 3) b += m * Math.exp(-u * u); }
+        ay -= K.dune[i] * 2.9 * b * room; ax += K.wind[i] * Math.min(2.6 * up + .007 * up * up, 620);
+      }
+      if (K.hollow[i] > .01) {
+        const dx = x - hx, dy = y - hy, r = Math.hypot(dx, dy) + 1, z = r - R, w = K.hollow[i] * (z < 0 ? 1 : Math.exp(-z * z / (R * R * .45)));
+        const f = -w * (z < 0 ? 9 : 5) * z * room, t = w * 510 * room * Math.sign(dx) * smooth(0, 60, Math.abs(dx)) * smooth(-R * .62, -R * .1, dy);
+        ax += (f * dx + t * dy) / r; ay += (f * dy - t * dx) / r;
+      }
+      if (A > .01) {                   // the visitor, resting: raises, presses, bends or hollows, as the sun of the day does
+        const u = (X - gx) / wide, e = Math.exp(-Math.pow(Math.abs(u), 2.2)) * A;
+        if (e > .004) {
+          const high = clamp(L.base - gy - 60, 50, tall ? 200 : 300) * [1, .84, .62, .34][li] * room;
+          ay -= e * (K.lift[i] * 3.4 + K.tide[i] * 3.6 + K.dune[i] * 2.6) * high; ax += e * (K.lift[i] + K.tide[i]) * toward(gx - x, 15) * Math.min(up * 1.6, 320);
+          ay += e * K.hum[i] * 1500 * L.d;
+        }
+        if (K.hollow[i] > .01) { // always down, wherever the pointer is: pushed outward, ground above it would rise and hide the sun
+          const dx = x - gx, R = 105 + 40 * L.d; if (dx < R && dx > -R) { const z = Math.min(gy + Math.sqrt(R * R - dx * dx) - y, 160); if (z > 0) ay += 14 * z * A * K.hollow[i] * room; } }
+      }
+      if (li < 2) for (let q = 0; q < NS; q++) if (suns[q].down > .02) { // where a sun has gone in, the ground is heaped round it
+        const s = suns[q], u = Math.abs(X - P[2 * q]) / s.r; if (u > 3) continue;
+        ay += s.down * Math.min(K.keep[i], 3) * (1 - K.hollow[i] * .7) * [1, .5][li] * room * (30 * Math.exp(-u * u * 2) - 54 * Math.exp(-Math.pow((u - 1.45) / .42, 2)));
+      }
+      if (front) { const e = (Math.hypot(X - front.x, L.base - front.y) - front.r) / 50; if (e > -3 && e < 3) ay -= 2300 * L.d * room * Math.exp(-e * e); } // the edge of the light lifts what it crosses
+      V[j] = clamp((V[j] + ax * ht) * damp, -900, 900); V[j + 1] = clamp((V[j + 1] + ay * ht) * damp, -900, 900);
+    }
+    for (let i = 1; i < n - 1; i++) {
+      const j = o2 + 2 * i, c = clamp(Math.round(i * a / CELL), 0, wave.n - 1);
+      P[j] += V[j] * ht; P[j + 1] += V[j + 1] * ht - (wave.p[c] - wave.was[c]) * (.6 + .5 * L.d);
+      if (P[j] < box.x && P[j + 1] < box.y) { P[j + 1] = box.y; if (V[j + 1] < 0) V[j + 1] = 0; }
+    }
+  }
+}
+
+function skyline(L) {                 // height of the land above each column of the page
+  const t = L.top, low = L.low, m = t.length; t.fill(1e9); low.fill(-1e9);
+  for (let i = 1; i < L.n; i++) {
+    const j = 2 * (L.o + i); let x0 = P[j - 2], y0 = P[j - 1], x1 = P[j], y1 = P[j + 1];
+    if (x0 > x1) { let q = x0; x0 = x1; x1 = q; q = y0; y0 = y1; y1 = q; }
+    const a = Math.max(0, Math.ceil(x0 / COL - .5)), b = Math.min(m - 1, Math.floor(x1 / COL - .5)), k = (y1 - y0) / ((x1 - x0) || 1);
+    for (let c = a; c <= b; c++) { const y = y0 + ((c + .5) * COL - x0) * k; if (y < t[c]) t[c] = y; if (y > low[c]) low[c] = y; }
+  }
+}
+
+// The state as it was `sec` seconds ago.
+const pastBuf = [];
+function past(sec, slot) {
+  const f = clamp(sec / (DT * HIST_EVERY), 0, Math.max(0, histLen - 2)), i = Math.floor(f), u = f - i;
+  const A = hist[(histHead - i + HIST_N) % HIST_N], B = hist[(histHead - i - 1 + HIST_N) % HIST_N];
+  let out = pastBuf[slot]; if (!out || out.length !== A.length) out = pastBuf[slot] = new Float32Array(A.length);
+  for (let k = 0; k < A.length; k++) out[k] = A[k] + (B[k] - A[k]) * u;
+  return out;
+}
+
+/* ---------- the picture ---------- */
+let stip = null, tex = [];
+function textures() {
+  // sprayed paint: dots that thin out down the land and across the suns
+  const r = rng(7), c = document.createElement('canvas'); c.width = 512; c.height = Math.ceil(300 * dpr);
+  const x = c.getContext('2d'); x.fillStyle = INK;
+  for (let i = 0; i < 26000; i++) { const v = Math.pow(r(), 2.4) * c.height, s = dpr * (.5 + r() * .7); x.fillRect(r() * 512, v, s, s); }
+  stip = c;
+  tex = suns.map(s => {
+    const R = Math.ceil(s.R * 1.05 * S * dpr), b = document.createElement('canvas'); b.width = b.height = 2 * R;
+    const y = b.getContext('2d'), dark = s.col === INK; y.fillStyle = s.col; y.beginPath(); y.arc(R, R, R, 0, 7); y.fill(); y.clip();
+    y.fillStyle = dark ? CREAM : INK;
+    for (let i = 0; i < R * R * .5; i++) {
+      const a = r() * 6.283, q = Math.sqrt(r()) * R, px = Math.cos(a) * q, py = Math.sin(a) * q, e = Math.hypot(px + R * .35, py + R * .4) / (R * 1.5);
+      if (r() < (dark ? Math.pow(1 - Math.min(e, 1), 4) * .5 : Math.pow(e, 4) * .8)) y.fillRect(R + px, R + py, dpr * .9, dpr * .9);
+    }
+    return b;
+  });
+  const gc = $('#grain'); gc.width = cv.width; gc.height = cv.height; const z = gc.getContext('2d');
+  const t = document.createElement('canvas'); t.width = t.height = 256; const tx = t.getContext('2d'), im = tx.createImageData(256, 256);
+  for (let i = 0; i < im.data.length; i += 4) { const l = r() > .5; im.data[i] = l ? 241 : 19; im.data[i + 1] = l ? 235 : 18; im.data[i + 2] = l ? 221 : 16; im.data[i + 3] = r() * 26; }
+  tx.putImageData(im, 0, 0); z.fillStyle = z.createPattern(t, 'repeat'); z.fillRect(0, 0, gc.width, gc.height);
+}
+function landPath(A, L, off, flat) {
+  const p = new Path2D(); let j = 2 * L.o; const Y = k => L.base + (A[k] - L.base) * flat + off;
+  p.moveTo(A[j], H + 60); p.lineTo(A[j], Y(j + 1));
+  for (let i = 1; i < L.n - 1; i++) { j = 2 * (L.o + i); const y = Y(j + 1); p.quadraticCurveTo(A[j], y, (A[j] + A[j + 2]) / 2, (y + Y(j + 3)) / 2); }
+  p.lineTo(A[2 * (L.o + L.n - 1)], H + 60); p.closePath(); return p;
+}
+function spray(L) {       // sprayed dots hang from the skin, column by column
+  const hh = 190 * L.d, w = COL * S * dpr;
+  g.globalAlpha = .55;
+  for (let c = 0; c < L.top.length; c++) {
+    if (L.top[c] < H) g.drawImage(stip, (c * w) % (512 - w), 0, w, stip.height, c * COL, L.top[c], COL, hh);
+    if (L.low[c] - L.top[c] > 24 && L.low[c] < H) g.drawImage(stip, (c * w) % (512 - w), 0, w, stip.height, c * COL, L.low[c], COL, hh); // and from the ground under an overhang
+  }
+  g.globalAlpha = 1;
+}
+let olds, paths;
+function cover(k) {       // the whole world, painted in the colours of sun k
+  const C = COVERS[k], K = suns[k];
+  g.fillStyle = C.sky; g.fillRect(0, 0, W, H);
+  for (let q = 2; q >= 0; q--) if (K.ring[q] - (q ? K.ring[q - 1] : 1) > .02) { // the sky remembers where the sun was
+    g.fillStyle = C.rings[q]; g.beginPath(); g.arc(olds[q][2 * k], olds[q][2 * k + 1], K.r * K.ring[q], 0, 7); g.fill();
+  }
+  for (const i of [k, ...ORDER.filter(i => i !== k)]) {
+    const s = suns[i], x = P[2 * i], y = P[2 * i + 1];
+    g.drawImage(tex[i], x - s.r, y - s.r, 2 * s.r, 2 * s.r);
+    if (i !== k && s.col !== INK) {      // lit from where the ruling sun stands
+      const a = Math.atan2(P[2 * k + 1] - y, P[2 * k] - x), q = Math.PI / 2;
+      g.fillStyle = INK; g.beginPath(); g.arc(x, y, s.r + .5, a + q, a - q); g.ellipse(x, y, s.r * .32, s.r + .5, a, -q, q, true); g.fill();
+    }
+    if (i !== k || s.col === C.sky) { g.strokeStyle = C.line; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y, s.r - .5, 0, 7); g.stroke(); }
+  }
+  g.lineJoin = 'round';
+  layers.forEach((L, li) => {
+    const col = C.land[li];
+    g.save(); g.fillStyle = col[0]; g.fill(paths[li][0]); g.clip(paths[li][0]);
+    for (let q = 1; q < 4; q++) { g.fillStyle = col[q]; g.fill(paths[li][q]); } // under the skin, the skin as it used to be
+    spray(L); g.restore();
+  });
+}
+function draw() {
+  layers.forEach(skyline);
+  olds = [past(LAG, 0), past(LAG * 2.1, 1), past(LAG * 3.4, 2)];
+  suns.forEach((s, i) => { let r = 1; [1.5, 2.3, 3.5].forEach((want, q) => { // the rings stop short of the words, and one too thin to read is left out
+    const d = Math.hypot(Math.max(0, olds[q][2 * i] - box.x), Math.max(0, olds[q][2 * i + 1] - box.y)), gap = clamp((d - 8) / s.r - r, 0, want - r);
+    r += gap * smooth(.05, .3, gap); s.ring[q] = r; }); });
+  paths = layers.map(L => [landPath(P, L, 0, 1), ...[0, 1, 2].map(q => landPath(olds[q], L, (20 + 26 * q + 7 * q * q) * L.d, 1 - .1 * q))]);
+  g.setTransform(S * dpr, 0, 0, S * dpr, 0, 0);
+  cover(under);
+  if (front) {
+    g.save(); g.beginPath(); g.arc(front.x, front.y, front.r, 0, 7); g.clip(); cover(front.k); g.restore();
+    g.strokeStyle = INK; g.lineWidth = 5; g.beginPath(); g.arc(front.x, front.y, front.r, 0, 7); g.stroke();
+  }
+  mask();
+}
+
+/* ---------- the words ---------- */
+let split = false, warm = 3;
+function tone() {                     // which copy of the words is in which colour. Only a night sky needs cream.
+  const to = !!COVERS[front ? front.k : under].night, from = !!COVERS[under].night;
+  split = to !== from; words.classList.toggle('night', to); ghost.classList.toggle('night', from); ghost.style.opacity = split ? 1 : 0;
+  document.body.style.background = $('meta[name=theme-color]').content = COVERS[ruler].sky; mask();
+}
+function mask() {
+  const set = (e, v) => { if (e.style.maskImage !== v) e.style.maskImage = e.style.webkitMaskImage = v; };
+  if (warm > 0 && !split) {              // paint the split once while the page opens, so the first real one does not stutter
+    const on = --warm > 0; ghost.style.opacity = on ? .004 : 0; set(words, on ? `radial-gradient(circle at 50% 50%,#000 ${3e3 + warm}px,transparent 4000px)` : 'none'); set(ghost, `radial-gradient(circle at 50% 50%,transparent ${warm}px,#000 ${9 + warm}px)`); return;
+  }
+  if (!split || !front) { set(words, 'none'); return; }
+  const c = `radial-gradient(circle at ${(front.x * S).toFixed(1)}px ${(front.y * S).toFixed(1)}px,`, r = front.r * S;
+  set(words, `${c}#000 ${(r - .5).toFixed(1)}px,transparent ${(r + .5).toFixed(1)}px)`); set(ghost, `${c}transparent ${(r - .5).toFixed(1)}px,#000 ${(r + .5).toFixed(1)}px)`);
+}
+
+/* ---------- running ---------- */
+function mark() { for (const l of [links, links2]) l.forEach((a, i) => i === chosen ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')); }
+function lay() {                      // where the words are for this section, and how much room they need
+  const k = chosen, home = k === 4, B = links[4], N = words.querySelector('nav'), phone = innerWidth < 700 && innerHeight > innerWidth;
+  const bl = B.offsetLeft, bt = B.offsetTop, br = bl + B.offsetWidth, bb = bt + B.offsetHeight;
+  const small = Math.min(1, phone ? (innerWidth - 2 * bl) / N.offsetWidth : .86), row = phone ? bb + 2 : bt - 8;
+  document.documentElement.style.setProperty('--panel', (row + N.offsetHeight * small + (phone ? 4 : innerHeight * .03)) + 'px');
+  const p = panels[k], x0 = p.offsetLeft, right = home ? x0 + Math.max(...[...p.querySelectorAll('h1 span')].map(e => e.offsetWidth)) : x0 + p.offsetWidth, bottom = p.offsetTop + p.offsetHeight;
+  const nx = home ? x0 : phone ? bl : br + 40, ny = home ? bottom + 6 : row, ns = home ? Math.min(1, (innerWidth - 2 * x0) / N.offsetWidth) : small;
+  for (const r of [words, ghost]) { r.querySelector('nav').style.transform = `translate(${nx}px, ${ny}px) scale(${ns})`; r.querySelector('.brand').style.visibility = home ? 'hidden' : 'visible'; }
+  const X = Math.max(right, nx + N.offsetWidth * ns), Y = home ? ny + N.offsetHeight * ns : bottom;
+  boxTo = { x: (X + 14) / S, y: Math.min((Y + 10) / S, H * .9) };
+}
+function choose(k, now) {
+  if (k === chosen && !now) return;
+  chosen = heir = k; asked = 0; mark(); for (const l of [panels, panels2]) l.forEach((p, i) => p.classList.toggle('on', i === k)); lay();
+  document.title = k === 4 ? 'Francisco Ramirez' : links[k].textContent + ' · Francisco Ramirez';
+  if (reduced.matches && !now) { ruler = k; clock = 0; ptr.on = false; box = { ...boxTo }; build(); settle(7); tone(); draw(); }
+}
+const here = () => ORDER[clamp(Math.round(scrollY / track[1].offsetTop), 0, 4)];
+const hash = k => history.replaceState(null, '', '#' + track[IDX[k]].id);
+addEventListener('scroll', () => { const k = here(); if (k !== chosen) { choose(k); hash(k); } }, { passive: true });
+addEventListener('keydown', e => {   // a page key is one section
+  const by = e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey) ? 1 : e.key === 'PageUp' || e.key === ' ' ? -1 : 0;
+  if (!by || e.ctrlKey || e.metaKey || e.altKey) return;
+  e.preventDefault(); const k = ORDER[clamp(IDX[chosen] + by, 0, 4)]; jump(k); hash(k);
+});
+function jump(k) { track[IDX[k]].scrollIntoView({ behavior: 'instant' }); choose(k); }
+function go(k) { if (k !== chosen) history.pushState(null, '', '#' + track[IDX[k]].id); jump(k); }
+function stir(k, v) { suns[k].stirred = v; links[k].classList.toggle('stir', v); links2[k].classList.toggle('stir', v); }
+const coarse = matchMedia('(pointer: coarse)'); let wide = 0, high = 0;
+function resize() {
+  if (wide) scrollTo({ top: track[IDX[chosen]].offsetTop, behavior: 'instant' }); // stay in the same section
+  const w = innerWidth, h = Math.max(innerHeight, coarse.matches ? $('#tall').offsetHeight : 0); dpr = Math.min(devicePixelRatio || 1, 2);
+  S = clamp(Math.min(w / 1180, h / 800), h > w ? .62 : .42, 1.7);
+  W = w / S; H = h / S; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.width = w + 'px'; cv.style.height = h + 'px'; wide = w; high = innerHeight;
+  tall = H > W; choose(here(), true); ruler = heir = chosen; box = { ...boxTo };
+  ptr.hold = null; build(); textures(); settle(10); tone(); draw(); if (!reduced.matches) warm = 3;
+}
+function settle(sec) { const on = ptr.on; ptr.on = false; calm = true; for (let i = 0; i < sec * 120; i++) step(); calm = false; ptr.on = on; }
+let raf = 0, last = 0, acc = 0;
+function frame(now) {
+  raf = requestAnimationFrame(frame);
+  acc += Math.min((now - last) / 1000, .1); last = now;
+  let n = 0; while (acc >= DT && n < 12) { if (ptr.hold !== null) ptr.held += DT; step(); acc -= DT; n++; }
+  if (n === 12) acc = 0;
+  draw();
+}
+function run() {
+  cancelAnimationFrame(raf); raf = 0; last = performance.now(); acc = 0;
+  if (!reduced.matches && !document.hidden) raf = requestAnimationFrame(frame);
+}
+
+const at = e => { ptr.x = e.clientX / S; ptr.y = e.clientY / S; };
+const enter = e => { at(e); if (!ptr.on) { ptr.on = true; ptr.px = ptr.x; ptr.py = ptr.y; ptr.speed = 0; } };
+function whatsAt(x, y) {               // which layer of ground is there, if any
+  for (let li = layers.length - 1; li >= 0; li--) if (y > layers[li].top[clamp(x / COL, 0, layers[li].top.length - 1) | 0]) return li;
+  return 'sky';
+}
+let over = null;
+function hover(k) { if (k === over) return; if (over !== null) stir(over, false); over = k; if (k !== null) stir(k, true); }
+addEventListener('pointermove', e => {
+  if (!e.isPrimary) return; enter(e);
+  if (e.pointerType === 'mouse') { const a = e.target.closest?.('a'); hover(a ? links.indexOf(a) : null); }
+});
+addEventListener('pointerdown', e => {
+  if (!e.isPrimary || e.target.closest('a, .panel')) return;
+  enter(e); ptr.held = 0; ptr.hold = whatsAt(ptr.x, ptr.y);
+});
+const release = e => { if (!e.isPrimary) return; ptr.hold = null; if (e.pointerType !== 'mouse') ptr.on = false; };
+addEventListener('pointerup', release); addEventListener('pointercancel', release);
+document.documentElement.addEventListener('pointerleave', () => { ptr.on = false; ptr.hold = null; hover(null); });
+addEventListener('blur', () => { ptr.hold = null; });
+addEventListener('contextmenu', e => { if (e.target === cv) e.preventDefault(); });
+links.forEach((a, i) => {
+  a.addEventListener('click', e => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); go(i); if (e.detail === 0) panels[i].focus({ preventScroll: true }); });
+  a.addEventListener('focus', () => { if (a.matches(':focus-visible')) stir(i, true); }); a.addEventListener('blur', () => stir(i, false));
+});
+addEventListener('popstate', () => { const i = track.findIndex(t => '#' + t.id === (location.hash || '#home')); if (i >= 0) jump(ORDER[i]); });
+let rt; addEventListener('resize', () => {
+  if (coarse.matches && innerWidth === wide && Math.abs(innerHeight - high) < 160) return; // only a phone's address bar sliding: leave the land alone
+  clearTimeout(rt); rt = setTimeout(resize, 120);
+});
+document.addEventListener('visibilitychange', run);
+reduced.addEventListener('change', () => { if (reduced.matches) { ptr.on = false; clock = 0; resize(); } run(); });
+
+window.study = {
+  ptr, choose, go, step(n = 1) { for (let i = 0; i < n; i++) { if (ptr.hold !== null) ptr.held += DT; step(); } draw(); },
+  pause() { cancelAnimationFrame(raf); raf = 0; }, run,
+  state() {
+    let bad = 0, far = 0, vmax = 0;
+    for (let i = 0; i < P.length; i++) { if (!Number.isFinite(P[i] + V[i])) bad++; if (i >= 2 * NS) { vmax = Math.max(vmax, Math.abs(V[i])); far = Math.max(far, Math.abs(P[i] - (i % 2 ? H : W) / 2)); } }
+    return { clock: +clock.toFixed(2), ruler, heir, chosen, under, front: front && [front.k, Math.round(front.r)], lastFront: +lastFront.toFixed(2), split,
+      suns: suns.map((s, i) => [part(i), Math.round(P[2 * i]), Math.round(P[2 * i + 1]), Math.round(s.r), Math.round(Math.hypot(V[2 * i], V[2 * i + 1]))]),
+      wave: Math.round(Math.max(...wave.p)), bad, far: Math.round(far), vmax: Math.round(vmax), W: Math.round(W), H: Math.round(H), S, box, rest: +ptr.A.toFixed(2), hold: ptr.hold };
+  },
+};
+document.fonts.ready.then(() => Promise.all([document.fonts.load('80px "Poiret One"'), document.fonts.load('500 18px Jost')])).finally(() => { resize(); run(); setTimeout(() => { document.querySelectorAll('nav').forEach(n => { n.style.transition = 'transform .5s cubic-bezier(.2,.8,.2,1)'; }); }, 50); });
+</script>
+</body>
+</html>

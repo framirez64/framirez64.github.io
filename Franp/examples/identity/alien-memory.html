@@ -1,0 +1,696 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Francisco Ramirez</title>
+<link rel="icon" href="data:,">
+<style>
+@font-face { font-family: "Poiret One"; font-display: block;
+  src: url("../../fonts/Archivo,Jost,Poiret_One/Poiret_One/PoiretOne-Regular.ttf") format("truetype"); }
+@font-face { font-family: "Jost"; font-weight: 100 900; font-display: block;
+  src: url("../../fonts/Archivo,Jost,Poiret_One/Jost/Jost-VariableFont_wght.ttf") format("truetype"); }
+:root { --ink: #131210; --cream: #f1ebdd; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+body { background: #f4d20c; color: var(--ink); font-family: Jost, sans-serif;
+  touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#grain { pointer-events: none; }
+#words { position: fixed; left: max(5.2vw, 22px); top: max(6.5vh, 26px); pointer-events: none; }
+h1 { margin: 0 0 0 -.04em; font: 400 clamp(58px, min(8.6vw, 16vh), 210px)/.92 "Poiret One", Jost, sans-serif;
+  letter-spacing: -.015em; -webkit-text-stroke: .012em var(--ink); }
+h1 span { display: block; width: max-content; }
+#words p { margin: 1.1em 0 0; font-size: clamp(18px, 1.5vw, 30px); font-weight: 500; }
+nav { display: flex; gap: clamp(18px, 2vw, 30px); margin-top: .35em; width: max-content; }
+nav a { pointer-events: auto; color: inherit; font-size: clamp(18px, 1.5vw, 30px); font-weight: 500;
+  padding: 10px 0; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .28em; }
+@media (hover: hover) { nav a:hover { text-decoration-thickness: 3px; } }
+a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+#tune { position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom));
+  background: var(--cream); font-size: 14px; font-weight: 500; touch-action: auto; }
+#tune summary { list-style: none; cursor: pointer; padding: 8px 14px; }
+#tune summary::-webkit-details-marker { display: none; }
+#tune form { padding: 2px 14px 14px; width: 232px; }
+#tune label { display: block; margin-top: 8px; }
+#tune input { display: block; width: 100%; margin: 4px 0 0; accent-color: var(--ink); touch-action: none; }
+#tune button { font: inherit; color: var(--cream); background: var(--ink); border: 0; padding: 7px 11px; margin: 14px 6px 0 0; cursor: pointer; }
+</style>
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+<canvas id="grain" aria-hidden="true"></canvas>
+<main id="words">
+  <h1><span>Francisco </span><span>Ramirez</span></h1>
+  <p>AI engineer · Omaha, NE</p>
+  <nav aria-label="Main"><a href="#">About</a><a href="#">Expertise</a><a href="#">Skills</a><a href="#">Projects</a></nav>
+</main>
+<details id="tune"><summary>Tuning</summary>
+  <form>
+    <label>Attention<input type="range" name="attention" min="0" max="2" step="0.01"></label>
+    <label>Memory length<input type="range" name="memory" min="0.1" max="4" step="0.01"></label>
+    <label>Growth rate<input type="range" name="growth" min="0" max="4" step="0.01"></label>
+    <label>The sun's pull<input type="range" name="pull" min="0" max="2" step="0.01"></label>
+    <label>Slowness<input type="range" name="slowness" min="0.4" max="3" step="0.01"></label>
+    <button type="button" id="reset">Reset</button><button type="button" id="copy">Copy settings</button><button type="button" id="forget">Forget me</button>
+  </form>
+</details>
+<script>
+'use strict';
+const DEFAULTS = { attention: 1, memory: 1, growth: 1, pull: 1, slowness: 1 };
+const SEED = 1965, KEY = 'identity-alien-memory', VERSION = 1;
+const set = { ...DEFAULTS };
+const $ = s => document.querySelector(s);
+const cv = $('#scene'), g = cv.getContext('2d');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const DT = 1 / 120;                  // one fixed step of the visitor's time
+const HIST_EVERY = 10, HIST_N = 160; // the past is kept at 12 Hz for thirteen seconds
+const LAG = 1.1;                     // seconds by which shadows and strata trail
+const COL = 5;                       // width of a column of land
+const SEG = 18, SLOTS = 40;          // most links in a growth, most growths alive
+const FN = 64, NL = 4;               // cells of memory across each land, and the number of lands
+const FORGET = 150, WARY = 30;       // seconds for attention, and for alarm, to fade to a third
+const OPENS = .6, SHUTS = .42;       // how much must be remembered in one place for the land to open, and to stay so
+const WAVE = 330;                    // speed of a push along the land, px/s
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
+
+const INK = '#131210', CREAM = '#f1ebdd', RED = '#d9442b', MAG = '#e83a8c', YEL = '#f4d20c',
+      BLUE = '#1d8fd6', CYAN = '#27b4e6', ORG = '#f08a24', GREEN = '#8dc63f';
+const C = { sky: YEL, rings: [ORG, CREAM, ORG], sun: RED, stain: MAG,
+  land: [[GREEN, CREAM, GREEN, INK], [BLUE, INK, BLUE, CYAN], [ORG, CREAM, ORG, RED], [INK, RED, INK, RED]] };
+
+// Temperaments: how strongly one sees, how strongly it follows its neighbours, how easily it startles, how limber it is.
+const TEMPER = [
+  { see: 3.6, hear: .5, fear: .7, quick: 1.35 },
+  { see: 0,   hear: 3,  fear: 1,  quick: .9 },
+  { see: 0,   hear: 0,  fear: .5, quick: .6 },
+  { see: 1.5, hear: 1,  fear: 1.8, quick: .75 },
+];
+// The first inhabitants: land, place, length, girth, pod, curl, temperament, flesh, also on tall screens
+const FIRST = [
+  [3, .955, 850, 32, 62, -.11, 3, RED, 1], [3, .035, 500, 26, 48, .13, 0, MAG, 1], [3, .30, 330, 19, 34, .07, 1, RED, 0], [3, .775, 420, 20, 38, .10, 2, BLUE, 0],
+  [2, .135, 300, 14, 27, .05, 1, MAG, 1], [2, .455, 350, 15, 30, -.05, 0, RED, 1], [2, .665, 520, 17, 34, .055, 1, MAG, 1], [2, .87, 400, 15, 28, -.10, 0, RED, 0],
+  [1, .215, 190, 9, 18, .06, 0, ORG, 1], [1, .375, 230, 10, 19, .09, 2, ORG, 0], [1, .55, 270, 11, 21, -.05, 3, YEL, 1], [1, .74, 210, 9, 18, .07, 0, ORG, 1], [1, .93, 260, 10, 20, -.08, 1, YEL, 0],
+  [0, .06, 110, 6, 12, .05, 0, RED, 1], [0, .18, 150, 6, 13, -.06, 1, RED, 0], [0, .31, 100, 5, 11, .08, 3, RED, 1], [0, .47, 165, 6, 13, .05, 0, RED, 0], [0, .61, 120, 5, 11, -.07, 2, RED, 1], [0, .82, 175, 6, 14, .06, 1, RED, 1], [0, .97, 120, 5, 11, -.05, 0, RED, 0],
+];
+
+let W = 1, H = 1, S = 1, dpr = 1;    // world size, and css px per world unit
+let rnd, layers, grows, free, P, V, nP, sun, sunPast, box, budget, pool0, calm = false, hist, histHead, histLen, stepN, clock;
+let calmed = false;                  // while the scene settles nothing is learned or lost
+const memory = Array.from({ length: NL }, () => new Float64Array(FN)); // attention stored in each land
+const wary = new Float64Array(FN);                                     // alarm, stored in all of them
+const open = { v: 0, dv: 0, u: .5, on: false, x: new Float64Array(5), y: new Float64Array(5) };          // the thing in the land
+let kept = null;                     // what a former visit left, until the bodies exist
+let grit = [], shocks = [];          // earth thrown up by a blow, and blows still on their way to the words
+const words = [...document.querySelectorAll('h1 span, #words p, nav a')].map(el => ({ el, x: 0, y: 0, d: 0, v: 0, was: 0 }));
+const ptr = { on: false, x: 0, y: 0, px: 0, py: 0, speed: 0, still: 0, hold: null, held: 0 };
+const link = { el: null, x: 0, y: 0 };
+
+function rng(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const cell = (f, u) => { const c = clamp(u * FN - .5, 0, FN - 1.001), i = c | 0; return f[i] + (f[i + 1] - f[i]) * (c - i); };
+const total = u => { let e = 0; for (const f of memory) e += cell(f, u); return e; };
+
+/* ---------- the bodies ---------- */
+function traits(l, seed) {            // what a sprout will be is settled when it sprouts
+  const r = rng(seed), d = layers[l].d, q = r();
+  return { len: (150 + 230 * r()) * d, w: (10 + 6 * r()) * d, pod: (19 + 13 * r()) * d, curl: (r() - .5) * .22,
+    T: q < .42 ? 0 : q < .76 ? 1 : q < .86 ? 2 : 3, flesh: [[RED, MAG], [ORG, YEL], [MAG, RED], [MAG, RED]][l][r() * 2 | 0] };
+}
+function embody(G) {                  // give a growth its place and its links
+  const L = layers[G.l], o = free.pop();
+  G.L = L; G.o = o; G.temper = TEMPER[G.T]; G.cost = G.len / 300; G.link = G.len / SEG; G.old = new Float64Array(2 * SEG + 2);
+  G.A = 0; G.F = 0; G.E = 0; G.n = 0;
+  G.node = clamp(Math.round((G.u * W + L.margin) / L.a), 1, L.n - 2);
+  const j = 2 * (L.o + G.node), x = P[j], y = P[j + 1];
+  size(G);
+  for (let i = 0; i <= SEG; i++) { const k = Math.min(i, G.n); P[2 * (o + i)] = x + k * .3; P[2 * (o + i) + 1] = y - k * G.link; V[2 * (o + i)] = V[2 * (o + i) + 1] = 0; }
+  for (const f of hist) for (let i = 0; i <= SEG; i++) { f[2 * (o + i)] = x; f[2 * (o + i) + 1] = y; }
+  return G;
+}
+function size(G) {                    // mass becomes length, link by link
+  G.want = SEG * Math.pow(clamp(G.m, 0, 1.6) / 1.6, .6); const n = clamp(Math.ceil(G.want), 2, SEG);
+  while (G.n && G.n < n) {
+    const j = 2 * (G.o + G.n), dx = P[j] - P[j - 2], dy = P[j + 1] - P[j - 1], r = Math.hypot(dx, dy) || 1;
+    P[j + 2] = P[j] + dx / r; P[j + 3] = P[j + 1] + dy / r; V[j + 2] = V[j]; V[j + 3] = V[j + 1]; G.n++;
+  }
+  G.n = n;
+}
+const rest = (G, i) => G.link * 1.326 * clamp(G.want - i + 1, .06, 1); // 1.326: full length at mass 1
+const girth = G => Math.sqrt(clamp(G.m, .01, 1.6));
+
+function build() {
+  rnd = rng(SEED);
+  const tall = H > W;
+  layers = [                          // depth, own time, height of rest, spacing of the masses
+    { d: .5,  yields: .8, time: .42, base: H * (tall ? .66 : .63), a: 9 },
+    { d: .74, yields: 1, time: .66, base: H * (tall ? .73 : .715), a: 13 },
+    { d: 1,   yields: .4, time: .9, base: H * (tall ? .845 : .865), a: 16 },
+    { d: 1.35, yields: .2, time: 1, base: H * (tall ? .965 : .985), a: 21 },
+  ];
+  nP = 1;
+  for (const L of layers) {
+    L.margin = 14 * L.a; L.n = Math.ceil((W + 2 * L.margin) / L.a) + 1; L.o = nP; nP += L.n;
+    for (const k of ['w', 'q', 'fx', 'fy', 'm', 'ang', 'spin']) L[k] = new Float64Array(L.n); // wave and its rate, forces, memory here, hair
+    L.phase = rnd() * 6.28; L.top = new Float64Array(Math.ceil(W / COL)).fill(1e9);
+    L.hair = Float64Array.from({ length: L.n }, () => .55 + .9 * rnd());
+  }
+  free = []; for (let k = SLOTS - 1; k >= 0; k--) free.push(nP + k * (SEG + 1));
+  nP += SLOTS * (SEG + 1);
+  P = new Float64Array(nP * 2); V = new Float64Array(nP * 2); grit = []; shocks = [];
+  hist = Array.from({ length: HIST_N }, () => new Float32Array(nP * 2)); histHead = 0; histLen = 0;
+  for (const L of layers) for (let i = 0; i < L.n; i++) {
+    P[2 * (L.o + i)] = i * L.a - L.margin;
+    P[2 * (L.o + i) + 1] = L.base + Math.sin(i * L.a / L.d * .0165 + L.phase) * 30 * L.d + (rnd() - .5) * 8;
+  }
+  sun = { r: tall ? 128 : 152 }; const o = orbit(clock); P[0] = o[0]; P[1] = o[1];
+  sunPast = Array.from({ length: 200 }, () => [...o]);
+
+  const before = grows || [], now = [];
+  FIRST.forEach((f, id) => {
+    if (tall && !f[8]) return;
+    const G = { id, l: f[0], u: f[1], len: f[2] * (tall && f[0] > 1 ? .8 : 1), w: f[3], pod: f[4], curl: f[5], T: f[6], flesh: f[7], first: 1 };
+    const b = before.find(q => q.id === id); G.m = b ? b.m : kept ? kept.first[id] ?? 1 : 1; now.push(G);
+  });
+  pool0 = .5 * now.reduce((s, G) => s + G.len / 300, 0); budget = 3 * pool0;
+  const later = grows ? before.filter(G => !G.first) : kept ? kept.later.map(([l, u, m, seed]) => ({ l, u, m, seed, first: 0 })) : [];
+  for (const G of later) if (now.length < SLOTS) now.push(Object.assign(G, traits(G.l, G.seed)));
+  grows = now; grows.forEach(embody); kept = null; feel();
+}
+function orbit(t) {
+  const tall = H > W, w = t * 6.283 / 110 + .5;
+  return [W * (tall ? .6 : .675) + Math.cos(w) * W * (tall ? .12 : .06), H * (tall ? .575 : .455) + Math.sin(w) * H * (tall ? .02 : .045)];
+}
+const reserve = () => { let s = budget; for (const G of grows) s -= G.m * G.cost; return Math.max(0, s); };
+
+/* ---------- the laws ---------- */
+function step() {
+  sense(); if (!calmed) { remember(); shake(); }
+  const h = DT / set.slowness, sub = Math.ceil(h / .0095);
+  for (let s = 0; s < sub; s++) world(h / sub);
+  if (stepN % HIST_EVERY === 0) { histHead = (histHead + 1) % HIST_N; hist[histHead].set(P); histLen = Math.min(histLen + 1, HIST_N); }
+  if (stepN % 30 === 0) { sunPast.pop(); sunPast.unshift([P[0], P[1]]); }
+  stepN++;
+}
+
+// What the growths know. It runs in the visitor's time; the bodies answer in their own.
+function sense() {
+  if (ptr.on) {
+    const v = Math.hypot(ptr.x - ptr.px, ptr.y - ptr.py) / DT * S;
+    ptr.speed += (v - ptr.speed) * (1 - Math.exp(-DT * 14)); ptr.px = ptr.x; ptr.py = ptr.y;
+  } else ptr.speed *= .95;
+  if (ptr.on && ptr.speed < 45) ptr.still = Math.min(1, ptr.still + DT / .8);
+  else ptr.still = Math.max(0, ptr.still - DT * (ptr.on ? .8 + ptr.speed / 260 : .9));
+  const S1 = smooth(.45, 1, ptr.still), rush = ptr.on ? smooth(700, 2600, ptr.speed) : 0;
+  let dmin = 1e9, lmin = 1e9;
+  for (const G of grows) {
+    const t = 2 * (G.o + G.n), m = 2 * (G.o + (G.n >> 1)); G.tx = P[t]; G.ty = P[t + 1]; G.mx = P[m]; G.my = P[m + 1];
+    G.dist = Math.min(Math.hypot(G.tx - ptr.x, G.ty - ptr.y), Math.hypot(G.mx - ptr.x, G.my - ptr.y));
+    if (G.temper.see && G.dist < dmin) dmin = G.dist;
+    if (link.el) { G.ld = Math.hypot(G.tx - link.x, G.ty - link.y); if (G.T !== 2 && G.ld < lmin) lmin = G.ld; }
+  }
+  for (const G of grows) {
+    let heard = 0, alarm = 0; const T = G.temper, W0 = cell(wary, G.u);
+    for (const B of grows) if (B !== G) {
+      const dx = B.mx - G.mx, dy = B.my - G.my, w = Math.exp(-(dx * dx + dy * dy) / 60000);
+      heard += w * Math.max(0, B.A - .4); alarm += w * Math.max(0, B.F - .5);
+    }
+    const seen = Math.exp(-(G.dist - dmin) / 110) * S1, trust = (1 - W0) * (1 - W0);
+    G.dA = (T.see * seen + T.hear * Math.min(heard, 1.2) * S1) * trust * (1 - G.A) - (.16 + 1.1 * (1 - S1) + 5 * G.F) * G.A;
+    G.dF = T.fear * (16 * rush * Math.exp(-G.dist / 320) + Math.min(alarm, 1.5)) * (1 - G.F) - .6 * Math.max(0, G.F - .34 * W0);
+    G.dE = link.el && G.T !== 2 ? 2.2 * Math.exp(-(G.ld - lmin) / 110) * (1 - G.E) - .5 * G.E : -1.4 * G.E;
+  }
+  for (const G of grows) {
+    G.A = clamp(G.A + G.dA * DT * (.6 + .4 * G.L.time), 0, 1); G.F = clamp(G.F + G.dF * DT, 0, 1); G.E = clamp(G.E + G.dE * DT, 0, 1);
+  }
+  if (rush > 0) for (let i = 0; i < FN; i++) { const d = ((i + .5) / FN * W - ptr.x) / 170; wary[i] += 5 * rush * Math.exp(-d * d) * (1 - wary[i]) * DT; }
+}
+
+// What the land keeps: attention soaks in, spreads and fades; bodies are built from one shared store.
+const flux = new Float64Array(FN);
+function remember() {
+  if (stepN % 6) return;
+  const dt = 6 * DT, S1 = smooth(.45, 1, ptr.still) * Math.min(set.attention, 1.5), fade = Math.exp(-dt / (FORGET * set.memory)), cw = W / FN;
+  let wsum = 0; const wt = layers.map(L => { const d = (ptr.y - L.base - 40 * L.d) / (.13 * H), w = Math.exp(-d * d) + .06; wsum += w; return w; });
+  if (S1 > 0) for (let i = 0; i < FN; i++) {
+    const d = ((i + .5) * cw - ptr.x) / 95, b = .078 * S1 * Math.exp(-d * d); if (b < 1e-5) continue;
+    let e = 0; for (const f of memory) e += f[i];
+    for (let l = 0; l < NL; l++) memory[l][i] += b * wt[l] / wsum * Math.max(0, 1 - e) * (1 - wary[i]) * dt;
+  }
+  const D = Math.min(.24, 130 / (cw * cw) * dt);
+  for (const f of [...memory, wary]) {
+    for (let i = 1; i < FN; i++) flux[i] = D * (f[i] - f[i - 1]);
+    flux[0] = 0; const k = f === wary ? Math.exp(-dt / (WARY * Math.max(.3, set.memory))) : fade;
+    for (let i = 0; i < FN; i++) f[i] = (f[i] - flux[i] + (i < FN - 1 ? flux[i + 1] : 0)) * k;
+  }
+  feel();
+
+  const r = set.growth, have = reserve() / pool0; let dead = false;
+  for (const G of grows) {
+    const M = cell(memory[G.l], G.u) + .3 * total(G.u), fed = .2 * M * (1 - cell(wary, G.u)) * Math.max(0, 1 - G.m / 1.6);
+    G.m += r * dt * (have * ((G.first ? .03 : 0) + fed) - .03 * G.m);
+    size(G); if (!G.first && G.m < .012) dead = G.gone = true;
+  }
+  if (dead) grows = grows.filter(G => { if (G.gone) free.push(G.o); return !G.gone; });
+  if (stepN % 48 === 0 && r > 0 && free.length && have > .12) for (let k = 0; k < 24; k++) { // somewhere well remembered, something starts
+    const l = rnd() * NL | 0, u = .02 + .96 * rnd(), M = cell(memory[l], u) * (1 - cell(wary, u)), gap = 38 * layers[l].d / W;
+    if (M < .05 + .25 * rnd() || grows.some(G => G.l === l && Math.abs(G.u - u) < gap)) continue;
+    const seed = rnd() * 1e6 | 0; grows.push(embody({ l, u, m: .02, seed, first: 0, ...traits(l, seed) })); break;
+  }
+
+  // The land opens where enough has gathered, if whoever gathered it is still there.
+  const pu = clamp(ptr.x / W, 0, 1);
+  if (!open.on && open.v < .02) {
+    if (S1 > .5 && total(pu) > OPENS && cell(wary, pu) < .2) { open.on = true; const half = Math.min(.42, 250 / W); open.u = clamp(pu, half, 1 - half); }
+  } else if (open.on && (!ptr.on || total(open.u) < SHUTS * .8 || cell(wary, open.u) > .3 || Math.abs(pu - open.u) > .45)) open.on = false;
+}
+function feel() { for (let l = 0; l < NL; l++) { const L = layers[l]; for (let i = 0; i < L.n; i++) L.m[i] = cell(memory[l], (i * L.a - L.margin) / W); } }
+
+// A blow: momentum goes into the skin at once, earth is thrown, and the shock sets out for the words.
+function strike(li) {
+  const L = layers[li], c = (ptr.x + L.margin) / L.a;
+  for (let i = 1; i < L.n - 1; i++) { const u = (i - c) * L.a / 48, k = Math.exp(-u * u); L.q[i] -= 860 * (.55 + .45 * L.d) * k; V[2 * (L.o + i) + 1] += 45 * k; }
+  for (let k = 0; k < 46; k++) {
+    const s = (rnd() + rnd() - 1), up = 220 + 520 * rnd() * (1 - Math.abs(s) * .6);
+    grit.push({ x: ptr.x + s * 40, y: L.top[clamp(ptr.x / COL, 0, L.top.length - 1) | 0] - 2, vx: s * 330, vy: -up * (.5 + .5 * L.d), r: (2 + 7 * rnd() * rnd()) * (.5 + .5 * L.d), li, c: rnd() < .55 ? INK : C.land[li][0] });
+  }
+  if (grit.length > 200) grit.splice(0, grit.length - 200);
+  shocks.push({ x: ptr.x, y: ptr.y, r: 0 }); if (shocks.length > 6) shocks.shift();
+}
+function shake() {                      // the words are bodies too, on stiff springs
+  for (const s of shocks) {
+    const r0 = s.r; s.r += 900 * DT;
+    for (const w of words) { const d = Math.hypot(w.x - s.x, w.y - s.y); if (d > r0 && d <= s.r) w.v -= 150 * Math.exp(-d / 900); }
+  }
+  shocks = shocks.filter(s => s.r < 2200);
+  for (const w of words) { w.v += (-260 * w.d - 9 * w.v) * DT; w.d = clamp(w.d + w.v * DT, -9, 9); }
+}
+
+function world(h) {
+  clock += h;
+  // The sun: a great mass on a slow orbit. A hand can lean on it, no more.
+  const o = orbit(clock);
+  let ax = .2 * (o[0] - P[0]) - .16 * V[0], ay = .2 * (o[1] - P[1]) - .16 * V[1];
+  if (ptr.hold === 'sun') { const dx = ptr.x - P[0], dy = ptr.y - P[1], r = Math.hypot(dx, dy) || 1, f = Math.min(r * 1.1, 95) / r; ax += dx * f - .9 * V[0]; ay += dy * f - .9 * V[1]; }
+  { // the words are solid to it too
+    const qx = Math.max(0, P[0] - box.x), qy = Math.max(0, P[1] - box.y), r = Math.hypot(qx, qy), over = sun.r + 14 - r;
+    if (over > 0) { const nx = r > 1 ? qx / r : .6, ny = r > 1 ? qy / r : .8; ax += nx * over * 14 - 2 * V[0]; ay += ny * over * 14 - 2 * V[1]; }
+  }
+  V[0] += ax * h; V[1] += ay * h; P[0] += V[0] * h; P[1] += V[1] * h;
+  const sx = P[0], sy = P[1];
+  open.dv += ((open.on ? 1 : 0) - open.v) * 1.1 * h - open.dv * (open.on ? 1.7 : 2.4) * h; open.v = clamp(open.v + open.dv * h, 0, 1.2);
+  const ov = open.v, ox = open.u * W, S1 = smooth(.45, 1, ptr.still) * Math.min(set.attention, 1.5);
+
+  // The land: a skin with more length than room. A blow runs along it as a wave of its own.
+  for (let li = 0; li < NL; li++) {
+    const L = layers[li], n = L.n, a = L.a, ht = h * L.time, fx = L.fx, fy = L.fy, o2 = 2 * L.o, w = L.w, q = L.q;
+    for (let i = 0; i < n; i++) P[o2 + 2 * i + 1] += w[i];                       // lift the wave off
+    const G0 = 190 * set.pull * L.d * L.yields, damp = Math.exp(-(calm ? 3 : .42) * ht), kb = 150;
+    fx.fill(0); fy.fill(0);
+    const c2 = (WAVE / a) ** 2, N = li < NL - 1 ? layers[li + 1] : null;
+    if (ptr.hold === li) {                              // a hand left on it sinks in
+      const c = (ptr.x + L.margin) / a;
+      for (let i = 0; i < n; i++) { const u = (i - c) * a / 60, k = Math.exp(-u * u); q[i] -= 1100 * k * h; fy[i] += 45 * L.d * k; }
+    }
+    for (let i = 1; i < n - 1; i++) {
+      const edge = Math.min(i, n - 1 - i), k = edge < 12 ? (12 - edge) * .9 : 0;
+      let s = c2 * (w[i - 1] - 2 * w[i] + w[i + 1]) - (.5 + k) * q[i] - 15 * w[i];
+      if (N) { const u = clamp((i * a - L.margin + N.margin) / N.a, 0, N.n - 1) | 0; s += 5 * (N.w[u] * .8 - w[i] * .3); }
+      q[i] += s * h;
+    }
+    for (let i = 1; i < n - 1; i++) w[i] = clamp(w[i] + q[i] * h, -90, 90);
+    for (let i = 1; i < n; i++) {                       // stretch
+      const j = o2 + 2 * i, dx = P[j] - P[j - 2], dy = P[j + 1] - P[j - 1], r = Math.hypot(dx, dy) || 1e-6;
+      const l0 = a * (1 + .15 * (1 + .4 * Math.sin(clock * .27 - i * a / L.d * .006 + L.phase)));
+      const f = (r - l0) * (r > l0 ? 170 : 1500) / r;
+      fx[i] -= f * dx; fy[i] -= f * dy; fx[i - 1] += f * dx; fy[i - 1] += f * dy;
+    }
+    for (let i = 1; i < n - 1; i++) {                   // bending
+      const j = o2 + 2 * i, bx = P[j - 2] - 2 * P[j] + P[j + 2], by = P[j - 1] - 2 * P[j + 1] + P[j + 3];
+      fx[i] += 2 * kb * bx; fy[i] += 2 * kb * by;
+      fx[i - 1] -= kb * bx; fy[i - 1] -= kb * by; fx[i + 1] -= kb * bx; fy[i + 1] -= kb * by;
+    }
+    const part = [-6, -17, 22, 14][li];                // what opening does to each land
+    for (let i = 1; i < n - 1; i++) {
+      const j = o2 + 2 * i, x = P[j], y = P[j + 1], dx = sx - x, dy = sy - y, r2 = dx * dx + dy * dy, m = 160000 / (r2 + 160000), pull = G0 * m * m / Math.sqrt(r2 + 40000);
+      const e = (x - ox) / 210, rise = part * ov * Math.exp(-e * e) - 26 * L.d * L.m[i];
+      V[j] = clamp((V[j] + (fx[i] + pull * dx * .3 - .45 * (x - (i * a - L.margin))) * ht) * damp, -900, 900);
+      V[j + 1] = clamp((V[j + 1] + (fy[i] + pull * dy * .3 - .42 * (y - L.base) + rise) * ht) * damp, -900, 900);
+    }
+    let was = P[o2];
+    for (let i = 1; i < n - 1; i++) {
+      const j = o2 + 2 * i; P[j] += V[j] * ht; P[j + 1] += V[j + 1] * ht;
+      if (P[j] < was + .35 * a) { P[j] = was + .35 * a; if (V[j] < V[j - 2]) V[j] = V[j - 2] = (V[j] + V[j - 2]) / 2; } // steep, but never folded over
+      was = P[j];
+      if (P[j] < box.x && P[j + 1] < box.y) { P[j + 1] = box.y; if (V[j + 1] < 0) V[j + 1] = 0; }
+    }
+    for (let i = 0; i < n; i++) P[o2 + 2 * i + 1] -= w[i];                       // and lay it back on
+    for (let i = 1; i < n - 1; i++) {                   // the hair on the skin: one to each mass, sprung at the root
+      const j = o2 + 2 * i, dx = ptr.x - P[j], dy = ptr.y - P[j + 1], r = Math.hypot(dx, dy) + 30;
+      const to = clamp((sx - P[j]) / 900, -.5, .5) + S1 * dx / r * 1.1 * Math.exp(-r / 260) - clamp((w[i + 1] - w[i - 1]) / a * 1.6, -1.2, 1.2);
+      L.spin[i] += ((to - L.ang[i]) * 70 - 6 * L.spin[i]) * h; L.ang[i] = clamp(L.ang[i] + L.spin[i] * h, -1.5, 1.5);
+    }
+  }
+  for (const L of layers) skyline(L);
+  if (grit.length) grit = grit.filter(p => {
+    p.vy += 900 * h; p.x += p.vx * h; p.y += p.vy * h;
+    return p.x > 0 && p.x < W && !(p.vy > 0 && p.y > layers[p.li].top[clamp(p.x / COL, 0, layers[p.li].top.length - 1) | 0] + 4) && p.y < H + 20;
+  });
+
+  // The growths: weight points at the sun. Attention, alarm and listening are forces like any other.
+  for (const G of grows) {
+    const L = G.L, T = G.temper, n = G.n, ht = h * (.4 + .6 * L.time), o3 = 2 * G.o, root = 2 * (L.o + G.node), d = L.d, old = G.old;
+    const drag = Math.exp(-2.1 * ht), at = G.A * set.attention, a1 = Math.min(at, 1), stop = 30 + G.pod * 1.7, big = .55 + G.len / 700;
+    for (let i = 0; i < 2 * SEG + 2; i++) old[i] = P[o3 + i];
+    P[o3] = P[root]; P[o3 + 1] = P[root + 1] + 3;
+    const e = 2 * Math.min(4, G.node, L.n - 1 - G.node);
+    let nx = P[root + e + 1] - P[root - e + 1], ny = -(P[root + e] - P[root - e]); // normal of the skin, up
+    const nl = Math.hypot(nx, ny) || 1; nx = nx / nl * .6 - G.curl * 3.2; ny = ny / nl * .6 - .6;
+    { const q = Math.hypot(nx, ny) || 1; nx /= q; ny /= q; }
+    const sway = clamp((L.w[G.node - 1] - L.w[G.node + 1]) / (2 * L.a), -1.5, 1.5) * 2300;
+    for (let i = 1; i <= n; i++) {
+      const j = o3 + 2 * i, t = i / n, x = P[j], y = P[j + 1];
+      let dx = sx - x, dy = sy - y, r = Math.hypot(dx, dy) + 120;
+      const w = 150 * d * (.15 + .85 * set.pull) * (1 - .75 * a1) * (1 - .8 * G.F) * (1 - .6 * G.E);
+      let fx = w * dx / r + sway * t, fy = w * dy / r - 60 * d;
+      if (at > 0) {                                     // reach, and stop just short of touching
+        dx = ptr.x - x; dy = ptr.y - y; r = Math.hypot(dx, dy) + 1;
+        const f = 640 * big * T.quick * at * t * clamp((r - stop) / 60, -1, 1) / r; fx += f * dx; fy += f * dy;
+      }
+      if (G.E > .01) {
+        dx = link.x - x; dy = link.y - y; r = Math.hypot(dx, dy) + 1;
+        const f = 1150 * big * G.E * t * clamp((r - G.pod - 6) / 60, -1, 1) / r; fx += f * dx; fy += f * dy;
+      }
+      if (G.F > .01) { const f = 2100 * d * G.F * t * Math.sqrt(T.fear) * Math.min(.3 + set.attention, 1.4); fx += f * (Math.sign(x - ptr.x) || 1) * (ptr.on ? 1 : .3); fy += f * .38; }
+      if (ov > .02 && G.l > 1) { const ex = x - ox; if (Math.abs(ex) < 260) fx += (Math.sign(ex) || 1) * 420 * ov * t * (1 - Math.abs(ex) / 260); }
+      V[j] = clamp((V[j] + fx * ht) * drag, -1200, 1200); V[j + 1] = clamp((V[j + 1] + fy * ht) * drag, -1200, 1200);
+      P[j] += V[j] * ht; P[j + 1] += V[j + 1] * ht;
+    }
+    for (const B of grows) if (B !== G) {                // pods keep out of each other's way
+      const j = o3 + 2 * n, k = 2 * (B.o + B.n), dx = P[j] - P[k], dy = P[j + 1] - P[k + 1], r = Math.hypot(dx, dy) || 1, near = (G.pod + B.pod) * 1.25 - r;
+      if (near > 0) { const f = Math.min(near * 9, 500) * ht * ht * 8 / r; P[j] += dx * f; P[j + 1] += dy * f; }
+    }
+    const seg = rest(G, 1), kr = 1 - Math.exp(-14 * ht), stiff = 9 * T.quick + 3;
+    P[o3 + 2] += (P[o3] + nx * seg - P[o3 + 2]) * kr; P[o3 + 3] += (P[o3 + 1] + ny * seg - P[o3 + 3]) * kr;
+    for (let i = 1; i < n; i++) {                        // bending about its own curl, equal and opposite
+      const j = o3 + 2 * i, s = i / n, k = .5 * (1 - Math.exp(-stiff * 7 * (.3 + 3 * (1 - s) ** 2) * ht)), b = G.curl * (.35 + 1.3 * s) * (1 - .7 * a1) * .5;
+      const ux = (P[j + 2] - P[j - 2]) / 2, uy = (P[j + 3] - P[j - 1]) / 2;
+      const cx = (P[j - 2] + P[j + 2]) / 2 + uy * b - P[j], cy = (P[j - 1] + P[j + 3]) / 2 - ux * b - P[j + 1];
+      P[j] += cx * k; P[j + 1] += cy * k; P[j + 2] -= cx * k; P[j + 3] -= cy * k;
+      if (i > 1) { P[j - 2] -= cx * k; P[j - 1] -= cy * k; P[j] += cx * k; P[j + 1] += cy * k; }
+    }
+    for (let it = 0; it < 7; it++) for (let i = 1; i <= n; i++) {
+      const j = o3 + 2 * i, dx = P[j] - P[j - 2], dy = P[j + 1] - P[j - 1], r = Math.hypot(dx, dy) || 1e-6, c = (r - rest(G, i)) / r;
+      if (i === 1) { P[j] -= dx * c; P[j + 1] -= dy * c; }
+      else { P[j] -= dx * c * .5; P[j + 1] -= dy * c * .5; P[j - 2] += dx * c * .5; P[j - 1] += dy * c * .5; }
+    }
+    const gz = girth(G);
+    for (let i = 1; i <= n; i++) {
+      const j = o3 + 2 * i, pad = 8 + (i > n - 3 ? G.pod * 1.05 : G.w) * gz, under = P[j + 1] + 4 - L.top[clamp(P[j] / COL, 0, L.top.length - 1) | 0];
+      if (i > 2 && under > 0 && under < 70) P[j + 1] -= under * .12;  // it lies on its ground, softly
+      if (P[j] < box.x + pad && P[j + 1] < box.y + pad) {   // the words are solid here
+        if (box.x + pad - P[j] < box.y + pad - P[j + 1]) P[j] = box.x + pad; else P[j + 1] = box.y + pad;
+      }
+      V[j] = (P[j] - old[2 * i]) / ht; V[j + 1] = (P[j + 1] - old[2 * i + 1]) / ht;
+    }
+    for (let i = n + 1; i <= SEG; i++) { const j = o3 + 2 * i, k = o3 + 2 * n; P[j] = P[k]; P[j + 1] = P[k + 1]; V[j] = V[k]; V[j + 1] = V[k + 1]; }
+  }
+}
+
+function skyline(L) {                 // height of the land above each column of the page
+  const t = L.top, m = t.length; t.fill(1e9);
+  for (let i = 1; i < L.n; i++) {
+    const j = 2 * (L.o + i), x0 = P[j - 2], y0 = P[j - 1], x1 = P[j], y1 = P[j + 1];
+    const a = Math.max(0, Math.ceil(x0 / COL - .5)), b = Math.min(m - 1, Math.floor(x1 / COL - .5)), k = (y1 - y0) / ((x1 - x0) || 1);
+    for (let c = a; c <= b; c++) { const y = y0 + ((c + .5) * COL - x0) * k; if (y < t[c]) t[c] = y; }
+  }
+}
+
+// The state as it was `sec` seconds ago.
+const pastBuf = [];
+function past(sec, slot) {
+  const f = clamp(sec / (DT * HIST_EVERY), 0, Math.max(0, histLen - 2)), i = Math.floor(f), u = f - i;
+  const A = hist[(histHead - i + HIST_N) % HIST_N], B = hist[(histHead - i - 1 + HIST_N) % HIST_N];
+  let out = pastBuf[slot]; if (!out || out.length !== A.length) out = pastBuf[slot] = new Float32Array(A.length);
+  for (let k = 0; k < A.length; k++) out[k] = A[k] + (B[k] - A[k]) * u;
+  return out;
+}
+
+/* ---------- the picture ---------- */
+let stip = null, sunTex = null;
+function textures() {
+  // sprayed paint: dots that thin out down the land and across the sun
+  const r = rng(7), c = document.createElement('canvas'); c.width = 512; c.height = Math.ceil(300 * dpr);
+  const x = c.getContext('2d'); x.fillStyle = INK;
+  for (let i = 0; i < 26000; i++) { const v = Math.pow(r(), 2.4) * c.height; const s = dpr * (.5 + r() * .7); x.fillRect(r() * 512, v, s, s); }
+  stip = c;
+  const R = Math.ceil(sun.r * S * dpr), b = document.createElement('canvas'); b.width = b.height = 2 * R;
+  const y = b.getContext('2d'); y.fillStyle = C.sun; y.beginPath(); y.arc(R, R, R, 0, 7); y.fill(); y.clip();
+  y.fillStyle = INK;
+  for (let i = 0; i < R * R * .5; i++) {
+    const a = r() * 6.283, q = Math.sqrt(r()) * R, px = Math.cos(a) * q, py = Math.sin(a) * q;
+    const e = Math.hypot(px + R * .35, py + R * .4) / (R * 1.5);
+    if (r() < Math.pow(e, 4) * .8) y.fillRect(R + px, R + py, dpr * .9, dpr * .9);
+  }
+  sunTex = b;
+  const gc = $('#grain'); gc.width = cv.width; gc.height = cv.height; const z = gc.getContext('2d');
+  const t = document.createElement('canvas'); t.width = t.height = 256; const tx = t.getContext('2d'), im = tx.createImageData(256, 256);
+  for (let i = 0; i < im.data.length; i += 4) { const v = r(); const l = v > .5; im.data[i] = l ? 241 : 19; im.data[i + 1] = l ? 235 : 18; im.data[i + 2] = l ? 221 : 16; im.data[i + 3] = r() * 26; }
+  tx.putImageData(im, 0, 0); z.fillStyle = z.createPattern(t, 'repeat'); z.fillRect(0, 0, gc.width, gc.height);
+}
+function landPath(A, L, off, flat, soak) {
+  g.beginPath();
+  let j = 2 * L.o; const Y = i => L.base + (A[2 * (L.o + i) + 1] - L.base) * flat + off + soak * L.m[i];
+  g.moveTo(A[j], H + 90); g.lineTo(A[j], Y(0));
+  for (let i = 1; i < L.n - 1; i++) { j = 2 * (L.o + i); const y = Y(i); g.quadraticCurveTo(A[j], y, (A[j] + A[j + 2]) / 2, (y + Y(i + 1)) / 2); }
+  g.lineTo(A[2 * (L.o + L.n - 1)], H + 90); g.closePath();
+}
+const LX = new Float64Array(SEG + 1), LY = new Float64Array(SEG + 1);
+function shape(G, k, foot) {   // a tapering silhouette along LX, LY
+  const l = [], r = [], n = G.n, w0 = G.w * girth(G) * k;
+  for (let i = 0; i <= n; i++) {
+    const a = Math.max(0, i - 1), b = Math.min(n, i + 1), dx = LX[b] - LX[a], dy = LY[b] - LY[a], q = Math.hypot(dx, dy) || 1;
+    const t = i / n, w = w0 * (.2 + .8 * Math.pow(1 - t, 1.3) + foot * Math.exp(-t * 14));
+    l.push(LX[i] - dy / q * w, LY[i] + dx / q * w); r.push(LX[i] + dy / q * w, LY[i] - dx / q * w);
+  }
+  g.beginPath(); g.moveTo(l[0], l[1]);
+  for (let i = 1; i < n; i++) g.quadraticCurveTo(l[2 * i], l[2 * i + 1], (l[2 * i] + l[2 * i + 2]) / 2, (l[2 * i + 1] + l[2 * i + 3]) / 2);
+  g.lineTo(l[2 * n], l[2 * n + 1]); g.lineTo(r[2 * n], r[2 * n + 1]);
+  for (let i = n - 1; i > 0; i--) g.quadraticCurveTo(r[2 * i], r[2 * i + 1], (r[2 * i] + r[2 * i - 2]) / 2, (r[2 * i + 1] + r[2 * i - 1]) / 2);
+  g.lineTo(r[0], r[1]);
+}
+function tip(G) { const n = G.n, dx = LX[n] - LX[n - 1], dy = LY[n] - LY[n - 1], q = Math.hypot(dx, dy) || 1; return [LX[n], LY[n], dx / q, dy / q]; }
+function almond(x, y, ux, uy, len, w, at) { // from -at*len to (1-at)*len along u
+  const x0 = x - ux * len * at, y0 = y - uy * len * at, x1 = x0 + ux * len, y1 = y0 + uy * len;
+  const cx = x0 + ux * len * .42, cy = y0 + uy * len * .42;
+  g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(cx - uy * w, cy + ux * w, x1, y1);
+  g.quadraticCurveTo(cx + uy * w, cy - ux * w, x0, y0); g.fill();
+}
+function growth(G) {
+  for (let i = 0; i <= G.n; i++) { LX[i] = P[2 * (G.o + i)]; LY[i] = P[2 * (G.o + i) + 1]; }
+  LY[0] += 8; g.fillStyle = INK; shape(G, 1, 1); g.fill();
+  const [x, y, ux, uy] = tip(G), z = girth(G), p = G.pod * z, wide = smooth(.12, .9, G.A) * Math.min(1, set.attention * 1.5);
+  if (G.w * z > 5) {                       // flesh inside the ink, a ring for every link grown
+    g.save(); shape(G, .54, .7); g.fillStyle = G.flesh; g.fill(); g.clip();
+    g.strokeStyle = INK; g.lineWidth = 1.4 + G.w * .06; g.beginPath();
+    for (let i = 1; i < G.n; i++) { const dx = LX[i + 1] - LX[i - 1], dy = LY[i + 1] - LY[i - 1], q = Math.hypot(dx, dy) || 1, w = G.w * z; g.moveTo(LX[i] - dy / q * w, LY[i] + dx / q * w); g.lineTo(LX[i] + dy / q * w, LY[i] - dx / q * w); }
+    g.stroke(); g.restore();
+  }
+  const at = (k, len, w, a) => almond(x + ux * p * k, y + uy * p * k, ux, uy, p * len, p * w, a);
+  g.fillStyle = INK; at(0, 2.1, .62 + .5 * wide, .3);
+  g.fillStyle = G.flesh; at(0, 1.62, .34 + .5 * wide, .24);
+  if (wide > .02) {
+    g.fillStyle = CREAM; at(.04, 1.4, .72 * wide, .22);
+    if (p > 9) for (const [turn, len] of [[-.34, .78], [0, 1.02], [.34, .78]]) { // three slits, spread from the throat
+      const a = turn * wide, c = Math.cos(a), s = Math.sin(a), vx = ux * c - uy * s, vy = ux * s + uy * c;
+      g.fillStyle = turn ? INK : G.flesh; almond(x - ux * p * .12, y - uy * p * .12, vx, vy, p * len, p * .15 * wide, 0);
+    }
+  }
+}
+function hair(L) {                         // the land's own short hair, longer where it remembers
+  g.strokeStyle = INK; g.lineCap = 'round'; g.lineWidth = 2.6 * L.d; g.beginPath();
+  for (let i = 1; i < L.n - 1; i++) {
+    const j = 2 * (L.o + i), len = L.hair[i] * (9 + 46 * L.m[i]) * L.d, x = P[j], y = P[j + 1] + 3, a = L.ang[i];
+    g.moveTo(x, y); g.quadraticCurveTo(x, y - len * .6, x + Math.sin(a) * len, y - Math.cos(a) * len);
+  }
+  g.stroke();
+}
+function opening(L) {
+  const v = open.v; if (v < .004) return;
+  const x = open.u * W, i = clamp(Math.round((x + L.margin) / L.a), 6, L.n - 7), j = 2 * (L.o + i);
+  const tilt = Math.atan2(P[j + 11] - P[j - 9], P[j + 10] - P[j - 10]) * .3, a = Math.min(235, W * .4) * smooth(0, .3, v), b = 84 * v, top = P[j + 1] + 46 + b;
+  const lens = (ka, kb) => { g.beginPath(); g.moveTo(-ka, 0); g.bezierCurveTo(-ka * .45, -kb * 1.35, ka * .45, -kb * 1.35, ka, 0); g.bezierCurveTo(ka * .4, kb * 1.2, -ka * .5, kb * 1.35, -ka, 0); };
+  g.save(); g.translate(x, top); g.rotate(tilt);
+  for (const [k, col] of [[3, INK], [2, MAG], [1, YEL]]) { g.fillStyle = col; lens(a * (1 + .07 * k), b + 11 * k * smooth(0, .6, v) + 2); g.fill(); }
+  g.fillStyle = INK; lens(a, b); g.fill(); g.clip();
+  const fx = open.x[2], fy = open.y[2], N = 38;
+  g.fillStyle = CREAM; g.beginPath();
+  for (let k = 0; k < N; k++) {            // pleats, all drawn towards one place, and the place is where you are
+    const t0 = k / N * 6.283, t1 = (k + .5) / N * 6.283; g.moveTo(fx, fy); g.lineTo(Math.cos(t0) * a * 1.5, Math.sin(t0) * b * 2.2); g.lineTo(Math.cos(t1) * a * 1.5, Math.sin(t1) * b * 2.2);
+  }
+  g.fill();
+  for (const k of [0, 4, 1, 3, 2]) {       // five slits, the outer ones later, each following at its own pace
+    const s = Math.abs(k - 2), z = b * (1 - .23 * s) * smooth(.3 + .2 * s, .62 + .2 * s, v), x = (k - 2) * a * .235 + open.x[k], y = open.y[k] + s * s * b * .03;
+    g.fillStyle = [RED, MAG, ORG][s]; almond(x, y, 0, 1, z * 1.6, z * .5, .5);
+    g.fillStyle = INK; almond(x, y, 0, 1, z * 1.28, z * .27, .5);
+  }
+  g.restore();
+}
+function spray(L) {       // sprayed dots hang from the skin, column by column
+  const hh = 190 * L.d, w = COL * S * dpr; g.globalAlpha = .55;
+  for (let c = 0; c < L.top.length; c++) if (L.top[c] < 1e8) g.drawImage(stip, (c * w) % (512 - w), 0, w, stip.height, c * COL, L.top[c], COL, hh);
+  g.globalAlpha = 1;
+}
+function draw() {
+  const p1 = past(LAG, 0), olds = [p1, past(LAG * 2.4, 1), past(LAG * 4.5, 2)];
+  g.setTransform(S * dpr, 0, 0, S * dpr, 0, 0);
+  g.fillStyle = C.sky; g.fillRect(0, 0, W, H);
+  for (let k = 2; k >= 0; k--) {         // the sky remembers where the sun was
+    const s = sunPast[[20, 70, 140][k]]; g.fillStyle = C.rings[k]; g.beginPath(); g.arc(s[0], s[1], sun.r * [1.3, 1.62, 1.8][k], 0, 7); g.fill();
+  }
+  g.drawImage(sunTex, P[0] - sun.r, P[1] - sun.r, 2 * sun.r, 2 * sun.r);
+  layers.forEach((L, li) => {
+    const col = C.land[li];
+    for (const G of grows) if (G.l === li) growth(G);  // they stand behind the lip of their own ground
+    for (const p of grit) if (p.li === li) { g.fillStyle = p.c; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 7); g.fill(); }
+    hair(L);
+    landPath(P, L, 0, 1, 0);
+    g.save(); g.fillStyle = col[0]; g.fill(); g.clip();
+    landPath(p1, L, 24 * L.d, 1, 0); g.fillStyle = C.stain; g.fill();  // what has soaked in lies under the skin
+    for (let k = 0; k < 3; k++) {        // and below it, the skin as it used to be
+      landPath(olds[k], L, (24 + 30 * k + 7 * k * k) * L.d, 1 - .1 * k, 190 * L.d); g.fillStyle = col[k + 1]; g.fill();
+    }
+    g.fillStyle = INK;
+    for (const G of grows) if (G.l === li) {
+      const o = 2 * G.o, rx = p1[o], ry = p1[o + 1], kx = clamp((rx - p1[0]) / 520, -1.3, 1.3), p = G.pod * girth(G);
+      for (let i = 0; i <= G.n; i++) { const up = ry - p1[o + 2 * i + 1]; LX[i] = rx + (p1[o + 2 * i] - rx) * .8 + up * kx; LY[i] = ry - 4 + up * .42; }
+      shape(G, .7, 0); g.fill(); almond(...tip(G), p * 1.7, p * .4, .3);
+    }
+    if (li === 1) opening(L);
+    spray(L);
+    g.restore();
+  });
+  for (const w of words) if (Math.abs(w.d - w.was) > .05) { w.was = w.d; w.el.style.transform = `translateY(${(w.d * S).toFixed(2)}px)`; }
+}
+
+/* ---------- keeping ---------- */
+const pack = f => Array.from(f, v => Math.round(clamp(v, 0, 1) * 1295).toString(36).padStart(2, '0')).join('');
+const unpack = (s, f) => { for (let i = 0; i < FN; i++) { const v = parseInt(s.substr(2 * i, 2), 36) / 1295; f[i] = Number.isFinite(v) ? clamp(v, 0, 1) : 0; } };
+function save() {
+  if (!grows || reduced.matches) return;
+  let e = 0; for (const f of [...memory, wary]) for (const v of f) e += v;
+  if (e < .05 && grows.every(G => G.first)) return;
+  const first = {}; for (const G of grows) if (G.first) first[G.id] = +G.m.toFixed(3);
+  try { localStorage.setItem(KEY, JSON.stringify({ v: VERSION, land: memory.map(pack), wary: pack(wary), first, later: grows.filter(G => !G.first).map(G => [G.l, +G.u.toFixed(4), +G.m.toFixed(3), G.seed]) })); } catch {}
+}
+function recall() {
+  try {
+    const k = JSON.parse(localStorage.getItem(KEY)); if (!k || k.v !== VERSION) return;
+    const ok = v => Number.isFinite(v), first = {};
+    for (const id in k.first) if (ok(k.first[id])) first[id] = clamp(k.first[id], 0, 1.6);
+    const later = k.later.filter(q => Array.isArray(q) && q.length === 4 && q.every(ok) && q[0] in memory).map(([l, u, m, s]) => [l, clamp(u, 0, 1), clamp(m, .02, 1.6), s]);
+    k.land.forEach((s, l) => { if (l < NL) unpack(s, memory[l]); }); unpack(k.wary, wary); kept = { first, later };
+  } catch { kept = null; memory.forEach(f => f.fill(0)); wary.fill(0); }
+}
+function forget() {
+  try { localStorage.removeItem(KEY); } catch {}
+  memory.forEach(f => f.fill(0)); wary.fill(0); grows = null; kept = null; Object.assign(open, { v: 0, dv: 0, on: false }); clock = 0; resize();
+}
+
+/* ---------- running ---------- */
+function resize() {
+  const w = innerWidth, h = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2);
+  S = clamp(Math.min(w / 1180, h / 800), h > w ? .62 : .42, 1.7);
+  W = w / S; H = h / S; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  let x = 0, y = 0;
+  for (const q of words) {
+    q.el.style.transform = ''; q.d = q.v = q.was = 0; const b = q.el.getBoundingClientRect();
+    q.x = (b.left + b.right) / 2 / S; q.y = b.bottom / S; y = Math.max(y, b.bottom); if (q.el.tagName !== 'P') x = Math.max(x, b.right);
+  }
+  box = { x: (x + 14) / S, y: (y + 8) / S };
+  clock = Math.max(0, (clock || 0) - 20); stepN = stepN || 0; ptr.hold = null;
+  build(); textures(); settle(20); draw();
+}
+function settle(sec) {
+  const on = ptr.on, s = set.slowness; ptr.on = false; calmed = true;
+  const n = sec * 120 * s | 0; for (let i = 0; i < n; i++) { calm = i < n * .5; step(); }
+  calm = calmed = false; ptr.on = on;
+}
+let raf = 0, last = 0, acc = 0;
+function gaze() {                    // where the pleats meet: it follows, late
+  for (let k = 0; k < 5; k++) {
+    const x = open.u * W + (k - 2) * 55, y = layers[1].base + 90, f = [.012, .05, .03, .018, .04][k];
+    open.x[k] += (clamp((ptr.x - x) * .35, -62, 62) - open.x[k]) * f; open.y[k] += (clamp((ptr.y - y) * .14, -20, 20) - open.y[k]) * f;
+  }
+}
+function tick() { if (ptr.hold !== null) ptr.held += DT; if (stepN % 2 === 0) gaze(); step(); if (stepN % 600 === 0) save(); }
+function frame(now) {
+  raf = requestAnimationFrame(frame);
+  acc += Math.min((now - last) / 1000, .1); last = now;
+  let n = 0; while (acc >= DT && n < 12) { tick(); acc -= DT; n++; }
+  if (n === 12) acc = 0;
+  draw();
+}
+function run() {
+  cancelAnimationFrame(raf); raf = 0; last = performance.now(); acc = 0;
+  if (!reduced.matches && !document.hidden) raf = requestAnimationFrame(frame);
+}
+function still() { ptr.on = false; clock = 0; resize(); }
+
+const at = e => { ptr.x = e.clientX / S; ptr.y = e.clientY / S; };
+const enter = e => { at(e); if (!ptr.on) { ptr.on = true; ptr.px = ptr.x; ptr.py = ptr.y; ptr.speed = 0; } };
+addEventListener('pointermove', e => { if (e.isPrimary) enter(e); });
+addEventListener('pointerdown', e => {
+  if (!e.isPrimary || !layers || reduced.matches || e.target.closest('#tune, a')) return;
+  enter(e); ptr.held = 0; ptr.hold = null;
+  for (let li = NL - 1; li >= 0; li--) if (ptr.y > layers[li].top[clamp(ptr.x / COL, 0, layers[li].top.length - 1) | 0]) { ptr.hold = li; strike(li); return; }
+  if (Math.hypot(ptr.x - P[0], ptr.y - P[1]) < sun.r) ptr.hold = 'sun';
+});
+const release = e => { if (!e.isPrimary) return; ptr.hold = null; if (e.pointerType !== 'mouse') ptr.on = false; };
+addEventListener('pointerup', release); addEventListener('pointercancel', release);
+document.documentElement.addEventListener('pointerleave', () => { ptr.on = false; ptr.hold = null; });
+addEventListener('blur', () => { ptr.hold = null; });
+addEventListener('contextmenu', e => { if (e.target === cv) e.preventDefault(); });
+const nav = $('nav');
+nav.addEventListener('click', e => e.preventDefault());
+const listen = a => { link.el = a; if (a) { const b = a.getBoundingClientRect(); link.x = (b.left + b.width / 2) / S; link.y = (b.bottom + 10) / S; } };
+nav.addEventListener('pointerover', e => listen(e.target.closest('a')));
+nav.addEventListener('pointerout', () => listen(nav.querySelector('a:focus-visible')));
+nav.addEventListener('focusin', e => { if (e.target.matches(':focus-visible')) listen(e.target); });
+nav.addEventListener('focusout', () => listen(null));
+const inputs = [...document.querySelectorAll('#tune input')];
+const show = () => inputs.forEach(i => { i.value = set[i.name]; });
+inputs.forEach(i => i.addEventListener('input', () => { set[i.name] = +i.value; if (reduced.matches) still(); }));
+$('#reset').onclick = () => { Object.assign(set, DEFAULTS); show(); if (reduced.matches) still(); };
+$('#forget').onclick = forget;
+$('#copy').onclick = async e => {
+  const b = e.currentTarget, s = JSON.stringify({ seed: SEED, ...set });
+  try { await navigator.clipboard.writeText(s); b.textContent = 'Copied'; } catch { prompt('Settings', s); }
+  setTimeout(() => { b.textContent = 'Copy settings'; }, 1400);
+};
+let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(resize, 120); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); run(); });
+addEventListener('pagehide', save);
+reduced.addEventListener('change', () => { if (reduced.matches) still(); run(); });
+
+window.study = {
+  set, ptr, memory, wary, open, step(n = 1) { for (let i = 0; i < n; i++) tick(); draw(); },
+  pause() { cancelAnimationFrame(raf); raf = 0; }, run, forget, save,
+  state() {
+    let bad = 0, vmax = 0, far = 0, used = 0; const r = v => +v.toFixed(2);
+    for (let i = 0; i < P.length; i++) { if (!Number.isFinite(P[i] + V[i])) bad++; vmax = Math.max(vmax, Math.abs(V[i])); far = Math.max(far, Math.abs(P[i] - (i % 2 ? H : W) / 2)); }
+    for (const f of [...memory, wary]) for (const v of f) if (!Number.isFinite(v)) bad++;
+    for (const G of grows) used += G.m * G.cost;
+    return { clock: r(clock), bad, vmax: r(vmax), far: r(far), W, H, S, box, sun: [r(P[0]), r(P[1])], growths: grows.length, budget: r(budget), reserve: r(reserve()), used: r(used),
+      open: r(open.v), openOn: open.on, still: r(ptr.still), here: r(total(ptr.x / W)), peak: r(Math.max(...Array.from({ length: FN }, (_, i) => total((i + .5) / FN)))), wary: r(Math.max(...wary)), wave: layers.map(L => r(L.w.reduce((m, v) => Math.max(m, Math.abs(v)), 0))), words: words.map(w => r(w.d)), crest: layers.map(L => { let k = 0; for (let i = 0; i < L.n; i++) if (P[2 * (L.o + i)] > ptr.x + 60 && L.w[i] < L.w[k]) k = i; return [r(P[2 * (L.o + k)] - ptr.x), r(L.w[k])]; }), tips: grows.map(G => r(P[2 * (G.o + G.n)])),
+      mass: grows.map(G => r(G.m)), attention: grows.map(G => r(G.A)), alarm: grows.map(G => r(G.F)), listening: grows.map(G => r(G.E)) };
+  },
+};
+show();
+recall();
+document.fonts.ready.then(() => Promise.all([document.fonts.load('80px "Poiret One"'), document.fonts.load('500 18px Jost')])).finally(() => { resize(); run(); });
+</script>
+</body>
+</html>

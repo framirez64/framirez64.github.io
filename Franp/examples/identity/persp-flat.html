@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Francisco Ramirez</title>
+<link rel="icon" href="data:,">
+<style>
+@font-face { font-family: "Poiret One"; font-display: block;
+  src: url("../../fonts/Archivo,Jost,Poiret_One/Poiret_One/PoiretOne-Regular.ttf") format("truetype"); }
+@font-face { font-family: "Jost"; font-weight: 100 900; font-display: block;
+  src: url("../../fonts/Archivo,Jost,Poiret_One/Jost/Jost-VariableFont_wght.ttf") format("truetype"); }
+:root { --ink: #131210; --cream: #f1ebdd; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+body { background: #f4d20c; color: var(--ink); font-family: Jost, sans-serif; touch-action: none;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+/* The words are painted into the world by the page's own lamp. These elements are the same words, in the same place, for hands and readers. */
+.panel { position: fixed; left: max(5.2vw, 22px); top: max(6.5vh, 26px); pointer-events: none; color: transparent; white-space: nowrap; visibility: hidden; }
+.panel.on { visibility: visible; }
+.plain .panel { color: var(--ink); }
+.plain h1, .plain h2 { -webkit-text-stroke: .013em currentColor; }
+.plain a { text-decoration: underline 1.5px; text-underline-offset: .24em; }
+.plain #p2 { color: var(--cream); }
+h1, h2 { margin: 0 0 0 -.03em; font: 400 clamp(56px, min(8.3vw, 14.5vh), 168px)/.94 "Poiret One", Jost, sans-serif; outline: none; width: max-content; }
+h1 span { display: block; width: max-content; }
+.panel p { margin: 1.05em 0 0; font-size: clamp(18px, 1.5vw, 27px); font-weight: 500; width: max-content; }
+nav { display: flex; gap: clamp(16px, 2vw, 32px); margin-top: .5em; width: max-content; }
+a { color: inherit; font-size: clamp(18px, 1.65vw, 29px); font-weight: 500; text-decoration: none; padding: 9px 0 13px; display: block; }
+.on.live a { pointer-events: auto; }
+.home { width: max-content; margin: -9px 0 .1em; }
+a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+#p2 a:focus-visible { outline-color: var(--cream); }
+#veil { position: fixed; inset: 0; pointer-events: none; opacity: 0; }
+</style>
+</head>
+<body>
+<canvas id="c" aria-hidden="true"></canvas>
+<main>
+  <section class="panel" id="p0">
+    <h1 tabindex="-1" aria-label="Francisco Ramirez"><span data-t>Francisco</span><span data-t>Ramirez</span></h1>
+    <p data-t>AI engineer · Omaha, NE</p>
+    <nav aria-label="Main"></nav>
+  </section>
+  <section class="panel" id="p1"><a class="home" href="#" data-t>Francisco Ramirez</a><h2 tabindex="-1" data-t>About</h2><p data-t>What I care about and how I work</p><nav aria-label="Main"></nav></section>
+  <section class="panel" id="p2"><a class="home" href="#" data-t>Francisco Ramirez</a><h2 tabindex="-1" data-t>Expertise</h2><p data-t>Where I go deep</p><nav aria-label="Main"></nav></section>
+  <section class="panel" id="p3"><a class="home" href="#" data-t>Francisco Ramirez</a><h2 tabindex="-1" data-t>Skills</h2><p data-t>The tools and foundations I use</p><nav aria-label="Main"></nav></section>
+  <section class="panel" id="p4"><a class="home" href="#" data-t>Francisco Ramirez</a><h2 tabindex="-1" data-t>Projects</h2><p data-t>Things I have made</p><nav aria-label="Main"></nav></section>
+</main>
+<div id="veil"></div>
+
+<script id="world" type="x-shader">#version 300 es
+precision highp float; precision highp int; precision highp sampler2DArray;
+/* One group of solids on a floor inside a round wall. Five lamps stand around it, each throwing one flat picture.
+   Stand at a lamp and the picture is whole and flat, whatever it falls on. Stand anywhere else and you see the solids. */
+const int N = __N__;
+uniform float WALL;
+uniform vec3 uC, uF, uR;           // eye, forward (level), right
+uniform vec4 uLens;                // D, shift x, shift y, eye height the picture hangs from
+uniform vec3 uScreen;              // pivot on screen (device px, from the bottom), px per unit
+uniform vec2 uLamp;                // lamp distance and height
+uniform vec2 uA, uB;               // direction of the two lamps on either side of the eye
+uniform ivec2 uAB; uniform float uTurn;
+uniform mat4 uM[N]; uniform vec4 uD[N]; uniform vec2 uK[N];   // world to solid; sizes; kind, inner radius
+uniform vec3 uText;                // rest pivot in css px (x, y from top) and px per unit
+uniform vec2 uTextSize; uniform sampler2DArray uWords;
+uniform vec4 uFront[3]; uniform vec2 uFrontOf[3];             // centre, radius, on; from page, to page
+uniform vec2 uMoon; uniform vec4 uOpen;   // where the first picture spreads from, how far, and which page
+layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
+
+const vec3 INK=vec3(19,18,16)/255., CREAM=vec3(241,235,221)/255., RED=vec3(217,68,43)/255., MAG=vec3(232,58,140)/255.,
+  YEL=vec3(244,210,12)/255., BLUE=vec3(29,143,214)/255., SKY=vec3(39,180,230)/255., GREEN=vec3(141,198,63)/255., ORG=vec3(240,138,36)/255.;
+
+vec2 slab(vec3 ro, vec3 inv, vec3 c, vec3 b){ vec3 n=(c-ro)*inv, k=abs(inv)*b; vec3 a=n-k, e=n+k; return vec2(max(max(a.x,a.y),a.z), min(min(e.x,e.y),e.z)); }
+vec2 rod(vec2 ro, vec2 rd, float r){ float a=max(dot(rd,rd),1e-9), b=dot(ro,rd), c=dot(ro,ro)-r*r, h=b*b-a*c, q=sqrt(max(h,0.)); return h<0.?vec2(1e9,-1e9):vec2(-b-q,-b+q)/a; }
+// a round-headed door, endless front to back: a round of radius r at height y, open below
+vec2 stadium(vec3 ro, vec3 rd, vec3 inv, float r, float y){ vec2 h=rod(ro.xy-vec2(0,y),rd.xy,r), q=slab(ro,inv,vec3(0,y*.5-1.,0),vec3(r,y*.5+1.,60)); return q.x<q.y?vec2(min(h.x,q.x),max(h.y,q.y)):h; }
+// first surface of solid i; hole is 1 when it is the inside of a cut
+// slim shaves a hair off the solid when it is only casting shadow, so an edge never shades itself
+float hit(int i, vec3 ro, vec3 rd, float tmin, float slim, out float hole){
+  hole=0.; vec4 d=uD[i]-vec4(slim,slim,slim,0); int k=int(uK[i].x); float cr=uK[i].y>0.?uK[i].y+slim:0.; vec3 inv=1./rd; vec2 s, h=vec2(1e9,-1e9);
+  if(k==0) s=slab(ro,inv,vec3(0,d.y,0),d.xyz);
+  else if(k==1){ s=rod(ro.xz,rd.xz,d.x); vec2 y=vec2(-ro.y,2.*d.y-ro.y)*inv.y; s=vec2(max(s.x,min(y.x,y.y)),min(s.y,max(y.x,y.y))); }
+  else if(k==2){ s=rod(ro.xy-vec2(0,uD[i].y),rd.xy,d.x); vec2 z=vec2(-d.z-ro.z,d.z-ro.z)*inv.z; s=vec2(max(s.x,min(z.x,z.y)),min(s.y,max(z.x,z.y)));
+    if(cr>0.) h=rod(ro.xy-vec2(0,uD[i].y),rd.xy,cr); }
+  else { s=stadium(ro,rd,inv,d.x,d.w); vec2 z=vec2(-d.z-ro.z,d.z-ro.z)*inv.z; float yy=-ro.y*inv.y; vec2 f=rd.y>0.?vec2(yy,1e9):vec2(-1e9,yy);
+    s=vec2(max(max(s.x,min(z.x,z.y)),f.x),min(min(s.y,max(z.x,z.y)),f.y)); if(k==3) h=stadium(ro,rd,inv,cr,d.w); }
+  float t=1e9; bool cut=h.x<h.y && s.x>h.x && s.x<h.y;
+  if(s.x<s.y){ if(cut){ if(h.y<s.y && h.y>tmin){ hole=1.; t=h.y; } } else if(s.x>tmin) t=s.x; }
+  return t;
+}
+bool near_(vec3 ro, vec3 rd){ vec2 s=rod(ro.xz,rd.xz,6.4), y=(vec2(-.1,8.)-ro.y)/rd.y; return max(max(s.x,min(y.x,y.y)),0.)<min(s.y,max(y.x,y.y)); }
+bool blocked(vec3 p, vec3 l){ // l runs to the lamp, length 1 in t
+  float h, near=1e9; if(near_(p,l)) for(int i=0;i<N;i++){ vec3 ro=(uM[i]*vec4(p,1)).xyz, rd=mat3(uM[i])*l; near=min(near,hit(i,ro,rd,.0006,.02,h)); } return near<1.; }
+
+// normal in the solid's own frame, and which face it is
+vec4 facing(int k, vec4 d, vec3 p, float hole){
+  vec3 e=p-vec3(0,d.y,0), a=abs(e); 
+  if(hole>.5){ vec2 c=p.xy-vec2(0,k==2?d.y:d.w); return k==3&&c.y<0.?vec4(c.x>0.?-1.:1.,0,0,6):vec4(-normalize(c),0,6); }
+  if(k==1) return a.y>d.y-.0015?vec4(0,e.y>0.?1.:-1.,0,1):vec4(normalize(e.xz),0,0).xzyw;
+  if(k==2) return a.z>d.z-.0015?vec4(0,0,e.z>0.?1.:-1.,e.z>0.?1.:2.):vec4(normalize(e.xy),0,0);
+  if(k>2){ if(a.z>d.z-.0015) return vec4(0,0,e.z>0.?1.:-1.,e.z>0.?1.:2.); vec2 c=p.xy-vec2(0,d.w); return p.y<.0015?vec4(0,-1,0,3):c.y>0.?vec4(normalize(c),0,0):vec4(p.x>0.?1.:-1.,0,0,0); }
+  a/=d.xyz;
+  if(a.x>a.y&&a.x>a.z) return e.x>0.?vec4(1,0,0,0):vec4(-1,0,0,1);
+  if(a.y>a.z) return e.y>0.?vec4(0,1,0,2):vec4(0,-1,0,3);
+  return e.z>0.?vec4(0,0,1,4):vec4(0,0,-1,5); }
+vec3 stripe(float v, vec3 a, vec3 b){ return fract(v*.5)<.5?a:b; }
+/* ---- the five pictures. Origin: where the pivot meets the floor. y up. ---- */
+vec3 home(vec2 q){
+  float r=length(q-vec2(0,3.75));
+  if(q.y>1.75){ vec3 c=YEL; if(r<4.2)c=ORG; if(r<3.3)c=YEL; if(r<2.5)c=ORG; if(r<1.72)c=RED; r=length(q-vec2(0,3.75)-uMoon); if(r<1.05)c=r>.97?INK:MAG; return c; }
+  vec3 c = r<2.5?CREAM: r<3.3?INK: r<4.2?SKY: r<5.3?INK: r<6.6?BLUE: r<7.5?INK: r<9.2?SKY: r<10.2?INK: BLUE;
+  return c; }
+vec3 about(vec2 q){
+  float r=q.y>2.7?length(q-vec2(0,2.7)):abs(q.x);
+  if(q.y>.35) return r<.8?YEL: r<1.45?INK: r<2.15?RED: r<2.75?CREAM: r<3.4?INK: r<4.1?RED: CREAM;
+  return r<.8?INK: r<1.45?YEL: r<2.15?INK: r<2.75?RED: r<3.4?CREAM: r<4.1?INK: RED; }
+vec3 expertise(vec2 q){
+  vec3 c = q.y<.0 ? (q.y<-.55?(q.y<-1.1?INK:RED):CREAM) : INK; vec2 p=q-vec2(0,3.5); float s=3.05;
+  for(int i=0;i<9;i++){ float a=.16+float(i)*.2; vec2 z=mat2(cos(a),-sin(a),sin(a),cos(a))*(p-vec2(.09,-.06)*float(i)); if(max(abs(z.x),abs(z.y))<s){ int m=i%4; c=m==0?RED:m==1?CREAM:m==2?INK:YEL; } s*=.79; }
+  return c; }
+vec3 skills(vec2 q){
+  if(q.y<0.) return stripe(floor(-q.y/.62),INK,YEL);
+  vec2 g=vec2(q.x+3.3,q.y)/2.2; ivec2 k=ivec2(floor(g)); if(k.x<0||k.x>2||k.y>2) return SKY;
+  int n=k.y*3+k.x; vec2 f=fract(g); int o; vec3 a,b,e;
+  if(n==0){o=0;a=INK;b=ORG;e=YEL;} else if(n==1){o=3;a=YEL;b=MAG;e=INK;} else if(n==2){o=1;a=MAG;b=INK;e=CREAM;}
+  else if(n==3){o=2;a=CREAM;b=MAG;e=INK;} else if(n==4){o=1;a=INK;b=CREAM;e=RED;} else if(n==5){o=3;a=ORG;b=YEL;e=INK;}
+  else if(n==6){o=1;a=SKY;b=INK;e=YEL;} else if(n==7){o=0;a=MAG;b=YEL;e=ORG;} else {o=0;a=SKY;b=CREAM;e=INK;}
+  if((o&1)==1) f.x=1.-f.x; if(o>1) f.y=1.-f.y; float r=length(f); return r<.5?e:r<1.?b:a; }
+vec3 projects(vec2 q){
+  vec2 p=q-vec2(0,1.5); float r=length(p), a=atan(p.y,p.x)/3.14159265;
+  if(p.y>0.){ if(r>4.55) return MAG; bool k=mod(floor(a*9.),2.)<1.; if(r<1.05) return CREAM; if(r<2.75) k=!k; return k?(r<2.75?ORG:YEL):INK; }
+  bool k=mod(floor(-a*13.),2.)<1.; if(r<1.05) return INK; return k?GREEN:INK; }
+
+vec3 ground(int k){ return k==0?YEL:k==1?CREAM:k==2?INK:k==3?SKY:MAG; }
+vec3 picture(int k, vec3 p, vec2 l){
+  float d=uLamp.x-dot(p.xz,l); vec2 q=vec2(p.x*l.y-p.z*l.x, p.y-uLamp.y)*uLamp.x/d; q.y+=uLamp.y;
+  vec3 c = k==0?home(q): k==1?about(q): k==2?expertise(q): k==3?skills(q): projects(q);
+  if(uOpen.z<60.&&int(uOpen.w)==k){ float r=length(q-uOpen.xy)-uOpen.z; if(r>-.1) c=r>0.?ground(k):INK; else if(r>-1.5) c=r>-1.4?(k==0?RED:k==1?RED:k==2?YEL:k==3?MAG:GREEN):INK; }
+  vec2 t=vec2(uText.x+q.x*uText.z, uText.y-q.y*uText.z)/uTextSize;
+  if(t.x>0.&&t.x<1.&&t.y>0.&&t.y<1.) c=mix(c,k==2?CREAM:INK,texture(uWords,vec3(t,float(k))).r);
+  for(int i=0;i<3;i++) if(uFront[i].w>0. && int(uFrontOf[i].x)==k){ float r=uFront[i].z-length(q-uFront[i].xy); int to=int(uFrontOf[i].y);
+    vec3 g=to==1?RED:ground(to); if(r>0.&&r<3.4) c=r<.22||r>3.18?INK: r<1.2?g: r<2.2?CREAM: g; }
+  return c; }
+vec3 side(int i, vec3 q){ // the cut side of a solid shows its strata
+  float v=floor((q.y+.22*sin(q.x*1.1+q.z*1.3+float(i)))/.62); int m=i%5;
+  return m==0?stripe(v,INK,RED):m==1?stripe(v,INK,CREAM):m==2?stripe(v,SKY,INK):m==3?stripe(v,MAG,INK):stripe(v,INK,ORG); }
+
+void main(){
+  vec2 s=(gl_FragCoord.xy-uScreen.xy)/uScreen.z; float D=uLens.x;
+  vec3 rd=uF*D+uR*(s.x-uLens.y)+vec3(0,1,0)*(s.y-uLens.w-uLens.z);
+  vec3 ro=uC; float best=1e9, hole=0., h; int id=-1; vec3 lp=vec3(0);
+  if(near_(ro,rd)) for(int i=0;i<N;i++){ vec3 a=(uM[i]*vec4(ro,1)).xyz, b=mat3(uM[i])*rd; float t=hit(i,a,b,0.,0.,h); if(t<best){best=t;id=i;hole=h;lp=a+b*t;} }
+  float tw=rod(ro.xz,rd.xz,WALL).y, tf=rd.y<0.?-ro.y/rd.y:1e9; if(tf>tw) tf=1e9;
+  bool floor_=tf<best&&tf<tw, wall=!floor_&&(id<0||tw<best); best=floor_?tf:wall?tw:best;
+  vec3 p=ro+rd*best, n=vec3(0,1,0), v=vec3(-p.x/7.,0.,-p.z/7.); float code=1.; int who=max(id,0);
+  if(wall){ n=vec3(-p.x/WALL,0.,-p.z/WALL); v=n; code=2.; }
+  else if(!floor_){ vec4 f=facing(int(uK[who].x),uD[who],lp,hole); n=f.xyz*mat3(uM[who]); if(abs(n.y)<.7) v=n; if(dot(n,rd)>0.) n=-normalize(rd); code=8.+float(who)*8.+f.w; }
+  // which of the two lamps paints this
+  bool b=dot(v.xz,uB-uA)+uTurn>0.; vec2 l=b?uB:uA, l2=b?uA:uB; int k=b?uAB.y:uAB.x, k2=b?uAB.x:uAB.y;
+  vec3 L=vec3(l.x*uLamp.x,uLamp.y,l.y*uLamp.x)-p, c; vec3 e=p+n*.003;
+  if(dot(normalize(L),n)>-.03) c=blocked(e,L)?(k==2?BLUE:INK):picture(k,p,l);
+  else { vec3 L2=vec3(l2.x*uLamp.x,uLamp.y,l2.y*uLamp.x)-p; c=dot(L2,n)>0.&&!blocked(e,L2)?picture(k2,p,l2):side(who,lp); }
+  o0=vec4(c,code/255.); o1=vec4(clamp(.42/best,0.,1.),k==2?1.:0.,0,1);
+}
+</script>
+<script id="ink" type="x-shader">#version 300 es
+precision highp float;
+/* Ink the edges, heavier the nearer they are, and bring the large drawing down to the screen. */
+uniform sampler2D uP, uW; uniform vec2 uOut; uniform float uLine; out vec4 o;
+void main(){
+  vec2 sz=vec2(textureSize(uP,0)), k=sz/uOut; ivec2 hi=ivec2(sz)-1; vec2 at=gl_FragCoord.xy; vec3 sum=vec3(0);
+  for(int a=0;a<4;a++){ vec2 s=(at+vec2(a&1,a>>1)*.5-.25)*k; ivec2 i=clamp(ivec2(s),ivec2(0),hi); vec4 c=texelFetch(uP,i,0); float w0=texelFetch(uW,i,0).r, ink=0.;
+    if(uLine>.05){ float reach=uLine*clamp(w0*2.3,.5,1.15);
+      for(int j=0;j<8;j++){ float t=float(j)*.785398; vec2 u=vec2(cos(t),sin(t))*reach*k;
+        for(int m=1;m<3;m++){ ivec2 q=clamp(ivec2(s+u*float(m)*.5),ivec2(0),hi); if(abs(texelFetch(uP,q,0).a-c.a)>.002) ink=1.; } } }
+    bool night=texelFetch(uW,i,0).g>.5&&c.r+c.g+c.b<.4; // on the black page the drawing turns to negative
+    sum+=mix(c.rgb,night?vec3(241,235,221)/255.:vec3(19,18,16)/255.,ink); }
+  o=vec4(sum*.25,1);
+}
+</script>
+<script>
+'use strict';
+const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)];
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
+const NAMES = ['', 'about', 'expertise', 'skills', 'projects'], TITLES = ['Francisco Ramirez', 'About', 'Expertise', 'Skills', 'Projects'];
+const GROUND = ['#f4d20c', '#f1ebdd', '#131210', '#27b4e6', '#e83a8c'];
+const STEP = Math.PI * 2 / 5, LAMP = { D: 40, h: 9 }, G = 15, DT = 1 / 120;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const panels = $$('.panel'), cv = $('#c'), veil = $('#veil');
+panels.forEach((p, i) => $('nav', p).innerHTML = NAMES.slice(1).map((n, j) => `<a href="#${n}" data-t${i === j + 1 ? ' aria-current="page"' : ''}>${TITLES[j + 1]}</a>`).join(''));
+
+/* ---------- the solids ---------- */
+// kind 0 block, 1 drum, 2 wheel (standing, may be sunk, may have a hole), 3 arch, 4 round-headed slab.
+// Sizes are half sizes, except radii and y (where the round head sits). Each of the big ones faces a different lamp.
+const SOLIDS = [
+  { k: 4, x: -1.7, z: -1.1, yaw: .63,   w: 1.15, d: .45, y: 4.9 },
+  { k: 3, x: 1.45, z: 1.5,  yaw: -.16,  w: 1.75, d: .55, r: .95, y: 2.0 },
+  { k: 2, x: .9,   z: -2.5, yaw: 1.2,   r: 2.1, h: 2.1, d: .5, hole: .95 },
+  { k: 1, x: -2.7, z: 1.9,  yaw: 0,     r: 1.05, h: .95 },
+  { k: 1, x: 3.4,  z: -1.0, yaw: .4,    r: .62, h: 2.55 },
+  { k: 4, x: -.7,  z: 3.4,  yaw: -1.1,  w: 1.1, d: .42, y: 1.9 },
+  { k: 2, x: -3.7, z: -1.9, yaw: -.63,  r: 1.75, h: .3, d: .45 },
+  { k: 0, x: 3.5,  z: 3.0,  yaw: .25,   w: 1.0, h: .45, d: .8 },
+  { k: 1, x: -1.4, z: -4.6, yaw: 0,     r: .95, h: .55 },
+  { k: 2, x: -4.8, z: 1.2,  yaw: .9,    r: .95, h: .1, d: .5 },
+  { k: 1, x: 1.6,  z: 5.2,  yaw: 0,     r: .75, h: .3 },
+  { k: 4, x: 4.7,  z: -3.2, yaw: 2.4,   w: .85, d: .42, y: .9 },
+];
+const N = SOLIDS.length;
+for (const s of SOLIDS) {
+  s.w = s.w ?? s.r; s.b = s.d ?? s.r; s.top = s.k > 2 ? s.y + s.w : s.k === 2 ? s.h + s.r : s.h * 2; s.neck = s.k > 2 ? s.y : 0; s.h ??= s.top / 2;
+  const half = s.top / 2; s.R = Math.hypot(s.b, half); s.al = Math.atan2(s.b, half); s.p2 = 3 * G / (4 * s.R); // a block rocking on its edges
+  s.e = clamp((1 - 1.5 * Math.sin(s.al) ** 2) ** 2, .35, .86);
+  s.c = Math.cos(s.yaw); s.s = Math.sin(s.yaw); s.a = 0; s.v = 0; s.y = 0; s.vy = 0; s.m = new Float32Array(16); s.wait = [];
+}
+function kick(s, dv, lift = 0) { if (s.k === 2 && s.h < s.r * .9) dv *= .15; s.v = clamp(s.v + dv, -.95, .95) ; if (lift && s.y <= 0) s.vy = Math.max(s.vy, lift); }
+function stepSolid(s) {
+  if (s.y > 0 || s.vy > 0) { s.vy -= G * DT; s.y += s.vy * DT; if (s.y <= 0) { s.y = 0; const hit = -s.vy; s.vy = hit > .9 ? hit * .22 : 0; s.v += (s.a >= 0 ? 1 : -1) * hit * .05 / s.R; } }
+  if (s.a || s.v) {
+    const was = s.a, sg = s.a > 0 ? 1 : s.a < 0 ? -1 : Math.sign(s.v);
+    s.v -= s.p2 * Math.sin(s.al * sg - s.a) * DT; s.a += s.v * DT;
+    if (was && was * s.a <= 0) { s.v *= s.e; s.a = Math.abs(s.v) < .035 ? 0 : Math.sign(s.v) * 1e-5; if (!s.a) s.v = 0; }
+    const lim = Math.min(s.al * .82, .3); if (Math.abs(s.a) > lim) { s.a = Math.sign(s.a) * lim; if (s.v * s.a > 0) s.v *= -.2; }
+    if (!was && Math.abs(s.v) < .02) s.a = s.v = 0;
+  }
+}
+function pose(s) { // world to solid, column major
+  const e = s.a >= 0 ? s.b : -s.b, c = Math.cos(s.a), n = Math.sin(s.a), m = s.m;
+  const X = [s.c, 0, -s.s], Z = [s.s, 0, s.c]; // yaw
+  const Y1 = [n * Z[0], c, n * Z[2]], Z1 = [c * Z[0], -n, c * Z[2]];
+  // local y = c*(y) + n*(z-e), local z = -n*y + c*(z-e) + e
+  m[0] = X[0]; m[4] = 0; m[8] = X[2]; m[1] = Y1[0]; m[5] = Y1[1]; m[9] = Y1[2]; m[2] = Z1[0]; m[6] = Z1[1]; m[10] = Z1[2];
+  const dot = r => r[0] * s.x + r[1] * s.y + r[2] * s.z;
+  m[12] = -dot(X); m[13] = -dot(Y1) - n * e; m[14] = -dot(Z1) - c * e + e; m[3] = m[7] = m[11] = 0; m[15] = 1;
+}
+
+/* ---------- where you stand ---------- */
+let WALL = 12, still = 8.5, W = 0, H = 0, dpr = 1, u = 1, cx = 0, cy = 0, ready = false;
+let section = 0, th = 0, om = 0, goal = 0, open = 1, travelling = true, clock = 0, struck = true, jolt = 0, jv = 0;
+const look = { x: 0, y: 0, tx: 0, ty: 0, vx: 0, vy: 0 }, ptr = { on: false, x: 0, y: 0, t: -99 };
+let peek = 0, fronts = [], lean = 0, landed = 0, spread = { x: 0, y: 0, r: 99, k: 0 };
+const wrap = a => a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI;
+
+function go(k, from) {
+  if (k === section && ready) return;
+  const old = section; section = k; document.title = k ? TITLES[k] + ' · Francisco Ramirez' : TITLES[0];
+  showPanel(from !== undefined);
+  if (!ready) return;
+  goal = th + wrap(k * STEP - th); peek = 0; spread.r = 99;
+  if (reduced.matches) {
+    veil.style.transition = 'none'; veil.style.background = GROUND[k]; veil.style.opacity = 1; th = goal; om = 0; open = 0; travelling = false;
+    requestAnimationFrame(() => requestAnimationFrame(() => { veil.style.transition = 'opacity .22s'; veil.style.opacity = 0; })); return;
+  }
+  travelling = true; struck = false;
+  const q = from || [cx - (tall() ? 0 : 6 * u), cy - 5 * u];
+  if (Math.abs(wrap(th - old * STEP)) < .3) fronts.push({ x: (q[0] - cx) / u, y: (cy - q[1]) / u, r: 0, of: old, to: k, done: new Set() });
+  if (fronts.length > 3) fronts.shift();
+}
+function showPanel(focus) {
+  panels.forEach((p, i) => { p.classList.toggle('on', i === section); p.inert = i !== section; });
+  if (focus) $('h1,h2', panels[section]).focus({ preventScroll: true });
+}
+const tall = () => W < H * .9;
+function eye() {
+  const low = Math.floor(th / STEP + .001) & 1;
+  const D = LAMP.D * Math.pow(10.5 / LAMP.D, open), h = mix(LAMP.h, low ? 6.8 : 3.1, open);
+  const calm = (1 - open * .75) * lean, sx = look.x * calm, sy = look.y * calm;
+  const d = [Math.sin(th), Math.cos(th)], r = [d[1], -d[0]], k = D / (D + still);
+  return { D, h, d, r, sx, sy, C: [d[0] * D + r[0] * sx, h + sy, d[1] * D + r[1] * sx], shx: sx * k, shy: sy * k,
+    px: mix(cx, W * .5, open), py: mix(cy, H * (tall() ? .72 : .78), open) + jolt * u, u: u * mix(1, tall() ? .8 : .9, open) };
+}
+
+function step() {
+  clock += DT;
+  // a heavy body pushed round the ring: limited push, real momentum, a firm hold once it is close
+  const off = goal - th, near = Math.abs(off) < .07, K = near ? 60 : 17, C = near ? 8.5 : 5.6;
+  om += (clamp(K * off, -7.2, 7.2) - C * om) * DT; th += om * DT;
+  if (!struck && spread.r > 60 && open < .1 && (off * (goal - th) <= 0 || Math.abs(goal - th) < .002)) { th = goal; om = open = lean = 0; struck = true; travelling = false; landed = clock; land(); } // dead stop, exactly at the lamp
+  const want = smooth(.05, .62, Math.abs(goal - th)); open += (want - open) * (1 - Math.exp(-DT * (want > open ? 5 : 9)));
+  if (Math.abs(om) < 1e-5 && Math.abs(off) < 1e-5) { om = 0; th = goal; }
+  // for a moment after arriving you stand exactly at the lamp, and everything is flat
+  const free = travelling && open < .5 || clock - landed < .28 ? 0 : 1; lean += (free - lean) * (1 - Math.exp(-DT * (free ? 3.4 : 8)));
+  if (spread.r < 60) { spread.r += (5 + spread.r * 3.4) * DT; if (spread.r > 11 && !struck) { struck = true; travelling = false; landed = clock; land(); } }
+  jv += (-420 * jolt - 17 * jv) * DT; jolt += jv * DT;
+  // the head leans toward the pointer, or drifts when nobody is there
+  const mx = tall() ? 3 : 3.6; let tx, ty;
+  if (ptr.on) { tx = (ptr.x / W - .5) * 2 * mx; ty = (.5 - ptr.y / H) * 3.4; }
+  else { tx = Math.sin(clock * .42 + .9) * mx * .72; ty = Math.sin(clock * .31) * 1.4; }
+  if (peek) tx = peek * mx * 1.25;
+  look.vx += (22 * (tx - look.x) - 8.2 * look.vx) * DT; look.x += look.vx * DT; look.vy += (22 * (ty - look.y) - 8.2 * look.vy) * DT; look.y += look.vy * DT;
+  for (const f of fronts) {
+    f.r += (9 + f.r * 1.6) * DT;
+    SOLIDS.forEach((s, i) => { if (f.done.has(i)) return; const a = f.of * STEP, x = s.x * Math.cos(a) - s.z * Math.sin(a); if (Math.hypot(x - f.x, s.top * .5 - f.y) < f.r) { f.done.add(i); kick(s, .42 * (i & 1 ? 1 : -1), .7); } });
+  }
+  fronts = fronts.filter(f => f.r < 42);
+  for (const s of SOLIDS) { for (let i = s.wait.length; i--;) if ((s.wait[i][0] -= DT) <= 0) { kick(s, s.wait[i][1], s.wait[i][2]); s.wait.splice(i, 1); } stepSolid(s); }
+}
+function land() { // you arrive: the floor takes the blow and passes it outwards
+  jv += 2.6; const a = section * STEP;
+  SOLIDS.forEach((s, i) => { const d = Math.hypot(s.x - Math.sin(a) * 6, s.z - Math.cos(a) * 6); s.wait.push([.16 + d * .028, (i & 1 ? .5 : -.5), 2.3 - d * .1]); });
+}
+
+/* ---------- the pointer on the solids ---------- */
+function under(px, py) {
+  const E = eye(), a = (px - E.px) / E.u - E.shx, b = (E.py - py) / E.u - E.h - E.shy;
+  const rd = [-E.d[0] * E.D + E.r[0] * a, b, -E.d[1] * E.D + E.r[1] * a]; let best = 1e9, who = null, sign = 1;
+  for (const s of SOLIDS) { const m = s.m, L = [], V = [];
+    for (let i = 0; i < 3; i++) { L[i] = m[i] * E.C[0] + m[4 + i] * E.C[1] + m[8 + i] * E.C[2] + m[12 + i]; V[i] = m[i] * rd[0] + m[4 + i] * rd[1] + m[8 + i] * rd[2]; }
+    const lo = [-s.w, 0, -s.b], hi = [s.w, s.top, s.b]; let t0 = 0, t1 = 1e9;
+    for (let i = 0; i < 3; i++) { const p = (lo[i] - L[i]) / V[i], q = (hi[i] - L[i]) / V[i]; t0 = Math.max(t0, Math.min(p, q)); t1 = Math.min(t1, Math.max(p, q)); }
+    if (t0 < t1 && t0 < best) { best = t0; who = s; sign = Math.sign(V[2]) || 1; } }
+  return who && [who, sign];
+}
+addEventListener('pointermove', e => {
+  const dt = Math.max(.008, (e.timeStamp - ptr.t) / 1000), sp = ptr.on ? Math.hypot(e.clientX - ptr.x, e.clientY - ptr.y) / dt / u : 0;
+  Object.assign(ptr, { on: true, x: e.clientX, y: e.clientY, t: e.timeStamp });
+  if (ready && !reduced.matches && sp > 2) { const h = under(ptr.x, ptr.y); if (h && Math.abs(h[0].v) < .3) kick(h[0], h[1] * Math.min(.3, sp * .012)); }
+});
+addEventListener('pointerdown', e => { Object.assign(ptr, { on: true, x: e.clientX, y: e.clientY, t: e.timeStamp });
+  if (!ready || reduced.matches || e.target.closest('a')) return; const h = under(ptr.x, ptr.y); if (!h) return;
+  kick(h[0], h[1] * .8, 1.6); for (const s of SOLIDS) if (s !== h[0]) { const d = Math.hypot(s.x - h[0].x, s.z - h[0].z); s.wait.push([.12 + d * .05, .5 / d * h[1], 1.6 / d]); } });
+const leave = () => { ptr.on = false; };
+document.documentElement.addEventListener('pointerleave', leave); addEventListener('blur', leave);
+addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') leave(); }); addEventListener('pointercancel', leave);
+
+/* ---------- pages ---------- */
+const fromHash = () => Math.max(0, NAMES.indexOf(location.hash.slice(1)));
+let pressed;
+addEventListener('click', e => { const a = e.target.closest('a'); if (!a) return; const r = a.getBoundingClientRect(); pressed = [r.left + r.width / 2, r.top + r.height / 2]; setTimeout(() => pressed = undefined, 60); });
+addEventListener('hashchange', () => go(fromHash(), pressed || null));
+addEventListener('keydown', e => { if (e.key === 'Escape' && section) location.hash = ''; });
+let warm = null;
+for (const a of $$('a')) {
+  const k = a.classList.contains('home') ? 0 : NAMES.indexOf(a.hash.slice(1));
+  const on = () => { warm = a; paintWords(section); if (k !== section) peek = Math.sign(wrap((k - section) * STEP)); }, offf = () => { if (warm === a) { warm = null; peek = 0; paintWords(section); } };
+  a.addEventListener('pointerenter', e => e.pointerType === 'mouse' && on()); a.addEventListener('pointerleave', offf); a.addEventListener('focus', () => a.matches(':focus-visible') && on()); a.addEventListener('blur', offf);
+}
+
+/* ---------- drawing ---------- */
+let gl, pw, pi, tex = {}, U = {}, V = {}, wordCv = document.createElement('canvas'), wg = wordCv.getContext('2d', { willReadFrequently: false }), tw = 0, tH = 0, tk = 2, quality = 0, slow = 0, fw = 0, fh = 0;
+function build() {
+  const mk = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s.trim()); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(o)); return o; };
+  const vs = '#version 300 es\nvoid main(){ vec2 p=vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.; gl_Position=vec4(p,0,1); }';
+  const link = (f, where) => { const p = gl.createProgram(); gl.attachShader(p, mk(gl.VERTEX_SHADER, vs)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, f)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p));
+    for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name.replace('[0]', ''); where[n] = gl.getUniformLocation(p, n); } return p; };
+  pw = link($('#world').textContent.replace('__N__', N), U); pi = link($('#ink').textContent, V);
+  gl.bindVertexArray(gl.createVertexArray()); tex = {}; fw = 0; tw = 0;
+}
+function target(w, h) {
+  if (w === fw && h === fh) return; fw = w; fh = h;
+  if (tex.f) { gl.deleteFramebuffer(tex.f); gl.deleteTexture(tex.p); gl.deleteTexture(tex.w); }
+  const t = f => { const o = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, o); gl.texStorage2D(gl.TEXTURE_2D, 1, f, w, h); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); return o; };
+  tex.p = t(gl.RGBA8); tex.w = t(gl.RG8); tex.f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, tex.f);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex.p, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, tex.w, 0); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+}
+function paintWords(k) { // the same words, set by the page, painted for the lamp
+  if (!gl || !tw) return;
+  const p = panels[k], keep = p.style.transform; p.style.transform = 'none'; wg.setTransform(tk, 0, 0, tk, 0, 0); wg.fillStyle = '#000'; wg.fillRect(0, 0, tw, tH); wg.fillStyle = '#fff'; wg.strokeStyle = '#fff'; wg.lineJoin = 'round'; wg.textBaseline = 'alphabetic';
+  for (const el of $$('[data-t]', p)) {
+    const cs = getComputedStyle(el), r = document.createRange(); r.selectNodeContents(el); const b = r.getBoundingClientRect(), big = /^H|SPAN/.test(el.tagName), size = parseFloat(cs.fontSize);
+    wg.font = `${cs.fontWeight} ${size}px ${cs.fontFamily}`; const m = wg.measureText(el.textContent), y = b.top + (b.height - m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2 + m.fontBoundingBoxAscent;
+    wg.fillText(el.textContent, b.left, y); if (big) { wg.lineWidth = size * .013; wg.strokeText(el.textContent, b.left, y); }
+    if (el.tagName === 'A') { const t = el === warm || el.hasAttribute('aria-current') ? 4 : 1.5; wg.fillRect(b.left, Math.round(y + size * .24), b.width, t); }
+  }
+  p.style.transform = keep; gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex.t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, k, wordCv.width, wordCv.height, 1, gl.RED, gl.UNSIGNED_BYTE, wordCv); gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+}
+function layout() {
+  W = innerWidth; H = innerHeight; if (!W || !H) return;
+  dpr = Math.min(devicePixelRatio || 1, 2);
+  if (tall()) { u = Math.min(W / 8.6, H * .068); cx = W * .5; cy = H * .85; } else { u = Math.min(W / 16, H / 9.6); cx = W * .69; cy = H * .845; }
+  // the wall stands wide enough for the window; the head turns about the spot where the words are painted
+  WALL = Math.max(12, cx / u + 2); still = Math.sqrt(WALL * WALL - ((cx - W * (tall() ? .4 : .2)) / u) ** 2);
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  if (!gl) return;
+  tw = Math.ceil(tall() ? W : W * .62); tH = Math.ceil(tall() ? H * .56 : H * .8); tk = Math.min(2, 4096 / Math.max(tw, tH)); wordCv.width = Math.ceil(tw * tk); wordCv.height = Math.ceil(tH * tk);
+  if (tex.t) gl.deleteTexture(tex.t); tex.t = gl.createTexture(); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex.t);
+  gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 4, gl.R8, wordCv.width, wordCv.height, 5); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const an = gl.getExtension('EXT_texture_filter_anisotropic'); if (an) gl.texParameterf(gl.TEXTURE_2D_ARRAY, an.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+  for (let k = 0; k < 5; k++) paintWords(k);
+  for (const p of panels) { p.style.transform = 'none'; const b = p.getBoundingClientRect(); p.style.transformOrigin = '0 0'; p.dataset.w = b.width ? [b.left, b.top, b.width, b.height].join(' ') : ''; }
+}
+// where a spot of this page's picture, painted on the wall, shows from where you are now
+function seen(E, x, y) {
+  const a = section * STEP, d = [Math.sin(a), Math.cos(a)], v = [-d[0] * LAMP.D + d[1] * (x - cx) / u, (cy - y) / u - LAMP.h, -d[1] * LAMP.D - d[0] * (x - cx) / u], o = [d[0] * LAMP.D, d[1] * LAMP.D];
+  const A = v[0] * v[0] + v[2] * v[2], B = o[0] * v[0] + o[1] * v[2], t = (-B + Math.sqrt(Math.max(0, B * B - A * (LAMP.D * LAMP.D - WALL * WALL)))) / A;
+  const X = o[0] + v[0] * t - E.C[0], Y = LAMP.h + v[1] * t - E.C[1], Z = o[1] + v[2] * t - E.C[2], dep = -(X * E.d[0] + Z * E.d[1]);
+  return [E.px + ((X * E.r[0] + Z * E.r[1]) * E.D / dep + E.shx) * E.u, E.py - (Y * E.D / dep + E.h + E.shy) * E.u];
+}
+const mats = new Float32Array(16 * N), dims = new Float32Array(4 * N), kinds = new Float32Array(2 * N);
+SOLIDS.forEach((s, i) => { dims.set([s.w, s.h, s.b, s.neck], i * 4); kinds.set([s.k, s.k === 3 ? s.r : s.hole || 0], i * 2); });
+function draw() {
+  const E = eye(), sc = [2, 1.6, 1.3, 1][quality] , cap = Math.sqrt(9e6 / (W * H * dpr * dpr)), k = Math.min(sc, cap), w = Math.round(W * dpr * k), h = Math.round(H * dpr * k);
+  target(w, h); gl.bindFramebuffer(gl.FRAMEBUFFER, tex.f); gl.viewport(0, 0, w, h); gl.useProgram(pw);
+  SOLIDS.forEach((s, i) => { pose(s); mats.set(s.m, i * 16); });
+  const px = w / W; gl.uniform3fv(U.uC, E.C); gl.uniform3f(U.uF, -E.d[0], 0, -E.d[1]); gl.uniform3f(U.uR, E.r[0], 0, E.r[1]); gl.uniform4f(U.uLens, E.D, E.shx, E.shy, E.h);
+  gl.uniform3f(U.uScreen, E.px * px, (H - E.py) * px, E.u * px); gl.uniform1f(U.WALL, WALL); gl.uniform2f(U.uLamp, LAMP.D, LAMP.h);
+  const at = (th + E.sx * .012) / STEP, a = Math.floor(at), f = at - a, m = v => ((v % 5) + 5) % 5;
+  gl.uniform2f(U.uA, Math.sin(a * STEP), Math.cos(a * STEP)); gl.uniform2f(U.uB, Math.sin((a + 1) * STEP), Math.cos((a + 1) * STEP)); gl.uniform2i(U.uAB, m(a), m(a + 1)); gl.uniform1f(U.uTurn, clamp((f - .5) * 3.6, -1.3, 1.3) * 1.6);
+  gl.uniformMatrix4fv(U.uM, false, mats); gl.uniform4fv(U.uD, dims); gl.uniform2fv(U.uK, kinds);
+  gl.uniform3f(U.uText, cx, cy, u); gl.uniform2f(U.uTextSize, tw, tH); gl.uniform1i(U.uWords, 2);
+  const F = new Float32Array(12), O = new Float32Array(6); fronts.forEach((q, i) => { F.set([q.x, q.y, q.r, 1], i * 4); O.set([q.of, q.to], i * 2); }); gl.uniform4fv(U.uFront, F); gl.uniform2fv(U.uFrontOf, O);
+  gl.uniform2f(U.uMoon, 1.0 + E.sx * .16, 1.0 + E.sy * .12); gl.uniform4f(U.uOpen, spread.x, spread.y, spread.r, spread.k);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height); gl.useProgram(pi);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex.p); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tex.w); gl.uniform1i(V.uP, 0); gl.uniform1i(V.uW, 1);
+  const mis = Math.hypot(E.sx, E.sy) * .7 + Math.abs(wrap(th - Math.round(th / STEP) * STEP)) * 40;
+  gl.uniform2f(V.uOut, cv.width, cv.height); gl.uniform1f(V.uLine, smooth(.15, 1.3, mis) * clamp(u * .032, 1.25, 3) * dpr);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  // the live words sit where the painted ones appear
+  const p = panels[section], live = open < .12; p.classList.toggle('live', live);
+  if (live && p.dataset.w) { const [x, y, w, h] = p.dataset.w.split(' ').map(Number), A = seen(E, x, y), B = seen(E, x + w, y), C = seen(E, x, y + h);
+    p.style.transform = `matrix(${[(B[0] - A[0]) / w, (B[1] - A[1]) / w, (C[0] - A[0]) / h, (C[1] - A[1]) / h, A[0] - x, A[1] - y].map(v => v.toFixed(5))})`; }
+}
+
+let last = 0, acc = 0;
+function frame(t) {
+  requestAnimationFrame(frame); if (!ready || document.hidden || !W || !H) { last = t; return; }
+  const dt = Math.min((t - last) / 1000, .1); last = t;
+  if (reduced.matches) { th = goal; om = 0; open = 0; lean = 1; spread.r = 99; look.x = tall() ? 2.6 : 3.4; look.y = 1.2; travelling = false; fronts = []; for (const s of SOLIDS) s.a = s.v = s.y = s.vy = 0; }
+  else { acc = Math.min(acc + dt, .06); while (acc >= DT) { step(); acc -= DT; } 
+    if (dt > .024 && clock > 1) slow++; else slow = Math.max(0, slow - .5); if (slow > 40 && quality < 3) { quality++; slow = 0; } }
+  draw();
+}
+addEventListener('resize', layout);
+cv.addEventListener('webglcontextlost', e => { e.preventDefault(); ready = false; });
+cv.addEventListener('webglcontextrestored', () => { build(); layout(); ready = true; });
+window.study = { state: () => { let bad = 0; for (const v of [th, om, open, look.x, look.y, jolt, ...SOLIDS.flatMap(s => [s.a, s.v, s.y, s.vy, ...s.m])]) if (!Number.isFinite(v)) bad++;
+  return { section: NAMES[section] || 'home', travelling, bad, open: +open.toFixed(3), quality, turn: +(th / STEP).toFixed(3), look: +look.x.toFixed(2) }; } };
+
+(async () => {
+  section = fromHash(); showPanel(false); document.body.style.background = GROUND[section]; document.body.classList.add('plain'); document.title = section ? TITLES[section] + ' · Francisco Ramirez' : TITLES[0];
+  await Promise.all([document.fonts.load('80px "Poiret One"'), document.fonts.load('500 20px Jost')]).catch(() => {});
+  await new Promise(f => { const g = setTimeout(f, 200); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(g); f(); })); }); // the words are on screen while the world is made
+  try { gl = cv.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' }); if (!gl) throw Error('no webgl2'); build(); }
+  catch (err) { console.error(err); gl = null; document.body.classList.add('plain'); const g = () => { document.body.style.background = GROUND[section]; panels.forEach(p => p.classList.add('live')); }; g(); addEventListener('hashchange', () => setTimeout(g)); return; }
+  layout(); th = goal = section * STEP; open = 0; draw(); gl.finish();
+  const at = $('h1,h2', panels[section]).getBoundingClientRect(); spread = { x: (at.left + at.width / 2 - cx) / u, y: (cy - at.top - at.height / 2) / u, r: 0, k: section }; if (!Number.isFinite(spread.x + spread.y)) spread = { x: -6, y: 5, r: 0, k: section };
+  struck = false; travelling = true; draw(); ready = true; document.body.classList.remove('plain'); requestAnimationFrame(t => { last = t; frame(t); });
+})();
+</script>
+</body>
+</html>

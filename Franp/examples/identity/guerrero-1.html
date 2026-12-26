@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Francisco Ramirez</title>
+<link rel="icon" href="data:,">
+<style>
+@font-face { font-family: "Poiret One"; font-display: block;
+  src: url("../../fonts/Archivo,Jost,Poiret_One/Poiret_One/PoiretOne-Regular.ttf") format("truetype"); }
+@font-face { font-family: "Jost"; font-weight: 100 900; font-display: block;
+  src: url("../../fonts/Archivo,Jost,Poiret_One/Jost/Jost-VariableFont_wght.ttf") format("truetype"); }
+:root { --ink: #131210; --cream: #f1ebdd; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+body { background: #f08a24; color: var(--ink); font-family: Jost, sans-serif;
+  touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#grain { pointer-events: none; }
+#words { position: fixed; left: max(5.2vw, 22px); top: max(6.5vh, 26px); pointer-events: none; }
+h1 { margin: 0 0 0 -.04em; font: 400 clamp(58px, min(8.6vw, 15vh), 176px)/.92 "Poiret One", Jost, sans-serif;
+  letter-spacing: -.015em; -webkit-text-stroke: .012em var(--ink); }
+h1 span { display: block; width: max-content; }
+#words p { margin: 1.1em 0 0; font-size: clamp(17px, 1.45vw, 26px); font-weight: 500; }
+nav { display: flex; gap: clamp(16px, 2vw, 30px); margin-top: .35em; width: max-content; }
+nav a { pointer-events: auto; color: inherit; font-size: clamp(18px, 1.7vw, 30px); font-weight: 500; position: relative;
+  padding: 10px 0 34px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .28em; }
+nav a::after { content: ""; position: absolute; left: 0; bottom: 6px; width: 100%; max-width: 54px; height: 22px; background: var(--ink);
+  clip-path: polygon(0 100%, 22% 34%, 30% 28%, 38% 40%, 50% 78%, 66% 8%, 74% 2%, 82% 14%, 100% 100%); transform: scale(.42, .5); transform-origin: 0 100%; transition: transform .45s cubic-bezier(.2,.8,.2,1); }
+nav a[aria-current] { text-decoration-thickness: 4px; }
+nav a[aria-current]::after { transform: none; }
+nav a.stir::after { transform: scale(.7, .8); }
+nav a[aria-current].stir::after { transform: none; }
+@media (prefers-reduced-motion: reduce) { nav a::after { transition: none; } }
+@media (hover: hover) { nav a:hover { text-decoration-thickness: 3px; } }
+a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+#tune { position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom));
+  background: var(--cream); border: 2px solid var(--ink); font-size: 14px; font-weight: 500; touch-action: auto; }
+#tune summary { list-style: none; cursor: pointer; padding: 8px 14px; }
+#tune summary::-webkit-details-marker { display: none; }
+#tune form { padding: 2px 14px 14px; width: 232px; }
+#tune label { display: block; margin-top: 8px; }
+#tune input { display: block; width: 100%; margin: 4px 0 0; accent-color: var(--ink); touch-action: none; }
+#tune button { font: inherit; color: var(--cream); background: var(--ink); border: 0; padding: 7px 11px; margin: 14px 6px 0 0; cursor: pointer; }
+</style>
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+<canvas id="grain" aria-hidden="true"></canvas>
+<main id="words">
+  <h1><span>Francisco </span><span>Ramirez</span></h1>
+  <p>AI engineer · Omaha, NE</p>
+  <nav aria-label="Main"><a href="#" aria-current="true">About</a><a href="#">Expertise</a><a href="#">Skills</a><a href="#">Projects</a></nav>
+</main>
+<details id="tune"><summary>Tuning</summary>
+  <form>
+    <label>How strongly you press<input type="range" name="press" min="0" max="2" step="0.01"></label>
+    <label>Weight of a blow<input type="range" name="blow" min="0" max="2" step="0.01"></label>
+    <label>Stiffness of the land<input type="range" name="stiff" min="0.3" max="2.5" step="0.01"></label>
+    <label>Squeeze<input type="range" name="squeeze" min="0" max="2" step="0.01"></label>
+    <label>Mist<input type="range" name="mist" min="0" max="2.5" step="0.01"></label>
+    <button type="button" id="reset">Reset</button><button type="button" id="copy">Copy settings</button>
+  </form>
+</details>
+<script>
+'use strict';
+const DEFAULTS = { press: 1, blow: 1, stiff: 1, squeeze: 1, mist: 1 };
+const SEED = 17;
+const set = { ...DEFAULTS };
+const $ = s => document.querySelector(s);
+const cv = $('#scene'), g = cv.getContext('2d');
+const links = [...document.querySelectorAll('nav a')];
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const DT = 1 / 120;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
+const INK = '#131210', CREAM = '#f1ebdd', RED = '#d9442b', MAG = '#e83a8c', YEL = '#f4d20c',
+      BLUE = '#1d8fd6', SKY = '#27b4e6', GREEN = '#8dc63f', ORG = '#f08a24';
+function rng(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+/* ---------- the land: nine ridges side by side, worn into spurs and ravines before anyone arrives ---------- */
+const R = 9, M = 18, AX = 17, AZ = 19;       // ridges; masses across; cells of land to each mass
+const NX = M * AX + 1, NZ = R * AZ + 1, N = NX * NZ;
+const land = carve();
+function carve() {
+  const r = rng(SEED), SLOPE = 1.05, CUT = .34, h = new Float64Array(N), base = new Uint8Array(N), rec = new Int32Array(N), dist = new Float64Array(N), first = new Int32Array(N), next = new Int32Array(N), ord = new Int32Array(N), area = new Float64Array(N);
+  for (let k = 0; k <= R; k++) { const p = r() * 6.28, q = r() * 6.28; for (let x = 0; x < NX; x++) { const z = clamp(Math.round(k * AZ + (k && k < R ? 4.6 * Math.sin(x * .043 + p) + 2.4 * Math.sin(x * .1 + q) : 0)), 0, NZ - 1); base[z * NX + x] = 1; } }  // rivers run along between the ridges
+  const hard = new Float64Array(N), a1 = r() * 6, a2 = r() * 6; for (let i = 0; i < N; i++) { const x = i % NX, z = i / NX | 0; h[i] = base[i] ? 0 : 2 + r() * 3; hard[i] = 1 + .3 * Math.sin(x * .071 + z * .04 + a1) * Math.sin(x * .023 - z * .11 + a2) + .1 * Math.sin(x * .29 + z * .2); }   // some rock stands steeper than other rock
+  for (let it = 0; it < 46; it++) {
+    first.fill(-1); let m = 0;
+    for (let z = 0; z < NZ; z++) for (let x = 0; x < NX; x++) {
+      const i = z * NX + x; let b = 0, to = i, bd = 1;
+      if (!base[i]) for (let dz = -1; dz < 2; dz++) for (let dx = -1; dx < 2; dx++) { const X = x + dx, Zz = z + dz; if (!dx && !dz || X < 0 || Zz < 0 || X >= NX || Zz >= NZ) continue; const d = dx && dz ? 1.41421 : 1, s = (h[i] - h[Zz * NX + X]) / d; if (s > b) { b = s; to = Zz * NX + X; bd = d; } }
+      rec[i] = to; dist[i] = bd; if (to !== i) { next[i] = first[to]; first[to] = i; } else ord[m++] = i;
+    }
+    for (let q = 0; q < m; q++) for (let d = first[ord[q]]; d >= 0; d = next[d]) ord[m++] = d;
+    area.fill(1); for (let q = N - 1; q >= 0; q--) { const i = ord[q]; if (rec[i] !== i) area[rec[i]] += area[i]; }
+    for (let q = 0; q < N; q++) { const i = ord[q], j = rec[i]; if (base[i]) { h[i] = 0; continue; } if (j === i) { h[i] += 1; continue; } const f = CUT * Math.sqrt(area[i]) / dist[i]; h[i] = Math.min((h[i] + 1.4 + f * h[j]) / (1 + f), h[j] + SLOPE * dist[i] * hard[i]); }
+  }
+  for (let i = 0; i < N; i++) h[i] *= 1.7;
+  for (let k = 0; k < 4; k++) { const o = h.slice(); for (let z = 1; z < NZ - 1; z++) for (let x = 1; x < NX - 1; x++) { const i = z * NX + x, m = (o[i - 1] + o[i + 1] + o[i - NX] + o[i + NX]) / 4; h[i] = m < o[i] ? o[i] * .4 + m * .6 : o[i] * .9 + m * .1; } }   // crests weather round, ravines stay sharp
+  const gx = new Float32Array(N), gz = new Float32Array(N), bed = new Float32Array(N);
+  for (let z = 0; z < NZ; z++) for (let x = 0; x < NX; x++) { const i = z * NX + x; gx[i] = (h[z * NX + Math.min(NX - 1, x + 1)] - h[z * NX + Math.max(0, x - 1)]) / 2; gz[i] = (h[Math.min(NZ - 1, z + 1) * NX + x] - h[Math.max(0, z - 1) * NX + x]) / 2; bed[i] = h[i] / 15 + .035 * Math.sin(x * .19 + z * .31) + .02 * Math.sin(x * .61 - z * .2); }
+  for (const F of [gx, gz]) { const o = F.slice(); for (let z = 1; z < NZ - 1; z++) for (let x = 1; x < NX - 1; x++) { const i = z * NX + x; F[i] = o[i] * .4 + (o[i - 1] + o[i + 1] + o[i - NX] + o[i + NX]) * .15; } }
+  return { h: Float32Array.from(h), gx, gz, bed };
+}
+
+// What each section does to the range. The same sheet of land, under other conditions.
+//   near, side   how far it is squeezed from the front and from the sides (1 = not at all)    tall  how much of that goes into height
+//   lean  which way the crests fall    slide  ridges carried sideways past each other    mist  how high it lies in the valleys
+const TIMES = [
+  { near: .9,  side: 1,   tall: 1,    lean: 0,   slide: 0,  mist: .1 },
+  { near: .74, side: .86, tall: 1.16, lean: 0,   slide: 0,  mist: 0 },
+  { near: 1.02, side: 1,  tall: 1.05, lean: 0,   slide: 0,  mist: 10.5 },
+  { near: .84, side: .95, tall: 1.05, lean: -.3, slide: 1, mist: .1 },
+];
+// By distance, far first: skin lit, skin shade, upper bed lit, shade, lower bed lit, shade, foot lit, shade
+const COVERS = [
+  { sky: ORG, sun: RED, rings: [YEL, ORG, YEL], mist: CREAM, land: [
+    [SKY, BLUE, SKY, BLUE, SKY, BLUE, SKY, BLUE], [SKY, BLUE, CREAM, SKY, SKY, BLUE, SKY, BLUE], [GREEN, BLUE, YEL, BLUE, GREEN, BLUE, GREEN, BLUE], [GREEN, BLUE, YEL, SKY, GREEN, BLUE, GREEN, BLUE], [GREEN, BLUE, YEL, RED, GREEN, INK, RED, INK]] },
+  { sky: YEL, sun: MAG, rings: [CREAM, YEL, ORG], mist: CREAM, land: [
+    [ORG, RED, ORG, RED, ORG, RED, ORG, RED], [ORG, RED, CREAM, ORG, ORG, RED, ORG, RED], [MAG, RED, CREAM, ORG, MAG, RED, ORG, RED], [ORG, RED, CREAM, YEL, ORG, RED, ORG, RED], [RED, INK, CREAM, ORG, RED, INK, MAG, INK]] },
+  { sky: CREAM, sun: ORG, rings: [YEL, CREAM, YEL], mist: CREAM, land: [
+    [SKY, BLUE, SKY, BLUE, SKY, BLUE, SKY, BLUE], [SKY, BLUE, SKY, BLUE, SKY, BLUE, SKY, BLUE], [SKY, BLUE, GREEN, BLUE, SKY, BLUE, SKY, BLUE], [BLUE, INK, GREEN, SKY, BLUE, INK, BLUE, INK], [BLUE, INK, GREEN, SKY, BLUE, INK, BLUE, INK]] },
+  { sky: MAG, sun: YEL, rings: [ORG, MAG, ORG], mist: YEL, land: [
+    [ORG, RED, ORG, RED, ORG, RED, ORG, RED], [ORG, RED, YEL, ORG, ORG, RED, ORG, RED], [SKY, BLUE, CREAM, SKY, SKY, BLUE, SKY, BLUE], [GREEN, BLUE, CREAM, SKY, GREEN, BLUE, GREEN, BLUE], [GREEN, INK, CREAM, SKY, GREEN, INK, BLUE, INK]] },
+];
+const HAZE = [4, 4, 4, 3, 3, 2, 2, 1, 0];     // ridge, near to far -> how far off it looks
+const abgr = s => { const n = parseInt(s.slice(1), 16); return (255 << 24 | (n & 255) << 16 | (n >> 8 & 255) << 8 | n >> 16) >>> 0; };
+const INK32 = abgr(INK), BEDN = 48;
+const bedOf = b => b > .74 ? 0 : b > .6 ? 1 : b > .3 ? 2 : 3;
+const TINT = COVERS.map(C => { const t = new Uint32Array(5 * BEDN * 2); for (let z = 0; z < 5; z++) for (let b = 0; b < BEDN; b++) for (let s = 0; s < 2; s++) t[(z * BEDN + b) * 2 + s] = abgr(C.land[z][bedOf(b / 32) * 2 + s]); return t; });
+
+let W, H, S, dpr, tall, box, cam, pic, front = null, under = 0, want = 0, lastFront = -9, clock = 0, calm = false, slip = 9, turn;
+const law = { ...TIMES[0] };
+const ptr = { on: false, x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, speed: 0, still: 0, pull: 0, u: 9, v: 4, seenU: 9, seenV: 4 };
+const blows = [];
+
+/* ---------- the sheet: masses in plan, X across and Z away, one unit apart at rest ---------- */
+const w = M + 1, n = (R + 1) * w, X = new Float64Array(n), Z = new Float64Array(n), VX = new Float64Array(n), VZ = new Float64Array(n), FX = new Float64Array(n), FZ = new Float64Array(n);
+const up = new Float64Array(n), ex = new Float64Array(n), ez = new Float64Array(n), off = new Float64Array(n), vo = new Float64Array(n), was = new Float64Array(n);
+const sideX = () => law.side * (1 - .1 * (set.squeeze - 1)), gapZ = () => clamp(law.near * (1 - .22 * (set.squeeze - 1)), .4, 1.3);
+const restX = j => (j % w - M / 2) * sideX() + ((j / w | 0) % 2 ? 1 : -1) * law.slide * .75 * Math.sin(clock * .42);
+function home() { const q = gapZ(); for (let j = 0; j < n; j++) { X[j] = restX(j); Z[j] = (j / w | 0) * q; VX[j] = VZ[j] = off[j] = vo[j] = was[j] = 0; } }
+function sense() {
+  if (ptr.on) { const a = 1 - Math.exp(-DT * 14); ptr.vx += ((ptr.x - ptr.px) / DT - ptr.vx) * a; ptr.vy += ((ptr.y - ptr.py) / DT - ptr.vy) * a; ptr.px = ptr.x; ptr.py = ptr.y; } else { ptr.vx *= .95; ptr.vy *= .95; }
+  ptr.speed = Math.hypot(ptr.vx, ptr.vy) * S;
+  const here = ptr.on && !(ptr.x < box.x && ptr.y < box.y);
+  if (here && ptr.speed < 60) ptr.still = Math.min(1, ptr.still + DT / .5); else ptr.still = Math.max(0, ptr.still - DT * (here ? .6 + ptr.speed / 300 : 1.1));
+  ptr.pull += (ptr.still - ptr.pull) * (1 - Math.exp(-DT / (ptr.still > ptr.pull ? .2 : .35)));
+  if (here && (ptr.speed > 60 || ptr.pull < .3)) { const a = ptr.pull < .05 ? 1 : 1 - Math.exp(-DT / .2); ptr.u += (ptr.seenU - ptr.u) * a; ptr.v += (ptr.seenV - ptr.v) * a; }   // once you wait, it is that piece of land you hold
+}
+function step() { clock += DT; sense(); change(DT); drive(DT); for (let k = 0; k < 2; k++) sheet(DT / 2); crests(DT); }
+function drive(h) {
+  if (!calm && (slip -= h) < 0) { slip = 8 + 7 * turn(); if (!ptr.on || ptr.still < .3) hit((turn() - .5) * 11, 0, .45); }  // the plate below lets go a little, now and then
+  for (const b of blows) b.t += h; while (blows.length && blows[0].t > .28) blows.shift();
+}
+const hit = (x, z, m) => { if (blows.length < 5) blows.push({ x, z, m, t: 0 }); };
+const crush = (gap, c) => { const e = Math.max(gap, .16); return c * .5 * (1 / (e * e) - 1); };
+function sheet(h) {                    // every part of the land pushes on its neighbours; the more it is crushed, the harder it pushes back
+  FX.fill(0); FZ.fill(0); const C = 19 * set.stiff, CX = 17 * set.stiff, q0 = gapZ(), lx = sideX(), push = q0 * (.13 * Math.sin(clock * .5) + .06 * Math.sin(clock * .83));
+  for (let k = 0; k <= R; k++) for (let i = 0; i < w; i++) {
+    const j = k * w + i;
+    if (i < M) { const f = crush((X[j + 1] - X[j]) / lx, CX) * lx; FX[j] -= f; FX[j + 1] += f; }
+    if (k < R) { const f = crush((Z[j + w] - Z[j]) / q0, C) * q0; FZ[j] -= f; FZ[j + w] += f; }
+    if (i && i < M) FZ[j] += 7 * (Z[j - 1] - 2 * Z[j] + Z[j + 1]);
+    if (k && k < R) FX[j] += 5 * (X[j - w] - 2 * X[j] + X[j + w]);
+    FX[j] += 1.8 * (restX(j) - X[j]); FZ[j] += (k ? .5 : 30) * (k * q0 + (k ? 0 : push) - Z[j]);
+  }
+  const P = ptr.pull * set.press * (tall ? .55 : 1), drag = Math.exp(-(calm ? 3 : .85) * h), edge = Math.exp(-5 * h), rush = ptr.on ? smooth(350, 1500, ptr.speed) : 0;
+  const u = clamp(ptr.u, 0, M - .01), v = clamp(ptr.v, 0, R - .01), cj = (v | 0) * w + (u | 0), fu = u % 1, fv = v % 1, mix = F => (F[cj] * (1 - fu) + F[cj + 1] * fu) * (1 - fv) + (F[cj + w] * (1 - fu) + F[cj + w + 1] * fu) * fv, px = mix(X), pz = mix(Z);
+  ptr.X = px; ptr.Z = pz;
+  for (let j = 0; j < n; j++) {
+    const k = j / w | 0, dx = X[j] - px, dz = Z[j] - pz;
+    if (P > .003) { const a = dx / 2.4, b = dz / 1.35, e = Math.exp(-(a * a + b * b) * .5); FX[j] -= P * 17 * a * e; FZ[j] -= P * 17 * b * e; }
+    if (rush > 0) { const a = dx / 1.5, b = dz / 1.2, e = Math.exp(-a * a - b * b) * rush; FX[j] += clamp(ptr.vx, -2200, 2200) * .016 * e; FZ[j] -= clamp(ptr.vy, -2200, 2200) * .01 * e; }
+    for (const b of blows) { const a = (X[j] - b.x) / 3.2, c = (Z[j] - b.z) / .8, e = Math.exp(-a * a) * (c < 0 ? 1 : Math.exp(-c * c)); FZ[j] += k ? b.m * 24 * e : 0; FX[j] -= b.m * 9 * a * e; }
+    VX[j] = clamp((VX[j] + FX[j] * h) * drag, -9, 9); VZ[j] = clamp((VZ[j] + FZ[j] * h) * (k > R - 2 ? edge : drag), -9, 9); X[j] += VX[j] * h; Z[j] += VZ[j] * h;
+  }
+  for (let k = 0; k <= R; k++) for (let i = 0; i < w; i++) {   // rock does not pass through rock
+    const j = k * w + i; if (i) { const l = X[j - 1] + .2; if (X[j] < l) { X[j] = l; if (VX[j] < VX[j - 1]) VX[j] = VX[j - 1]; } }
+    const l = k ? Z[j - w] + .2 : -.4; if (Z[j] < l) { Z[j] = l; if (VZ[j] < 0) VZ[j] = 0; }
+  }
+}
+function crests(h) {                   // squeezed land has nowhere to go but up; and the tops are heavy, so they follow late and swing back
+  for (let k = 0; k <= R; k++) for (let i = 0; i < w; i++) {
+    const j = k * w + i, a = i ? j - 1 : j, b = i < M ? j + 1 : j, c = k ? j - w : j, d = k < R ? j + w : j;
+    ex[j] = Math.max(.15, (X[b] - X[a]) / (b - a)); ez[j] = Math.max(.15, (Z[d] - Z[c]) / ((d - c) / w)); up[j] = law.tall * Math.pow(clamp(1 / (ex[j] * ez[j]), .3, 9), .56);
+    const acc = (VX[j] - was[j]) / h; was[j] = VX[j]; vo[j] += (55 * (law.lean - off[j]) - 4 * vo[j] - 1.1 * clamp(acc, -50, 50)) * h; off[j] = clamp(off[j] + vo[j] * h, -.4, .4);
+  }
+}
+function change(h) {
+  if (!front && want !== under && clock - lastFront > 1.3) { lastFront = clock; front = { k: want, p: 0 }; hit(0, -1, .6); }
+  if (front) { front.p += h * (R + 3) / 1.2; if (front.p > R + 3) { under = front.k; front = null; } }     // it crosses the land ridge by ridge, then the sky
+  const to = TIMES[front ? front.k : under], e = 1 - Math.exp(-h / .55); for (const k in law) law[k] += (to[k] - law[k]) * e;
+}
+
+/* ---------- where it stands on the page ---------- */
+const rise = (x, z) => (tall ? .5 : 1) * 26 * smooth(-10, 95, x) * smooth(20, 150, z);   // the range stands highest to the right and far back
+const RISE = new Float32Array(N);
+function look() {
+  const f = tall ? H * .8 : Math.max(W * .95, H); cam = { z: -52, h: 66, f, y: 0 };
+  for (let j = 0; j < N; j++) RISE[j] = rise(j % NX - NX / 2, j / NX | 0);
+  let top = 1e9, any = 1e9; for (let z = 0; z < NZ; z += 2) for (let x = 0; x < NX; x += 3) { const X = (x - NX / 2) , d = z * .9 - cam.z, s = f / d, a = W / 2 + X * s, y = -(land.h[z * NX + x] * 1.1 + rise(X, z) - cam.h) * s; if (a > 0 && a < W) { any = Math.min(any, y); if (a < box.x + 20) top = Math.min(top, y); } }
+  cam.y = Math.max(box.y + (tall ? H * .07 : 22) - top, H * .16 - any);
+}
+/* Drawn from the nearest line of land to the farthest; each line only shows where it stands above what is already there. */
+const SWELL = new Float32Array(NX), SXr = new Float64Array(NX), SYr = new Float64Array(NX), LIS = [new Float64Array(NX), new Float64Array(NX)], WETS = [new Float64Array(NX), new Float64Array(NX)], ROW = [0, 1, 2, 3, 4, 5].map(() => new Float32Array(w));
+function canvasFor() {
+  const q = Math.min(dpr, Math.sqrt(1.15e6 / (W * S * H * S))) * S, rw = Math.round(W * q), rh = Math.round(H * q), c = document.createElement('canvas'); c.width = rh; c.height = rw; const x = c.getContext('2d'), img = new ImageData(rh, rw);   // kept on its side: land is drawn column by column
+  pic = { q, w: rw, h: rh, c, x, img, sky: 0, px: new Uint32Array(img.data.buffer), top: new Int32Array(rw), at: new Int16Array(rw), py: new Float64Array(rw), pu: new Float64Array(rw), lines: [] };
+}
+const TEX = 512, tex = (() => {        // forest: crowns packed close, and sprayed paint; laid on the land itself
+  const t = new Uint8Array(TEX * TEX), r = rng(5), C = 32, pts = Array.from({ length: C * C }, () => [r(), r(), .8 + r() * .5]), m = TEX / C;
+  for (let y = 0; y < TEX; y++) for (let x = 0; x < TEX; x++) { const gx = x / m, gy = y / m, ci = gx | 0, cj = gy | 0; let d1 = 9, by = 0;
+    for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) { const p = pts[((cj + b + C) % C) * C + (ci + a + C) % C], dx = gx - ci - a - p[0], dy = gy - cj - b - p[1], d = (dx * dx + dy * dy) * p[2]; if (d < d1) { d1 = d; by = dy; } }
+    t[y * TEX + x] = (d1 > .27 && by < .05 ? 128 : 0) | r() * 127; }
+  return t;
+})();
+function raster() {
+  const p = pic, { q, px, top, at, py, pu, h: rh } = p, rw = p.w, cx = rw / 2, f = cam.f * q, y0 = cam.y * q, TA = TINT[under], TB = front ? TINT[front.k] : TA, MA = abgr(COVERS[under].mist), MB = front ? abgr(COVERS[front.k].mist) : MA;
+  const lay = law.mist * set.mist, misty = lay > .02, soft = 26 * q, li0 = .64;
+  px.fill(0); top.fill(rh); at.fill(0); p.lines.length = 0; const { h: hh, gx, gz, bed } = land, lidX = (box.x + 30) * q, lidY = (box.y + 12) * q, look = ptr.on ? clamp(Math.round(ptr.x * q), 0, rw - 1) : -1, ly = ptr.y * q; let found = false;
+  for (let i = 0; i < NX; i++) SWELL[i] = 1 + .16 * Math.sin(i * .09 + clock * .4) + .1 * Math.sin(i * .21 - clock * .27);
+  for (let v = 0; v < NZ; v++) {
+    const LI = LIS[v & 1], WET = WETS[v & 1], LP = LIS[v & 1 ^ 1], WP = WETS[v & 1 ^ 1], jb = (v - 1) * NX; const kv = Math.min(R - 1, v / AZ | 0), fv = v / AZ - kv, a0 = kv * w, a1 = a0 + w; let F = 0;
+    for (const A of [X, Z, up, ex, ez, off]) { const o = ROW[F++]; for (let i = 0; i < w; i++) o[i] = A[a0 + i] * (1 - fv) + A[a1 + i] * fv; }
+    const [rx, rz, ru, re, rf, ro] = ROW, haze = HAZE[kv], isNew = front && v / AZ < front.p, T = isNew ? TB : TA, mistC = isNew ? MB : MA;
+    let k0 = 0, k1 = M; const kf = f / (Math.max(rz[0], 0) * AZ - cam.z), reach = (rw / 2 + 60) / kf / AX + 1.2 + Math.abs(ro[M >> 1]) * 1.5; while (k0 < M - 1 && rx[k0 + 1] < -reach) k0++; while (k1 > k0 + 1 && rx[k1 - 1] > reach) k1--;
+    const i0 = k0 * AX, i1 = k1 * AX;  // only what can be seen of this line
+    for (let i = i0; i <= i1; i++) {
+      const ku = Math.min(M - 1, i / AX | 0), t = i / AX - ku, s = 1 - t, j = v * NX + i, U = ru[ku] * s + ru[ku + 1] * t, E = re[ku] * s + re[ku + 1] * t, G = rf[ku] * s + rf[ku + 1] * t, O = ro[ku] * s + ro[ku + 1] * t, x = (rx[ku] * s + rx[ku + 1] * t) * AX, z = (rz[ku] * s + rz[ku + 1] * t) * AZ;
+      let y = hh[j] * U, wet = 1; if (misty) { const m = lay / clamp(G, .35, 1.4) * SWELL[i]; wet = y - m; if (wet < 0) y = m; }
+      const k = f / (z - cam.z), X1 = x + O * y; SXr[i] = cx + X1 * k; if (i > i0 && SXr[i] < SXr[i - 1]) SXr[i] = SXr[i - 1]; let Y = y0 - (y + RISE[j] - cam.h) * k; WET[i] = wet;
+      const lid = SXr[i] < lidX ? lidY : 14 * q; if (Y < lid + soft) Y = lid + soft * Math.exp((Y - lid - soft) / soft); SYr[i] = Y;
+      const A = gx[j] * U / E, B = gz[j] * U / G; LI[i] = (-A * .92 - B * .16 + li0) / Math.sqrt(1 + A * A + B * B);
+    }
+    const jump = v ? 1 : 0, tone = haze * BEDN * 2, crowns = haze > 2;
+    for (let i = i0; i < i1; i++) {
+      const xa = SXr[i], xb = SXr[i + 1]; if (xb <= 0 || xa >= rw || xb - xa < 1e-3) continue; const c0 = Math.max(0, Math.ceil(xa)), c1 = Math.min(rw - 1, Math.ceil(xb) - 1), j = v * NX + i, inv = 1 / (xb - xa), ya = SYr[i], yd = SYr[i + 1] - ya;
+      for (let c = c0; c <= c1; c++) {
+        const t = (c - xa) * inv, y = ya + yd * t, yb = top[c], u = i + t;
+        if (y <= yb - 1) {
+          const yt = Math.max(0, Math.ceil(y)), l = LI[i] + (LI[i + 1] - LI[i]) * t, b = bed[j] + (bed[j + 1] - bed[j]) * t, m = WET[i] + (WET[i + 1] - WET[i]) * t; let l1 = l, b1 = b, m1 = m;
+          if (jump) { const s = pu[c], a = s | 0, e = s - a; l1 = LP[a] + (LP[a + 1] - LP[a]) * e; b1 = bed[jb + a] + (bed[jb + a + 1] - bed[jb + a]) * e; m1 = WP[a] + (WP[a + 1] - WP[a]) * e; }
+          const y1 = jump ? py[c] : rh + 60, span = Math.max(1, y1 - y);
+          if (jump && yb < rh - 1 && y1 > yb && v - at[c] > 2) p.lines.push(c, yb, v, at[c]);
+          let k = (y1 - yb + 1) / span; const dk = 1 / span;
+          if (k < 0) k = 0; let L = l1 + (l - l1) * k, B = (b1 + (b - b1) * k) * 32 + 1, D = m1 + (m - m1) * k, V = (v - 1 + k) * 21; const dL = (l - l1) * dk, dB = (b - b1) * dk * 32, dD = (m - m1) * dk, dV = 21 * dk, tu = u * 21 & 511, top0 = c * rh + yt;
+          for (let o = c * rh + yb - 1; o >= top0; o--, L += dL, B += dB, D += dD, V += dV) {
+            if (D < 0) { px[o] = mistC; continue; }
+            const s = tex[(V & 511) << 9 | tu], q7 = s & 127;
+            if (L > .1) px[o] = q7 < 34 - L * 83 || s > 127 && crowns && B > 24 ? INK32 : T[tone + (B > 46 ? 92 : (B | 0) << 1)];
+            else px[o] = q7 < 10 + L * 42 ? INK32 : T[tone + (B > 46 ? 93 : (B | 0) << 1 | 1)];
+          }
+          if (c === look && !found && yt <= ly) { found = true; ptr.seenU = u / AX; ptr.seenV = v / AZ; }
+          top[c] = yt; at[c] = v;
+        }
+        py[c] = y; pu[c] = u;
+      }
+    }
+  }
+  if (look >= 0 && !found) { ptr.seenU = clamp(((look - cx) / f * (at[look] * .9 - cam.z)) / AX + M / 2, 0, M); ptr.seenV = at[look] / AZ; }
+  for (let c = 0; c < rw; c++) p.lines.push(c, top[c], 999, at[c]);
+  let sky = rh; for (let c = 0; c < rw; c++) if (top[c] < sky) sky = top[c]; const from = Math.min(sky, p.sky); p.x.putImageData(p.img, 0, 0, from, 0, rh - from, rw); p.sky = sky;
+}
+function lines() {                     // ink, wherever one piece of land stands in front of another
+  const l = pic.lines, q = pic.q, col = new Map(); g.strokeStyle = INK; g.lineCap = g.lineJoin = 'round'; const P = [new Path2D(), new Path2D(), new Path2D()];
+  const byCol = Array.from({ length: pic.w }, () => []); for (let i = 0; i < l.length; i += 4) byCol[l[i]].push(i);
+  for (let c = 1; c < pic.w; c++) for (const i of byCol[c]) { let best = -1, bd = 13 * q; for (let back = 1; back < 4 && best < 0; back++) for (const j of byCol[c - back] || []) { const d = Math.abs(l[i + 1] - l[j + 1]) + Math.abs(l[i + 3] - l[j + 3]) * .8; if (d < bd) { bd = d; best = j; } } if (best >= 0) { const p = P[l[i + 3] < 45 ? 0 : l[i + 3] < 105 ? 1 : 2]; p.moveTo(l[best] / q, l[best + 1] / q); p.lineTo(c / q, l[i + 1] / q); } }
+  [4.6, 3.5, 2.6].forEach((k, i) => { g.lineWidth = k; g.stroke(P[i]); });
+}
+let sunTex;
+function heaven(C) {
+  g.fillStyle = C.sky; g.fillRect(-20, -20, W + 40, H + 40); const x = W * (tall ? .62 : .7), y = tall ? box.y + H * .05 : H * .3, r = tall ? 105 : 128;
+  [3.7, 2.5, 1.6].forEach((m, i) => { g.fillStyle = C.rings[2 - i]; g.beginPath(); g.arc(x, y, r * m, 0, 7); g.fill(); });
+  g.fillStyle = C.sun; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.drawImage(sunTex, x - r, y - r, 2 * r, 2 * r);
+}
+function draw() {
+  g.setTransform(S * dpr, 0, 0, S * dpr, 0, 0); heaven(COVERS[under]);
+  if (front && front.p > R) { const y = H * .75 * (1 - (front.p - R) / 3); g.save(); g.beginPath(); g.rect(-20, y, W + 40, H); g.clip(); heaven(COVERS[front.k]); g.restore(); g.fillStyle = INK; g.fillRect(-20, y - 2, W + 40, 4); }
+  raster(); g.save(); g.transform(0, H / pic.h, W / pic.w, 0, 0, 0); g.drawImage(pic.c, 0, 0); g.restore(); lines();
+}
+
+/* ---------- running ---------- */
+const mark = () => links.forEach((a, i) => i === want ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'));
+function choose(k) { want = k; mark(); if (reduced.matches) still(); }
+function paint() {
+  const r = rng(7), q = 300; sunTex = document.createElement('canvas'); sunTex.width = sunTex.height = q; const y = sunTex.getContext('2d'); y.beginPath(); y.arc(q / 2, q / 2, q / 2, 0, 7); y.clip(); y.fillStyle = INK;
+  for (let i = 0; i < 30000; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * q / 2, u = Math.cos(a) * d, v = Math.sin(a) * d, e = Math.hypot(u - q * .16, v + q * .2) / (q * .75); if (r() < Math.pow(e, 4) * .8) y.fillRect(q / 2 + u, q / 2 + v, 1.1, 1.1); }
+  const gc = $('#grain'); gc.width = cv.width; gc.height = cv.height; const z = gc.getContext('2d');
+  const t = document.createElement('canvas'); t.width = t.height = 256; const tx = t.getContext('2d'), im = tx.createImageData(256, 256);
+  for (let i = 0; i < im.data.length; i += 4) { const l = r() > .5; im.data[i] = l ? 241 : 19; im.data[i + 1] = l ? 235 : 18; im.data[i + 2] = l ? 221 : 16; im.data[i + 3] = r() * 26; }
+  tx.putImageData(im, 0, 0); z.fillStyle = z.createPattern(t, 'repeat'); z.fillRect(0, 0, gc.width, gc.height);
+}
+function settle(sec) { const on = ptr.on, p = ptr.pull; ptr.on = false; calm = true; for (let i = 0; i < sec * 120; i++) step(); calm = false; ptr.on = on; ptr.pull = p; }
+function still() { under = want; front = null; lastFront = -9; clock = 0; Object.assign(law, TIMES[want]); blows.length = 0; turn = rng(SEED + 1); slip = 6; ptr.pull = ptr.still = 0; home(); settle(4); draw(); }
+function resize() {
+  const w = innerWidth, h = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2); S = clamp(Math.min(w / 1180, h / 800), h > w ? .62 : .42, 1.7);
+  W = w / S; H = h / S; tall = h > w; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); let x = 0, y = 0;
+  document.querySelectorAll('h1 span, #words p, nav a').forEach(e => { const b = e.getBoundingClientRect(); y = Math.max(y, b.bottom); if (e.tagName !== 'P') x = Math.max(x, b.right); });
+  box = { x: (x + 14) / S, y: (y + 8) / S }; look(); canvasFor(); paint(); mark(); still();
+}
+let raf = 0, last = 0, acc = 0;
+function frame(now) { raf = requestAnimationFrame(frame); acc += Math.min((now - last) / 1000, .1); last = now; let c = 0; while (acc >= DT && c < 10) { step(); acc -= DT; c++; } if (c === 10) acc = 0; draw(); }
+function play() { cancelAnimationFrame(raf); raf = 0; last = performance.now(); acc = 0; if (!reduced.matches && !document.hidden) raf = requestAnimationFrame(frame); }
+
+const enter = e => { ptr.x = e.clientX / S; ptr.y = e.clientY / S; if (!ptr.on) { ptr.on = true; ptr.px = ptr.x; ptr.py = ptr.y; } };
+addEventListener('pointermove', e => { if (e.isPrimary) enter(e); });
+addEventListener('pointerdown', e => { if (!e.isPrimary || e.target.closest('#tune, a')) return; enter(e); draw(); ptr.u = ptr.seenU; ptr.v = ptr.seenV; sheet(0); hit(ptr.X, ptr.Z, 1.6 * set.blow); });
+const leave = () => { ptr.on = false; }, release = e => { if (e.isPrimary && e.pointerType !== 'mouse') leave(); };
+addEventListener('pointerup', release); addEventListener('pointercancel', release);
+document.documentElement.addEventListener('pointerleave', leave);
+addEventListener('contextmenu', e => { if (e.target === cv) e.preventDefault(); });
+links.forEach((a, i) => { a.addEventListener('click', e => { e.preventDefault(); choose(i); }); for (const [on, v] of [['pointerenter', 1], ['pointerleave', 0], ['focus', 1], ['blur', 0]]) a.addEventListener(on, () => a.classList.toggle('stir', !!v)); });
+const inputs = [...document.querySelectorAll('#tune input')], show = () => inputs.forEach(i => { i.value = set[i.name]; });
+inputs.forEach(i => i.addEventListener('input', () => { set[i.name] = +i.value; if (reduced.matches) still(); }));
+$('#reset').onclick = () => { Object.assign(set, DEFAULTS); show(); want = 0; mark(); still(); };
+$('#copy').onclick = async e => { const b = e.currentTarget, s = JSON.stringify({ seed: SEED, ...set }); try { await navigator.clipboard.writeText(s); b.textContent = 'Copied'; } catch { prompt('Settings', s); } setTimeout(() => { b.textContent = 'Copy settings'; }, 1400); };
+let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(resize, 120); });
+document.addEventListener('visibilitychange', play);
+reduced.addEventListener('change', () => { still(); play(); });
+
+window.study = { set, ptr, choose, step(c = 1) { for (let i = 0; i < c; i++) step(); draw(); }, pause() { cancelAnimationFrame(raf); raf = 0; }, play,
+  state() {
+    let bad = 0, v = 0; for (let j = 0; j < n; j++) { if (!Number.isFinite(X[j] + Z[j] + VX[j] + VZ[j])) bad++; v = Math.max(v, Math.abs(VZ[j])); }
+    return { clock: +clock.toFixed(2), section: under, want, front: front && +front.p.toFixed(1), bad, still: +ptr.still.toFixed(2), at: [+ptr.u.toFixed(2), +ptr.v.toFixed(2)], speed: +v.toFixed(2), rise: Array.from({ length: R + 1 }, (_, k) => +Math.max(...up.subarray(k * w, k * w + w)).toFixed(2)), depth: Array.from({ length: R + 1 }, (_, k) => +Z[k * w + (w >> 1)].toFixed(2)) };
+  } };
+show();
+document.fonts.ready.then(() => Promise.all([document.fonts.load('80px "Poiret One"'), document.fonts.load('500 18px Jost')])).finally(() => { resize(); play(); });
+</script>
+</body>
+</html>

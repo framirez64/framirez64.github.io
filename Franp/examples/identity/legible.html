@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>Francisco Ramirez: legible desert</title>
+<style>
+@font-face { font-family: Jost; src: url("../../fonts/Archivo,Jost,Poiret_One/Jost/Jost-VariableFont_wght.ttf") format("truetype"); font-weight: 100 900; }
+@font-face { font-family: Reading; src: url("../../src/assets/fonts/Roboto-Mono-regular.woff2") format("woff2"); }
+:root { --ink: #1e1c19; --paper: #efe6d4; --brick: #c9492e; --quiet: #b3a894; --rock: 160px; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; background: var(--ink); color: var(--paper); font-family: Jost, sans-serif; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+canvas.grab { cursor: grab; } canvas.grabbing { cursor: grabbing; }
+
+/* The words live in the bedrock: it never moves, so nothing can pass behind them. */
+.rock { position: fixed; inset: auto 0 0 0; height: var(--rock); padding: 34px 40px 0; display: grid; grid-template-columns: 1fr auto; column-gap: 40px; align-content: start; pointer-events: none; }
+h1, .role { grid-column: 1; }
+h1 { font-size: 27px; line-height: 1.15; font-weight: 500; letter-spacing: -.005em; }
+.role { font-size: 17px; line-height: 1.4; margin-top: 3px; color: var(--quiet); }
+nav { grid-column: 2; grid-row: 1; justify-content: flex-end; display: flex; gap: 28px; pointer-events: auto; align-self: start; margin-top: -9px; }
+nav a { color: var(--paper); font-size: 17px; line-height: 44px; text-decoration: none; background: linear-gradient(var(--brick), var(--brick)) 0 33px / 0 2px no-repeat; }
+nav a:hover, nav a:focus-visible { background-size: 100% 2px; }
+:focus-visible { outline: 2px solid var(--brick); outline-offset: 3px; }
+.hint { grid-column: 2; grid-row: 2; text-align: right; font-size: 15px; line-height: 1.4; color: var(--quiet); transition: opacity .4s; }
+.hint.gone { opacity: 0; }
+
+.controls { position: fixed; top: 20px; right: 20px; width: 264px; display: flex; flex-direction: column; align-items: flex-end; pointer-events: none; }
+.controls > * { pointer-events: auto; }
+button { font: 500 15px/1 Jost, sans-serif; color: var(--ink); background: var(--paper); border: 1px solid var(--ink); border-radius: 0; height: 40px; padding: 0 14px; cursor: pointer; }
+button:hover { background: var(--ink); color: var(--paper); }
+#panel { width: 100%; background: var(--paper); color: var(--ink); border: 1px solid var(--ink); border-top: 0; padding: 14px 16px 16px; max-height: calc(100dvh - 90px); overflow: auto; }
+#toggle[aria-expanded="true"] { width: 100%; text-align: left; }
+#panel label { display: grid; grid-template-columns: 1fr auto; font-size: 15px; line-height: 1.3; margin-bottom: 9px; }
+#panel output { font: 13px/1.5 Reading, monospace; }
+#panel input { grid-column: 1 / -1; appearance: none; -webkit-appearance: none; width: 100%; height: 24px; background: linear-gradient(var(--ink), var(--ink)) center / 100% 1px no-repeat; cursor: pointer; margin: 0; }
+#panel input::-webkit-slider-thumb { -webkit-appearance: none; width: 9px; height: 20px; background: var(--ink); border: 0; border-radius: 0; }
+#panel input::-moz-range-thumb { width: 9px; height: 20px; background: var(--ink); border: 0; border-radius: 0; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.row button { flex: 1 1 auto; font-size: 14px; padding: 0 8px; }
+
+@media (max-width: 700px) {
+  .rock { grid-template-columns: 1fr; padding: 22px 20px 0; }
+  nav { grid-column: 1; grid-row: 3; gap: 0; justify-content: space-between; margin: 8px 0 0; }
+  .hint { grid-column: 1; grid-row: 4; text-align: left; margin-top: 4px; font-size: 14px; }
+  .controls { top: 12px; right: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .hint { transition: none; } }
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="A cross-section of a desert. Wind carries sand against standing slabs and builds dunes in their shelter."></canvas>
+<main class="rock">
+  <h1>Francisco Ramirez</h1>
+  <p class="role">AI engineer · Omaha, NE</p>
+  <nav aria-label="Pages"><a href="#">About</a><a href="#">Expertise</a><a href="#">Skills</a><a href="#">Projects</a></nav>
+  <p class="hint" id="hint">Tap the sky to drop a slab that tall. Drag to move it.</p>
+</main>
+<div class="controls">
+  <button id="toggle" aria-expanded="false" aria-controls="panel">Conditions</button>
+  <div id="panel" hidden></div>
+</div>
+
+<script>
+'use strict'
+/* SIM-START: no DOM in here, so it can be run and measured on its own. Lengths are px, y is up from the bedrock. */
+const DX = 2.5, DT = 1 / 60, RAD = Math.PI / 180, WIND_SHADOW = 15, MAX_SLABS = 5, SPILL = .6, LEE = .75
+const DEFAULTS = { wind: 1, repose: 34, supply: 1, sun: 27, weight: 1, time: 1, seed: 64 }
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v
+function rng(seed) {
+  let a = seed >>> 0
+  return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
+}
+class Desert {
+  constructor(viewW, depth, P) {
+    this.P = P; this.depth = depth; this.viewW = viewW
+    this.n = Math.ceil((viewW + Math.max(viewW * .7, depth * 22)) / DX) // the world runs on past the right edge and wraps
+    this.rand = rng(P.seed); this.supply = P.supply
+    this.alloc()
+    const waves = Array.from({ length: 9 }, (_, k) => [k + 3, this.rand() * 6.28, this.rand()])
+    let sum = 0
+    for (let i = 0; i < this.n; i++) {
+      let v = 1; for (const [k, ph, a] of waves) v += .09 * a * Math.sin(6.2832 * k * i / this.n + ph)
+      this.h[i] = v; sum += v
+    }
+    const s = depth * P.supply * this.n / sum
+    for (let i = 0; i < this.n; i++) this.h[i] *= s
+    this.boost = 1; this.passes = 60; this.slabs = []; this.parcels = []; this.beds = []; this.t = 0; this.bedClock = 0
+    this.total0 = this.total()
+  }
+  alloc() {
+    const n = this.n
+    this.h = new Float64Array(n); this.sm = new Float64Array(n); this.line = new Float64Array(n); this.occ = new Float64Array(n)
+    this.dep = new Float64Array(n); this.ero = new Float64Array(n); this.pass = new Float64Array(n); this.still = new Float64Array(n); this.lit = new Uint8Array(n)
+    this.flux = new Float64Array(n)
+  }
+  total() { let s = 0; for (const v of this.h) s += v * DX; for (const p of this.parcels) s += p.m; return s }
+  mean() { return this.total() / (this.n * DX) }
+  cells(s) { return [clamp(Math.round((s.x - s.w / 2) / DX), 0, this.n - 1), clamp(Math.round((s.x + s.w / 2) / DX) - 1, 0, this.n - 1)] }
+  ground(x, w) { // sand level just outside a footprint
+    const a = Math.round((x - w / 2) / DX), b = Math.round((x + w / 2) / DX), n = this.n; let s = 0
+    for (let k = 2; k < 10; k++) s += this.h[((a - k) % n + n) % n] + this.h[(b + k) % n]
+    return s / 16
+  }
+  free(x, w, self) { // nearest place where slabs do not overlap
+    const lo = w / 2 + 4, hi = this.viewW - w / 2 - 4
+    const others = this.slabs.filter(s => s !== self && !s.sinking)
+    const ok = v => v >= lo - .01 && v <= hi + .01 && others.every(s => Math.abs(s.x - v) >= (s.w + w) / 2 + 5 * DX - .01)
+    const spots = [clamp(x, lo, hi)]
+    for (const s of others) { const d = (s.w + w) / 2 + 5 * DX; spots.push(s.x - d, s.x + d) }
+    const good = spots.filter(ok).sort((a, b) => Math.abs(a - x) - Math.abs(b - x))
+    return good.length ? good[0] : null
+  }
+  plant(x, tall, w, from) {
+    x = this.free(x, w, null); if (x === null) return null
+    const s = { x, w, tall, y: from === undefined ? this.ground(x, w) : from, v: 0, held: false, down: from === undefined, sinking: false, dir: 0, tx: x, ty: 0 }
+    this.slabs.push(s)
+    const up = this.slabs.filter(q => !q.sinking)
+    if (up.length > MAX_SLABS) { up[0].sinking = true; up[0].held = false }
+    return s
+  }
+  setSupply(v) { // the only thing that changes how much sand exists
+    const k = v / this.supply; this.supply = v
+    for (let i = 0; i < this.n; i++) this.h[i] *= k
+    for (const p of this.parcels) p.m *= k
+    this.beds = []; this.total0 = this.total()
+  }
+  resize(viewW, depth, slabScale) {
+    const old = this.h, on = this.n, oldW = this.viewW
+    this.viewW = viewW; this.n = Math.ceil((viewW + Math.max(viewW * .7, depth * 22)) / DX); this.parcels = []; this.beds = []
+    this.alloc(); let sum = 0
+    for (let i = 0; i < this.n; i++) { const f = i / this.n * on, a = Math.floor(f) % on; this.h[i] = old[a] + (old[(a + 1) % on] - old[a]) * (f % 1); sum += this.h[i] }
+    const k = depth * this.supply * this.n / Math.max(sum, 1e-6); this.depth = depth
+    for (let i = 0; i < this.n; i++) this.h[i] *= k
+    const keep = this.slabs; this.slabs = []
+    for (const s of keep) {
+      if (s.sinking) continue
+      s.tall *= slabScale; s.w = Math.min(s.w * slabScale, viewW * .3)
+      const x = this.free(s.x / oldW * viewW, s.w, s); if (x === null) continue
+      s.x = s.tx = x; s.held = false; this.slabs.push(s)
+    }
+    this.total0 = this.total()
+  }
+  push(i, sand, dir) { // shove sand out of a footprint to the nearest open columns
+    const n = this.n; let l = i, r = i
+    while (this.occ[l] < Infinity) l = (l - 1 + n) % n
+    while (this.occ[r] < Infinity) r = (r + 1) % n
+    const gap = this.h[l] - this.h[r], right = gap > 60 ? 1 : gap < -60 ? 0 : dir > 0 ? .85 : dir < 0 ? .15 : .5
+    for (let k = 0; k < 4; k++) {
+      const a = (l - k + n) % n, b = (r + k) % n
+      if (this.occ[a] < Infinity) this.h[l] += sand * (1 - right) / 4; else this.h[a] += sand * (1 - right) / 4
+      if (this.occ[b] < Infinity) this.h[r] += sand * right / 4; else this.h[b] += sand * right / 4
+    }
+  }
+  moveSlabs() {
+    const G = 1500
+    for (const s of this.slabs) {
+      const g = this.ground(s.x, s.w)
+      if (s.sinking) { s.y -= 70 * DT; s.dir = 0; continue }
+      if (s.held) { // follows the hand with inertia: heavy things lag
+        const k = 9 / Math.sqrt(this.P.weight), nx = this.free(s.x + clamp((s.tx - s.x) * k * DT, -14, 14), s.w, s), was = s.x
+        if (nx !== null) s.x = nx
+        if (Math.abs(s.tx - s.x) > s.w * .5 && Math.abs(s.x - was) < .05) { const j = this.free(s.tx, s.w, s); if (j !== null && Math.abs(j - s.tx) < s.w) s.x = j }
+        s.dir = Math.abs(s.x - was) > .02 ? Math.sign(s.x - was) : 0
+        s.y = Math.max(0, s.y + clamp((s.ty - s.y) * k * DT, -14, 14)); s.v = 0; s.down = s.y < g
+        continue
+      }
+      s.dir = 0
+      const sunk = Math.max(0, g - s.y), bearing = sunk * 95 / this.P.weight // sand pushes back harder the deeper it is
+      if (s.down && s.v === 0 && bearing >= G) continue
+      s.v -= G * DT
+      if (sunk > 0) {
+        if (!s.down) { s.down = true; s.hit = -s.v; s.hitT = this.t }
+        s.v = Math.min(0, s.v + (bearing + -s.v * 14 / Math.sqrt(this.P.weight)) * DT)
+      }
+      s.y += s.v * DT
+      if (s.y <= 0) { s.y = 0; s.v = 0; s.down = true }
+    }
+    this.slabs = this.slabs.filter(s => !(s.sinking && s.y + s.tall < this.ground(s.x, s.w) - 2))
+    this.occ.fill(Infinity)
+    for (const s of this.slabs) { const [a, b] = this.cells(s); for (let i = a; i <= b; i++) this.occ[i] = Math.min(this.occ[i], Math.max(0, s.y)) }
+    for (const s of this.slabs) {
+      const [a, b] = this.cells(s); let moved = 0
+      for (let i = a; i <= b; i++) {
+        const over = this.h[i] - this.occ[i]; if (over <= 0) continue
+        this.h[i] -= over
+        const thrown = s.v < -120 ? over * .45 : 0; moved += thrown * DX
+        this.push(i, over - thrown, s.dir || (i - (a + b) / 2) / (b - a + 1) * 1.01)
+      }
+      if (moved > 0) { // the rest leaves as ballistic clods that carry their share of the sand
+        const c = clamp(Math.ceil(moved / 9), 4, 40)
+        for (let k = 0; k < c; k++) {
+          const side = k % 2 ? 1 : -1, sp = Math.min(-s.v, 1000) * (.12 + .3 * this.rand()), an = (35 + 40 * this.rand()) * RAD
+          this.parcels.push({ x: s.x + side * (s.w / 2 + DX * 1.5), y: Math.max(s.y, 0) + this.ground(s.x, s.w) * .5 + 4, vx: side * sp * Math.cos(an), vy: sp * Math.sin(an), m: moved / c })
+        }
+      }
+    }
+    const n = this.n, live = []
+    for (const p of this.parcels) {
+      p.vy -= 700 * DT; p.x += p.vx * DT; p.y += p.vy * DT
+      let i = ((Math.floor(p.x / DX) % n) + n) % n
+      if (p.vy < 0 && p.y <= this.h[i] || this.occ[i] < Infinity) { while (this.occ[i] < Infinity) i = (i - Math.sign(p.vx || 1) + n) % n; for (let k = -4; k <= 4; k++) { const c = (i + k + n) % n; this.h[this.occ[c] < Infinity ? i : c] += p.m / DX / 9 } } else live.push(p)
+    }
+    this.parcels = live
+  }
+  blow() {
+    const { h, sm, line, occ, dep, ero, pass, still, flux, n } = this, w = this.P.wind, dt = DT, mean = Math.max(this.mean(), 1)
+    const drop = Math.tan(WIND_SHADOW * RAD) * DX
+    line.set(h)
+    for (const s of this.slabs) if (s.down) { const [a, b] = this.cells(s); for (let i = a; i <= b; i++) line[i] = Math.max(line[i], s.y + s.tall) }
+    let L = 0; for (let p = 0; p < 2; p++) for (let i = 0; i < n; i++) { L = Math.max(line[i], L - drop); line[i] = L }
+    for (let i = 0; i < n; i++) sm[i] = (h[(i - 2 + n) % n] + h[(i - 1 + n) % n] + h[i] + h[(i + 1) % n] + h[(i + 2) % n]) / 5
+    still.fill(1); pass.fill(1)
+    const spill = this.spill || (this.spill = new Float64Array(n)); if (spill.length !== n) { this.spill = new Float64Array(n); return this.blow() }
+    spill.fill(0)
+    for (const s of this.slabs) {
+      if (!s.down) continue
+      const [a, b] = this.cells(s), up = s.y + s.tall - this.ground(s.x, s.w); if (up <= 2) continue
+      const calm = Math.round(up * .28 / DX), len = Math.round(up * 2.2 / DX)
+      for (let k = 1; k <= calm; k++) { const i = (a - k + n) % n; still[i] = Math.min(still[i], .12 + .88 * k / calm) } // wind stalls in front of a wall
+      pass[a] = Math.min(pass[a], 1 - .4 * clamp(up / 40, 0, 1)) // half the stream is stopped, half goes round
+      for (let k = 1; k <= len; k++) { const i = (b + k) % n; if (occ[i] < Infinity) break; spill[i] = Math.max(spill[i], SPILL * clamp((h[i] - mean) / (up * .5), 0, 1.5)) } // piled sand runs out round the ends of the slab
+    }
+    const e0 = 6.5 * w * w * this.boost, open = 1 / (30 + 45 * w)
+    for (let i = 0; i < n; i++) {
+      const dark = h[i] < line[i] - 1.5; this.lit[i] = dark ? 0 : 1
+      if (occ[i] < Infinity) { ero[i] = 0; dep[i] = 0; continue }
+      const deep = line[i] - h[i]
+      dep[i] = 1 - Math.exp(-DX * (dark ? 1 / (24 + .1 * deep) : open))
+      const rise = (sm[i] - sm[(i - 7 + n) % n]) / (7 * DX)
+      const bare = clamp(1 + 2.6 * rise + .55 * (h[i] - mean) / mean, 0, 3)
+      ero[i] = Math.min((dark ? e0 * spill[i] : e0 * bare * still[i]) * DX, h[i] * DX / dt * .2)
+    }
+    // steady stream over a wrapping world: solve for the inflow that equals the outflow
+    // sand that goes round a slab (part of the stream, and what spills off the pile) stays aloft until it is clear of the shelter
+    let q = 0, k = 1, start = 0
+    while (start < n && !(this.lit[start] && occ[start] === Infinity)) start++
+    if (start === n) return
+    let r = 0, kr = 0 // r: aloft beside a slab; kr: how much of the unknown inflow is in it
+    for (let c = 0; c < n; c++) {
+      const i = (start + c) % n
+      if (this.lit[i] && occ[i] === Infinity) { q += r; k += kr; r = 0; kr = 0 }
+      if (pass[i] < 1) { const a = q * pass[i], b = k * pass[i]; q = a * LEE; k = b * LEE; r += a - q; kr += b - k }
+      if (!this.lit[i] && spill[i] > 0) { r += ero[i]; q *= 1 - dep[i] } else q = q * (1 - dep[i]) + ero[i]; k *= 1 - dep[i] }
+    q = (q + r) / (1 - k - kr); r = 0
+    for (let c = 0; c < n; c++) {
+      const i = (start + c) % n
+      if (this.lit[i] && occ[i] === Infinity) { q += r; r = 0 }
+      if (pass[i] < 1) {
+        const stop = q * (1 - pass[i]); q -= stop
+        for (let j = 1; j <= 8; j++) { const c = (i - j + n) % n; h[occ[c] < Infinity ? (i - 1 + n) % n : c] += stop / 8 / DX * dt }
+        r += q * (1 - LEE); q *= LEE
+      }
+      const fall = q * dep[i]; if (!this.lit[i] && spill[i] > 0) { r += ero[i]; q -= fall } else q += ero[i] - fall; flux[i] = q
+      h[i] += (fall - ero[i]) / DX * dt
+    }
+  }
+  slide() { // anything steeper than the angle of repose gives way until it is not
+    const { h, occ, n } = this, max = Math.tan(this.P.repose * RAD) * DX; let worst = 0
+    const go = (i, j) => {
+      const d = h[i] - h[j]
+      if (d > max) { if (occ[j] > h[j] + .01 && occ[i] > h[i] - .01) { const m = Math.min((d - max) / 2, h[i]); if (m > worst) worst = m; h[i] -= m; h[j] += m } }
+      else if (d < -max && occ[i] > h[i] + .01 && occ[j] > h[j] - .01) { const m = Math.min((-d - max) / 2, h[j]); if (m > worst) worst = m; h[j] -= m; h[i] += m }
+    }
+    for (let p = 0; p < this.passes; p++) { worst = 0; for (let i = 0; i < n; i++) go(i, (i + 1) % n); for (let i = n - 1; i >= 0; i--) go(i, (i + 1) % n); if (worst < max * .004) break }
+  }
+  overtop() { // sand banked higher than a slab runs over it
+    const { h, n } = this
+    for (const s of this.slabs) {
+      if (!s.down) continue
+      const [a, b] = this.cells(s); let l = (a - 1 + n) % n, r = (b + 1) % n; const top = s.y + s.tall
+      if (this.occ[l] < Infinity || this.occ[r] < Infinity) continue
+      if (h[l] < h[r]) [l, r] = [r, l]
+      const over = Math.min(h[l] - top, (h[l] - h[r]) / 2); if (over > 0) { h[l] -= over; h[r] += over }
+    }
+  }
+  warm(steps, boost) { this.boost = boost; this.passes = 8; for (let i = 0; i < steps; i++) this.step(); this.boost = 1; this.passes = 200; for (let i = 0; i < 20; i++) this.step(); this.passes = 60 }
+  step() {
+    this.moveSlabs(); if (this.P.wind > 0) this.blow(); this.slide(); this.overtop()
+    this.t += DT; this.bedClock += DT
+    if (this.bedClock > 5) { this.bedClock = 0; this.beds.push(Float64Array.from(this.h)); if (this.beds.length > 16) this.beds.shift() }
+    if (this.beds.length && (this.tick = (this.tick || 0) + 1) % 6 === 0) for (const b of this.beds) for (let i = 0; i < this.n; i++) if (this.h[i] < b[i]) b[i] = this.h[i] // eroded beds are gone for good
+  }
+  faces() { // every straight slip face in view, measured by least squares through its middle
+    const out = [], { h, occ } = this, end = Math.floor(this.viewW / DX) - 1, cut = Math.tan(this.P.repose * RAD) * DX * .93
+    for (let i = 0; i < end; i++) {
+      let j = i; while (j < end && occ[j] === Infinity && occ[j + 1] === Infinity && h[j] - h[j + 1] > cut) j++
+      if (j - i >= 7) {
+        const a = i + 1, b = j - 1, m = b - a + 1; let sx = 0, sy = 0, sxx = 0, sxy = 0
+        for (let q = a; q <= b; q++) { const x = q * DX; sx += x; sy += h[q]; sxx += x * x; sxy += x * h[q] }
+        out.push({ a: i, b: j, tall: h[i] - h[j], angle: -Math.atan((m * sxy - sx * sy) / (m * sxx - sx * sx)) / RAD })
+      }
+      i = Math.max(i, j)
+    }
+    return out
+  }
+}
+/* SIM-END */
+
+const $ = id => document.getElementById(id), cv = $('c'), ctx = cv.getContext('2d')
+const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+const P = { ...DEFAULTS }
+const INK = [30, 28, 25], PAPER = [239, 230, 212]
+const tone = t => `rgb(${INK.map((v, i) => Math.round(v + (PAPER[i] - v) * t)).join()})`
+const T = { sun: tone(1), sky: tone(.86), plain: tone(.73), sand: tone(.58), bed: tone(.47), dark: tone(.27), rock: tone(0), slab: tone(.1), side: tone(.4), cut: tone(.04) }
+const FIRST = .65, TALL = .6
+const M = .25 // one pixel is 0.25 m
+let W, H, rock, base, depth, horizon, sim, hover = null, held = null, track = null, reading = null, readT = 0, grains = [], gr = rng(9)
+const Y = y => base - y
+
+function measure() {
+  W = innerWidth; H = innerHeight
+  rock = W <= 700 ? 196 : clamp(H * .2, 136, 190)
+  document.documentElement.style.setProperty('--rock', rock + 'px')
+  const d = Math.min(devicePixelRatio || 1, 2); cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0)
+  base = Math.round(H - rock); depth = clamp(base * .1, 26, 84); horizon = base - depth * 2.05
+  
+}
+function sunDisc() { // hangs on the ray that grazes the first slab's top, so sun, edge and shadow line up
+  const a = P.sun * RAD, x = W * FIRST, y = base - base * TALL, r = clamp(Math.min(W, H) * .045, 15, 38), d = Math.min(x - r - 24, (y - r - 24) / Math.sin(a), W * .5)
+  return [x - d * Math.cos(a), y - d * Math.sin(a), r]
+}
+const firstSlab = () => [W * FIRST, base * TALL, Math.min(base * .16, W * .19)]
+function build() {
+  sim = new Desert(W, depth, P); track = null; reading = null; grains = []
+  sim.warm(1500, 2.4)
+  sim.beds = []; sim.plant(...firstSlab())
+  sim.warm(900, 1.7)
+}
+
+/* ---------- drawing ---------- */
+function shape(pts, fill) { ctx.fillStyle = fill; ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.fill() }
+function seg(x1, y1, x2, y2, col, w = 1, dash) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.setLineDash(dash || []); ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]) }
+let taken = []
+function label(text, x, y, align = 'left', must) {
+  ctx.font = '12px Reading, monospace'; const w = ctx.measureText(text).width
+  let l = align === 'left' ? x : align === 'right' ? x - w : x - w / 2; l = clamp(l, 8, W - w - 8)
+  const box = [l - 5, y - 13, l + w + 5, y + 6]
+  if (box[1] < 4 || !must && taken.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) return false
+  taken.push(box); ctx.fillStyle = T.rock; ctx.fillText(text, l, y); return true
+}
+const surf = x => { const f = clamp(x / DX - .5, 0, sim.n - 1.001), i = Math.floor(f); return sim.h[i] + (sim.h[i + 1] - sim.h[i]) * (f - i) }
+function rayEnd(x, y, slope) { // where a straight line falling at `slope` meets sand
+  while (x < W + 4 && y > surf(x) && !sim.slabs.some(s => Math.abs(x - s.x) <= s.w / 2 && y < s.y + s.tall)) { x += DX; y -= slope * DX }
+  return [x, y]
+}
+function draw() {
+  const { h, slabs } = sim, m = Math.min(sim.n, Math.ceil(W / DX) + 2), X = i => (i + .5) * DX, sunT = Math.tan(P.sun * RAD)
+  taken = [[W - 150, 0, W, 66]]
+  if (!$('panel').hidden) taken.push([W - 292, 0, W, 520])
+  for (const s of slabs) taken.push([s.x - s.w / 2, Y(s.y + s.tall), s.x + s.w / 2, base])
+  ctx.fillStyle = T.sky; ctx.fillRect(0, 0, W, H)
+  const [sx, sy, sr] = sunDisc()
+  ctx.fillStyle = T.sun; ctx.beginPath(); ctx.arc(sx, sy, sr, 0, 7); ctx.fill()
+  ctx.fillStyle = T.plain; ctx.fillRect(0, horizon, W, H)
+
+  // sun shadow: everything below the last ray to clear a crest or a slab
+  const sh = draw.sh && draw.sh.length === m ? draw.sh : draw.sh = new Float64Array(m)
+  for (let i = 0; i < m; i++) sh[i] = h[i]
+  const flying = []
+  for (const s of slabs) {
+    if (s.y > sim.ground(s.x, s.w) + 1) { flying.push(s); continue }
+    const [a, b] = sim.cells(s); for (let i = a; i <= Math.min(b, m - 1); i++) sh[i] = Math.max(sh[i], s.y + s.tall)
+  }
+  let L = 0; for (let i = 0; i < m; i++) { L = Math.max(sh[i], L - sunT * DX); sh[i] = L }
+  ctx.fillStyle = 'rgba(30,28,25,.2)'; ctx.beginPath(); ctx.moveTo(0, base)
+  for (let i = 0; i < m; i++) ctx.lineTo(X(i), Y(sh[i]))
+  ctx.lineTo(W + 9, base); ctx.closePath()
+  for (const s of flying) { const r = s.x + s.w / 2, l = s.x - s.w / 2, far = W + 60; ctx.moveTo(l, Y(s.y)); ctx.lineTo(l, Y(s.y + s.tall)); ctx.lineTo(r, Y(s.y + s.tall)); ctx.lineTo(far, Y(s.y + s.tall - (far - r) * sunT)); ctx.lineTo(far, Y(s.y - (far - l) * sunT)); ctx.closePath() }
+  ctx.fill()
+
+  for (const s of slabs) { // front face, and the one thin side the sun reaches
+    const l = Math.round(s.x - s.w / 2), t = Math.round(Y(s.y + s.tall)), e = Math.max(3, Math.round(s.w * .13)), w = Math.round(s.w)
+    ctx.fillStyle = T.slab; ctx.fillRect(l, t, w, Math.round(s.tall))
+    shape([[l, t], [l + e, t + e * .8], [l + e, t + s.tall], [l, t + s.tall]], T.side)
+  }
+
+  shape([[0, H], [0, Y(h[0])], ...Array.from({ length: m }, (_, i) => [X(i), Y(h[i])]), [W + 9, H]], T.sand)
+  // bedding: surfaces the wind has since buried
+  ctx.strokeStyle = T.bed; ctx.lineWidth = 1; ctx.beginPath()
+  for (const b of sim.beds) { let on = false; for (let i = 0; i < m; i++) { const v = Math.min(b[i], h[i]); if (h[i] - v > 2.5 && v > 1.5 && sim.occ[i] === Infinity) { on ? ctx.lineTo(X(i), Y(v)) : ctx.moveTo(X(i), Y(v)); on = true } else on = false } }
+  ctx.stroke()
+  // sand turned away from the sun, as flat facets
+  for (let i = 0; i < m; i++) {
+    if (sh[i] - h[i] < .8 || sim.occ[i] < Infinity) continue
+    let j = i, low = Infinity; while (j < m && sh[j] - h[j] >= .3 && sim.occ[j] === Infinity) { low = Math.min(low, h[j]); j++ }
+    if (j - i > 3) {
+      const foot = Math.max(0, low - 5), pts = [], back = sim.occ[Math.max(0, i - 1)] < Infinity ? 0 : (h[i] - foot) * .42
+      for (let k = i; k < j; k++) pts.push([X(k), Y(h[k])])
+      if (sim.occ[Math.max(0, i - 1)] < Infinity) pts.unshift([X(i) - DX, Y(h[i])])
+      const lastX = X(j - 1), lastY = h[j - 1]
+      pts.push([lastX - (lastY - foot) * .9, Y(foot)], [X(i) - back - (back ? 0 : DX), Y(foot)])
+      shape(pts, T.dark)
+    }
+    i = j
+  }
+  // buried part of each slab, seen in the cut
+  for (const s of slabs) { const [a, b] = sim.cells(s), l = Math.round(s.x - s.w / 2), g = Math.max(h[Math.max(0, a - 1)], h[Math.min(b + 1, sim.n - 1)]); if (s.y < g) { ctx.fillStyle = T.cut; const top = Math.min(g, s.y + s.tall); ctx.fillRect(l, Y(top), Math.round(s.w), top - s.y); const e = Math.max(3, Math.round(s.w * .13)), lh = h[Math.max(0, a - 1)]; if (lh < top) { ctx.fillStyle = T.side; ctx.fillRect(l, Y(top), e, top - Math.max(lh, s.y)) } } }
+
+  ctx.fillStyle = T.rock
+  for (const p of sim.parcels) ctx.fillRect(p.x - 1, Y(p.y) - 1, 2, 2)
+  ctx.globalAlpha = .55; for (const g of grains) ctx.fillRect(g.x, Y(g.y), clamp(g.vx * .018, 1, 7), 1); ctx.globalAlpha = 1
+  ctx.fillRect(0, base, W, H)
+  annotate()
+}
+function annotate() {
+  const { slabs } = sim, wt = Math.tan(WIND_SHADOW * RAD), ink = T.rock
+  let f = null, bs = 0
+  for (const q of sim.faces()) { const c = (q.a + q.b) / 2 * DX, near = track !== null && Math.abs(c - track) < 40, v = q.tall * (near ? 2.5 : 1); if (c > 40 && c < W - 60 && v > bs) { f = q; f.near = near; bs = v } }
+  track = f ? (f.a + f.b) / 2 * DX : null
+  if (f && (!f.near || reading === null || Math.abs(sim.t - readT) > .25)) { readT = sim.t; reading = f.angle } // the figure refreshes four times a second so it can be read
+  const up = slabs.filter(s => s.down && !s.sinking).map(s => ({ s, top: s.y + s.tall, tall: s.y + s.tall - sim.ground(s.x, s.w) })).filter(q => q.tall > 14).sort((a, b) => b.tall - a.tall)
+  for (const { s, top, tall } of up) label(`${Math.round(tall * M)} m above sand`, s.x, Y(top) - 9, 'center')
+  if (f) {
+    const x1 = (f.a + .5) * DX, y1 = Y(sim.h[f.a]), x2 = (f.b + .5) * DX, y2 = Y(sim.h[f.b])
+    seg(x1, y1, x2, y2, '#c9492e', 2.5); seg(x2 - Math.min(46, x2 - x1), y2, x2 + 10, y2, '#c9492e', 1)
+    const r = Math.min(30, (x2 - x1) * .7); ctx.strokeStyle = '#c9492e'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x2, y2, r, Math.PI, Math.PI + f.angle * RAD); ctx.stroke()
+    const text = `slope ${reading.toFixed(1)}° of ${P.repose}°`, cx = (x1 + x2) / 2, cy = (y1 + y2) / 2
+    if (label(text, cx + 16, cy - 22)) seg(cx + 2, cy - 3, cx + 14, cy - 17, ink)
+    else label(text, x1 + 8, y1 - 24, 'right') || label(text, x1, y1 - 46, 'center')
+  }
+  up.forEach(({ s, top }, k) => {
+    const x = s.x + s.w / 2, [ex, ey] = rayEnd(x + DX, top, wt); if (ex - x < 30) return
+    seg(x, Y(top), Math.min(ex, W), Y(top - (Math.min(ex, W) - x) * wt), ink, 1, [2, 5])
+    if (ex < W) seg(ex, Y(ey) - 7, ex, Y(ey) + 1, ink)
+    if (k > 1) return
+    const text = ex < W ? `wind shadow ${WIND_SHADOW}°, ${Math.round((ex - x) * M)} m` : `wind shadow ${WIND_SHADOW}°`
+    ctx.font = '12px Reading, monospace'; const w = ctx.measureText(text).width, room = Math.min(ex, W) - x
+    const at = x + Math.max(14, room * .5 - w / 2)
+    if (at + w < W - 8) label(text, at + (k ? -8 : 8), Y(top - (at - x) * wt) + (k ? 16 + w * wt : -9))
+  })
+  const [sx, sy, sr] = sunDisc()
+  label(`sun ${P.sun}°`, sx, sy + sr + 19, 'center')
+  const bar = 25 / M, bx = W <= 700 ? 20 : 40; ctx.fillStyle = '#b3a894'; ctx.fillRect(bx, base + 8, bar, 1); ctx.fillRect(bx, base + 5, 1, 7); ctx.fillRect(bx + bar - 1, base + 5, 1, 7)
+  ctx.font = '11px Reading, monospace'; ctx.fillText('25 m', bx + bar + 8, base + 12)
+  if (hover && !held) { // what would land here, and what it would shelter
+    const { x, w, tall } = hover, g = sim.ground(x, w), t = g + tall
+    ctx.strokeStyle = ink; ctx.lineWidth = 1; ctx.setLineDash([2, 5]); ctx.strokeRect(Math.round(x - w / 2) + .5, Math.round(Y(t)) + .5, Math.round(w), Math.round(tall)); ctx.setLineDash([])
+    const [ex, ey] = rayEnd(x + w / 2 + DX, t, wt); seg(x + w / 2, Y(t), ex, Y(ey), ink, 1, [2, 5])
+  }
+}
+/* Grains only make the stream visible; the sand itself is moved by Desert.blow(). They leave where it is eroding. */
+function blowGrains(dt) {
+  const want = Math.round(clamp(W / 9, 40, 150) * Math.min(P.wind, 1.6))
+  for (let k = 0; k < 6 && grains.length < want; k++) {
+    const i = Math.floor(gr() * W / DX); if (!sim.lit[i] || sim.occ[i] < Infinity || gr() * 3 * 6.5 * DX * P.wind * P.wind > sim.ero[i]) continue
+    grains.push({ x: i * DX, y: sim.h[i] + 1, vx: 20 + 50 * gr(), vy: 40 + 75 * gr() })
+  }
+  grains = grains.filter(g => {
+    g.vx += (240 * P.wind - g.vx) * 1.6 * dt; g.vy -= 170 * dt; g.x += g.vx * dt; g.y += g.vy * dt
+    const i = Math.floor(g.x / DX); return g.x < W && i < sim.n && g.y > sim.h[i] && !(sim.occ[i] < Infinity)
+  })
+}
+
+/* ---------- running ---------- */
+let last = 0, acc = 0, idle = 0
+function frame(now) {
+  if (reduced.matches) return
+  const dt = Math.min((now - last) / 1000, .05); last = now; acc += dt * P.time
+  let k = 0; while (acc >= DT && k++ < 12) { sim.step(); acc -= DT } if (acc > DT) acc = 0
+  blowGrains(dt); draw(); requestAnimationFrame(frame)
+}
+const start = () => { last = performance.now(); requestAnimationFrame(frame) }
+function settle(n = 900) { if (!reduced.matches) return; grains = []; for (let i = 0; i < n; i++) sim.step(); draw() } // reduced motion: jump to the outcome
+reduced.addEventListener('change', () => reduced.matches ? setTimeout(settle, 50) : start())
+
+/* ---------- hands ---------- */
+const interacted = () => $('hint').classList.add('gone')
+const slabAt = (x, y) => sim.slabs.find(s => !s.sinking && Math.abs(x - s.x) < Math.max(s.w / 2, 16) && y > Y(s.y + s.tall) - 10 && y < Y(Math.max(s.y, 0)))
+function plan(x, y) {
+  if (y > base) return null
+  const tall0 = clamp(Y(y) - surf(clamp(x, 0, W)), 46, base * .74), w = clamp(tall0 * .17, 12, Math.min(64, W * .16)), fx = sim.free(x, w, null)
+  return fx === null ? null : { x: fx, w, tall: tall0 }
+}
+function plant(p) {
+  if (!p) return
+  const sunk = Math.min(sim.ground(p.x, p.w), 1500 * P.weight / 95) // allow for how far it will sink, so the top ends near the pointer
+  sim.plant(p.x, p.tall + sunk, p.w, base + 20); hover = null; interacted(); settle()
+}
+let grabX = 0, grabY = 0
+cv.addEventListener('pointerdown', e => {
+  if (e.button) return
+  const s = slabAt(e.clientX, e.clientY)
+  if (!s) return plant(plan(e.clientX, e.clientY))
+  held = s; s.held = true; s.tx = s.x; s.ty = s.y; grabX = s.x - e.clientX; grabY = s.y + e.clientY; hover = null
+  cv.setPointerCapture(e.pointerId); cv.className = 'grabbing'; interacted()
+})
+cv.addEventListener('pointermove', e => {
+  if (held) { held.tx = e.clientX + grabX; held.ty = Math.max(0, grabY - e.clientY); if (reduced.matches) { for (let i = 0; i < 4; i++) sim.step(); draw() } return }
+  const s = slabAt(e.clientX, e.clientY); cv.className = s ? 'grab' : ''
+  hover = e.pointerType === 'mouse' && !s ? plan(e.clientX, e.clientY) : null
+  if (reduced.matches) draw()
+})
+const drop = () => { if (held) { if (reduced.matches) for (let i = 0; i < 60; i++) sim.step(); held.held = false; held = null; cv.className = ''; settle() } }
+cv.addEventListener('pointerup', drop); cv.addEventListener('pointercancel', drop); cv.addEventListener('pointerleave', () => { hover = null; if (reduced.matches) draw() })
+document.querySelectorAll('nav a').forEach(a => a.addEventListener('click', e => e.preventDefault()))
+
+/* ---------- conditions ---------- */
+const SLIDERS = [
+  ['wind', 'Wind', 0, 2, .05, v => v ? v.toFixed(2) + '×' : 'still'], ['repose', 'Angle of repose', 20, 45, 1, v => v + '°'],
+  ['supply', 'Sand supply', .3, 2, .05, v => v.toFixed(2) + '×'], ['sun', 'Sun height', 8, 65, 1, v => v + '°'],
+  ['weight', 'Slab weight', .2, 4, .1, v => v.toFixed(1) + '×'], ['time', 'Time', .25, 6, .25, v => v.toFixed(2) + '×'],
+]
+const inputs = {}
+for (const [key, name, lo, hi, st, fmt] of SLIDERS) {
+  const l = document.createElement('label'), o = document.createElement('output'), i = document.createElement('input')
+  Object.assign(i, { type: 'range', min: lo, max: hi, step: st }); i.value = P[key]; o.textContent = fmt(P[key]); l.append(name, o, i); $('panel').append(l)
+  inputs[key] = v => { i.value = v; o.textContent = fmt(v) }
+  i.addEventListener('input', () => { P[key] = +i.value; o.textContent = fmt(P[key]); if (key === 'supply') sim.setSupply(P.supply); settle(key === 'sun' ? 0 : 240) })
+}
+const row = document.createElement('div'); row.className = 'row'; $('panel').append(row)
+const button = (text, fn) => { const b = document.createElement('button'); b.textContent = text; b.addEventListener('click', () => fn(b)); row.append(b) }
+let turn = 0
+button('Plant a slab', () => { const f = [.72, .16, .88, .55, .3][turn++ % 5]; plant(plan(W * f, base - depth - base * (.2 + .08 * (turn % 3)))) })
+button('Reset', () => { Object.assign(P, DEFAULTS); for (const k in inputs) inputs[k](P[k]); turn = 0; build(); draw() })
+button('Copy settings', async b => { try { await navigator.clipboard.writeText(JSON.stringify(P)); b.textContent = 'Copied' } catch { b.textContent = 'Copy blocked' } setTimeout(() => b.textContent = 'Copy settings', 1400) })
+$('toggle').addEventListener('click', () => { const p = $('panel'); p.hidden = !p.hidden; $('toggle').setAttribute('aria-expanded', String(!p.hidden)); if (reduced.matches) draw() })
+
+let resizing
+addEventListener('resize', () => { clearTimeout(resizing); resizing = setTimeout(() => {
+  const oldBase = base, oldW = W; measure()
+  if (oldW !== W || Math.abs(oldBase - base) > 1) { held = null; hover = null; grains = []; track = null; reading = null; sim.resize(W, depth, base / oldBase); if (reduced.matches) settle(300) }
+  draw()
+}, 60) })
+
+measure(); build(); draw()
+document.fonts.load('12px Reading').then(() => draw())
+if (!reduced.matches) start()
+window.study = {
+  step(n = 1) { for (let i = 0; i < n; i++) sim.step(); for (let i = 0; i < 60; i++) blowGrains(DT); draw() },
+  plant: (x, y) => plant(plan(x, y)), settings: P,
+  state: () => ({ t: sim.t, total: sim.total(), start: sim.total0, drift: sim.total() / sim.total0 - 1, faces: sim.faces().map(f => ({ x: Math.round(f.a * DX), tall: +f.tall.toFixed(1), angle: +f.angle.toFixed(2) })), slabs: sim.slabs.map(s => ({ x: s.x, y: s.y, tall: s.tall, w: s.w, sinking: s.sinking })), min: Math.min(...sim.h), max: Math.max(...sim.h) }),
+}
+</script>
+</body>
+</html>

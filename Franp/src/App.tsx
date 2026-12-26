@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Routes, Route, Link, useLocation } from 'react-router-dom'
-import RelationshipField from './components/RelationshipField/RelationshipField'
+import Landing from './Prototype 2 for something else/Landing'
 import About from './components/About'
 import Projects from './components/Projects'
 import Resume from './components/Resume'
@@ -28,7 +28,7 @@ const HOME_TONE: Tone = 'brick'
 function App() {
   const [menuOpen, setMenuOpen] = useState(false)
   const { pathname } = useLocation()
-  // The field has its own header and nav, so "/" drops the site chrome.
+  // The landing page has its own name and links, so "/" drops the site chrome.
   const isHome = pathname === '/'
 
   return (
@@ -62,7 +62,7 @@ function App() {
 
       <main>
         <Routes>
-          <Route path="/" element={<RelationshipField />} />
+          <Route path="/" element={<Landing />} />
           <Route path="/about" element={<About />} />
           <Route path="/projects" element={<Projects />} />
           <Route path="/resume" element={<Resume />} />

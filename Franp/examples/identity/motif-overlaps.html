@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Francisco Ramirez</title>
+<!-- Eight flat sheets lie over each other. Wherever they cross, a fixed table says which flat colour comes out. WebGL2, no libraries. -->
+<style>
+@font-face { font-family: "Poiret One"; font-display: block; src: url("../../fonts/Archivo,Jost,Poiret_One/Poiret_One/PoiretOne-Regular.ttf"); }
+@font-face { font-family: "Jost"; font-weight: 100 900; font-display: block; src: url("../../fonts/Archivo,Jost,Poiret_One/Jost/Jost-VariableFont_wght.ttf"); }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; }
+body { background: #f4d20c; font: 500 18px/1.35 Jost, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+/* The words are drawn as one more sheet on the canvas, so each letter takes its colour from what it lies on. These are the real ones, laid over them. */
+main { position: fixed; inset: 0; color: transparent; pointer-events: none; }
+main > *, nav a { position: absolute; white-space: nowrap; transform-origin: 0 0; }
+main a { color: transparent; text-decoration: none; pointer-events: auto; }
+main a::after { content: ""; position: absolute; inset: -9px -7px; }
+main a:focus-visible { outline: 3px solid #131210; outline-offset: 3px; box-shadow: 0 0 0 3px #131210, 0 0 0 8px #f1ebdd; background: #f1ebdd; color: #131210; }
+main.going a:focus-visible { outline: 0; box-shadow: none; background: none; color: transparent; }  /* the words are still on their way */
+nav { inset: 0; }
+[hidden] { display: none !important; }
+body.plain main, body.plain main a { color: #131210; }
+</style>
+</head>
+<body>
+<canvas id="c" aria-hidden="true"></canvas>
+<main>
+  <a id="back" href="#">Francisco Ramirez</a>
+  <h1 id="title">Francisco Ramirez</h1>
+  <p id="line">AI engineer · Omaha, NE</p>
+  <nav aria-label="Main"><a href="#about">About</a><a href="#expertise">Expertise</a><a href="#skills">Skills</a><a href="#projects">Projects</a></nav>
+</main>
+<script>
+'use strict';
+const INK='#131210',CREAM='#f1ebdd',RED='#d9442b',MAG='#e83a8c',YEL='#f4d20c',BLUE='#1d8fd6',SKY='#27b4e6',GREEN='#8dc63f',ORG='#f08a24';
+const VIEWS=['home','about','expertise','skills','projects'],SEC=VIEWS.slice(1);
+const NAME={home:'Francisco Ramirez',about:'About',expertise:'Expertise',skills:'Skills',projects:'Projects'};
+const LINE={home:'AI engineer · Omaha, NE',about:'What I care about and how I work',expertise:'Where I go deep',skills:'The tools and foundations I use',projects:'Things I have made'};
+const TAU=Math.PI*2,clamp=(v,a,b)=>v<a?a:v>b?b:v,mix=(a,b,t)=>a+(b-a)*t,rad=d=>d*Math.PI/180;
+
+/* ---------- the colour table: what every crossing makes. One table for the whole site; it never changes ----------
+   Sheets A disc, B ring, C and D half discs, E tongue, and three ground sheets 1 2 3 that each have one straight edge.
+   For each ground: four colours used by default (no edge can ever disappear), then the crossings chosen by hand: with, without, colour. */
+const CODE={A:1,B:2,C:3,D:1,E:2};
+const TABLE={
+  // yellow: the eye's sky. The almond is what two half discs make of each other
+  '':   {p:[YEL,ORG,RED,INK],r:[['ABCD','',MAG],['BCD','A',RED],['ACD','B',INK],['CD','AB',CREAM],['C','D',ORG],['BD','C',ORG],['AD','C',ORG],['D','C',YEL]]},
+  // blue: water, under the eye and under the bridge
+  '1':  {p:[BLUE,INK,CREAM,SKY],r:[['ABCD','',RED],['BCD','A',BLUE],['ACD','B',INK],['CD','AB',CREAM],['BC','DE',SKY],['AC','DE',SKY],['BD','CE',BLUE],['AD','CE',BLUE],['D','CE',BLUE],['C','DE',SKY],
+         ['AE','BCD',BLUE],['CE','ABD',YEL],['DE','ABC',BLUE],['BE','ACD',YEL],['B','ACDE',BLUE],['E','ABCD',YEL]]},
+  // cream and red: the two halves of a face
+  '2':  {p:[CREAM,INK,RED,YEL],r:[['AE','BCD',YEL],['AB','CDE',YEL],['AD','BCE',CREAM],['E','ABCD',CREAM]]},
+  '23': {p:[RED,CREAM,INK,YEL],r:[['AE','BCD',YEL],['AC','BDE',INK],['AD','BCE',RED],['E','ABCD',RED]]},
+  // ink: the well, and the sea under the boat
+  '13': {p:[INK,RED,CREAM,BLUE],r:[['A','B',INK],['CD','AB',INK],['C','ABDE',RED],['D','ABC',BLUE],['CE','ABD',YEL],['B','ACDE',CREAM],['BE','ACD',RED],['E','ABCD',INK]]},
+  // sky blue: the bridge
+  '12': {p:[SKY,YEL,INK,MAG],r:[['AE','BCD',SKY],['CE','ABD',SKY],['DE','ABC',SKY],['BE','ACD',MAG],['B','ACDE',MAG],['E','ABCD',INK]]},
+  // magenta: the boat
+  '123':{p:[MAG,YEL,INK,GREEN],r:[['E','',INK],['A','BCDE',YEL],['B','ACDE',ORG],['C','ABDE',CREAM],['AC','BDE',CREAM],['BC','ADE',RED],['D','ABCE',INK]]},
+  // green is only ever seen on the way
+  '3':  {p:[GREEN,INK,YEL,CREAM],r:[]}};
+const FIG='ABCDE';
+function lookup(gr,bits){const t=TABLE[gr],has=c=>bits>>FIG.indexOf(c)&1;
+  for(const[w,o,c]of t.r)if([...w].every(has)&&![...o].some(has))return c;
+  let k=0;for(const c of FIG)if(has(c))k^=CODE[c];return t.p[k]}
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const lum=h=>{const[r,g,b]=hex(h).map(v=>(v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b};
+const useCream=h=>{const l=lum(h)+.05;return (lum(CREAM)+.05)/l>l/(lum(INK)+.05)};
+function tablePixels(){const d=new Uint8Array(32*8*4);for(let g=0;g<8;g++)for(let b=0;b<32;b++){const c=lookup((g&1?'1':'')+(g&2?'2':'')+(g&4?'3':''),b);d.set([...hex(c),useCream(c)?255:0],(g*32+b)*4)}return d}
+
+let W=0,H=0,DPR=1,tall=false;
+const HOLE=.46;
+/* ---------- the five pictures. Same rigid sheets every time: only place, turn and nearness (size) change ----------
+   figure: [x, y, turn in degrees, size]; ground: [direction its inside faces, distance of its edge from the middle] */
+const eye=(x,y,hw,open)=>{const hh=hw*open,R=(hw*hw+hh*hh)/2/hh,c=R-hh;return{C:[x,y+c,0,R],D:[x,y-c,180,R]}};
+const off=a=>[a,(Math.abs(Math.cos(rad(a)))*W+Math.abs(Math.sin(rad(a)))*H)*.56],full=a=>{const o=off(a);return[a,-o[1]]};
+const LAY={
+  home(){
+    const x=tall?W*.52:W*.655,y=tall?H*.755:H*.60,hw=tall?W*.66:Math.min(W*.31,H*.56),i=hw*.41;
+    return{A:[x,y,0,i*HOLE],B:[x,y,0,i],...eye(x,y,hw,.475),E:[x,y+hw*.40,0,hw*.115],G:[[90,y-H/2],off(-20),off(200)],focus:[x,y],last:'B'}},
+  about(){
+    const x=tall?W*.5:W*.33,y=tall?H*.66:H*.53,R=tall?W*.44:H*.415;
+    return{A:[x,y,0,R],B:[x+R*.42,y-R*.2,0,R*.27],C:[x-R*.42,y-R*(tall?.30:.22),180,R*.27],D:[x,y+R*.4,180,R*.36],E:[x,y+R*.16,180,R*.12],G:[off(90),full(-20),tall?[90,y-H/2]:[180,W/2-x]],focus:[x,y],last:'D'}},
+  expertise(){
+    const x=W*.5,u=tall?W*1.32:Math.min(H<480?H*1.12:H,W*.72),y=tall?H*.53:H*.60,r=u*.372;
+    return{A:[x,y,0,r],B:[x,y-u*(tall?.33:.21),0,u*(tall?.80:.70)/HOLE],C:[x,y-u*.10,-22,u*.50],D:[x,y-u*.10,158,u*.50],E:[x,y-r*.8,180,u*.036],G:[full(90),off(-90),full(200)],focus:[x,y],last:'A'}},
+  skills(){
+    const y=tall?H*.75:H*.72,R=tall?W*.40:Math.min(H*.50,(y-words('skills').at(-1).y-24)/1.07/HOLE),x=tall?W*.60:W*.68,r=R*HOLE,q=r*.72,x2=x-R-q-r*(tall?-.1:.35);
+    return{A:[x,y,0,r],B:[x,y,0,R],C:[x2,y,0,q],D:[x2,y,180,q],E:[-H*.2,y,-90,r*1.07],G:[full(90),[-90,H/2-y],off(200)],focus:[x,y],last:'E'}},
+  projects(){
+    const x=tall?W*.52:W*.70,u=tall?Math.min(W*1.25,H*.72):H,top=tall?H*.30:0,b=top+u*.80;
+    return{A:[x-u*.10,top+u*.38,0,u*.30*HOLE],B:[x-u*.10,top+u*.38,0,u*.30],C:[x,top+u*.36,90,u*.30],D:[x,top+u*.70,180,u*.27],E:[x-u*.012,top+u*.05,0,u*.012],G:[full(90),[-90,H/2-b],full(200)],focus:[x,top+u*.4],last:'D'}}};
+
+/* ---------- words: pages on one very large clear sheet ---------- */
+const PAGE={home:[0,0],about:[1.1,-.58],expertise:[-.1,-1.12],skills:[1.1,.58],projects:[-1.12,.62]};
+function words(v){
+  const m=clamp(W*.052,22,96),big=tall?Math.min(W*.185,92):Math.min(W*.088,H*.158),h=tall?big*1.0:big*1.12,s=clamp(Math.min(W,H*1.5)*.0175,H<480?15:17,25);
+  let x=m,y=tall?H*.045:H*.075,al='left',o=[];
+  const secondary=(lines,al,x,y,size,back)=>{
+    if(back){o.push({k:'back',t:NAME.home,x,y:y+s,s,al});y+=s*2.1}
+    for(const t of lines){y+=size*.80;o.push({k:'title',t,x,y,s:size,al});y+=size*.2}
+    y+=s*1.5;o.push({k:'line',t:LINE[v],x,y,s,al});y+=s*2.1;o.push({k:'nav',x,y,s:s*1.06,al,gap:tall?Math.min(22,W*.045):H<480?17:26})};
+  if(v==='home')secondary(['Francisco','Ramirez'],al,x,y,big);
+  else if(v==='about')tall?secondary([NAME[v]],al,x,y,h,1):secondary([NAME[v]],al,W*.655,H*.3,h*1.1,1);
+  else if(v==='expertise')secondary([NAME[v]],'center',W/2,tall?H*.5-h*1.35:H*.565-h*1.32,h*(tall?.84:.9),1);
+  else secondary([NAME[v]],al,x,y,h*(tall?1:1.1),1);
+  return o}
+const cv=document.getElementById('c'),main=document.querySelector('main'),back=document.getElementById('back'),title=document.getElementById('title'),line=document.getElementById('line'),nav=document.querySelector('nav'),links=[...nav.children];
+const calm=matchMedia('(prefers-reduced-motion: reduce)');
+const FONT={title:s=>`400 ${s}px "Poiret One"`,text:s=>`500 ${s}px Jost`};
+const pad=document.createElement('canvas'),pg=pad.getContext('2d',{willReadFrequently:false});
+let hot=-1;
+function navSpots(b){pg.font=FONT.text(b.s);const w=SEC.map(v=>pg.measureText(NAME[v]).width),all=w.reduce((a,c)=>a+c,0)+b.gap*3;let x=b.al==='center'?b.x-all/2:b.x;return w.map(q=>{const r=[x,q];x+=q+b.gap;return r})}
+function drawPage(v){ // white on black: the shader reads it as "is there a letter here"
+  pg.setTransform(DPR,0,0,DPR,0,0);pg.fillStyle='#000';pg.fillRect(0,0,W,H);pg.fillStyle=pg.strokeStyle='#fff';pg.lineJoin='round';
+  for(const b of words(v)){pg.textAlign=b.al;
+    if(b.k==='title'){pg.font=FONT.title(b.s);pg.lineWidth=b.s*.016;pg.fillText(b.t,b.x,b.y);pg.strokeText(b.t,b.x,b.y)}
+    else if(b.k==='nav'){const S=navSpots(b),cur=SEC.indexOf(v),lead=hot>=0?hot:cur;pg.textAlign='left';
+      S.forEach(([x,w],i)=>{pg.font=FONT.text(b.s);pg.fillText(NAME[SEC[i]],x,b.y);const t=lead<0?2:i===lead?5:1;pg.fillRect(x,b.y+6,w,t)})}   // the four underlines share eight pixels
+    else{pg.font=FONT.text(b.s);pg.fillText(b.t,b.x,b.y);if(b.k==='back'){const w=pg.measureText(b.t).width;pg.fillRect(b.al==='center'?b.x-w/2:b.x,b.y+6,w,2)}}}
+  if(gl){gl.bindTexture(gl.TEXTURE_2D_ARRAY,texT);gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,VIEWS.indexOf(v),pad.width,pad.height,1,gl.RED,gl.UNSIGNED_BYTE,pad)}dirty=true}
+function placeWords(v){ // the real, invisible ones
+  const put=(e,b,x,w,f)=>{e.style.cssText=`left:${x}px;top:${b.y-b.s*.98}px;font:${f(b.s)};line-height:1.25;${w?`width:${w}px`:''}`};
+  const B=words(v),t=B.filter(b=>b.k==='title');back.hidden=v==='home';title.textContent='';
+  title.style.cssText='left:0;top:0;font-size:0';
+  t.forEach((b,i)=>{const q=document.createElement('span');q.textContent=b.t+(i<t.length-1?' ':'');q.style.position='absolute';pg.font=FONT.title(b.s);const w=pg.measureText(b.t).width;put(q,b,b.al==='center'?b.x-w/2:b.x,0,FONT.title);q.style.position='absolute';title.append(q)});
+  for(const b of B){if(b.k==='line'||b.k==='back'){const e=b.k==='line'?line:back;pg.font=FONT.text(b.s);const w=pg.measureText(b.t).width;e.textContent=b.t;put(e,b,b.al==='center'?b.x-w/2:b.x,0,FONT.text)}
+    if(b.k==='nav')navSpots(b).forEach(([x,w],i)=>{put(links[i],b,x,0,FONT.text);v===SEC[i]?links[i].setAttribute('aria-current','page'):links[i].removeAttribute('aria-current')})}
+  document.title=v==='home'?'Francisco Ramirez':NAME[v]+' · Francisco Ramirez'}
+
+/* ---------- drawing: one full-screen pass. Which sheets cover this point? Look the answer up in the table ---------- */
+const FS=`#version 300 es
+precision highp float;precision highp int;precision highp sampler2DArray;
+uniform vec4 uF[5];uniform float uS[5];uniform vec3 uG[3];uniform vec2 uR,uSpan,uCam,uPage[5];uniform float uOn[5],uD;uniform sampler2D uT;uniform sampler2DArray uW;out vec4 o;
+float sd(int i,vec2 p){vec2 q=p-uF[i].xy;q=vec2(uF[i].z*q.x+uF[i].w*q.y,-uF[i].w*q.x+uF[i].z*q.y);float s=uS[i],l=length(q);
+ if(i==0)return l-s;if(i==1)return max(l-s,s*${HOLE}-l);if(i==4)return q.y>0.?abs(q.x)-s:l-s;return max(l-s,q.y);}
+vec4 at(vec2 p,out float near){int b=0,g=0;near=1e9;for(int i=0;i<5;i++){float d=sd(i,p);near=min(near,abs(d));if(d<0.)b|=1<<i;}
+ for(int i=0;i<3;i++){float d=dot(p-uR*.5,uG[i].xy)-uG[i].z;near=min(near,abs(d));if(d>0.)g|=1<<i;}return texelFetch(uT,ivec2(b,g),0);}
+void main(){vec2 p=vec2(gl_FragCoord.x,uR.y*uD-gl_FragCoord.y)/uD;float n,m;vec4 c=at(p,n);
+ if(n<.8/uD){c=vec4(0);const vec2 k[8]=vec2[8](vec2(1,-3),vec2(-1,3),vec2(5,1),vec2(-3,-5),vec2(-5,5),vec2(-7,-1),vec2(3,7),vec2(7,-7));for(int i=0;i<8;i++)c+=at(p+k[i]/16./uD,m);c/=8.;}
+ float a=0.;for(int i=0;i<5;i++)if(uOn[i]>.5){vec2 q=(p-(uPage[i]*uSpan-uCam))/uR;if(q.x>0.&&q.y>0.&&q.x<1.&&q.y<1.)a=max(a,textureLod(uW,vec3(q,float(i)),0.).r);}
+ vec3 w=mix(vec3(${hex(INK).map(v=>(v/255).toFixed(4))}),vec3(${hex(CREAM).map(v=>(v/255).toFixed(4))}),step(.5,c.a));
+ o=vec4(mix(c.rgb,w,a),1);}`;
+let gl=null,U={},texT=null,dirty=true;
+function setup(){
+  gl=cv.getContext('webgl2',{antialias:false,alpha:false,depth:false,powerPreference:'high-performance'});if(!gl){document.body.classList.add('plain');return}
+  const P=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,'#version 300 es\nvoid main(){vec2 p=vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.;gl_Position=vec4(p,0,1);}'],[gl.FRAGMENT_SHADER,FS]]){const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS)&&!gl.isContextLost())throw Error(gl.getShaderInfoLog(h));gl.attachShader(P,h)}
+  gl.linkProgram(P);gl.useProgram(P);U={};for(const n of['uF','uS','uG','uR','uSpan','uCam','uPage','uOn','uD','uT','uW'])U[n]=gl.getUniformLocation(P,n);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
+  const t=gl.createTexture();gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,32,8,0,gl.RGBA,gl.UNSIGNED_BYTE,tablePixels());
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+  gl.activeTexture(gl.TEXTURE0);gl.uniform1i(U.uT,1);gl.uniform1i(U.uW,0);texT=null}
+function pages(){if(!gl)return;if(texT)gl.deleteTexture(texT);texT=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D_ARRAY,texT);gl.texStorage3D(gl.TEXTURE_2D_ARRAY,1,gl.R8,pad.width,pad.height,5);
+  for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D_ARRAY,k,v);
+  VIEWS.forEach(drawPage)}
+
+/* ---------- the sheets as bodies: each has a place, a speed and a weight ---------- */
+const SHEET=['A','B','C','D','E','1','2','3'];
+const HEFT=[9.5,8.6,6.8,6.2,7.4,5.6,5.2,5.9];           // how quickly each answers: the big ones are slow
+const DEPTH=[1.5,.45,-.95,.8,-.5,.10,-.16,.12];         // how far each slides when your viewpoint moves
+// who answers whom, and how strongly. Unequal, not symmetrical, and blind to distance
+const TIE=[[1,.2,-.1,.7,.05],[.9,1,.1,-.2,.1],[-.1,.95,1,.15,.6],[.6,-.1,.9,1,.05],[.05,.7,-.2,1.1,1],[.1,.5,.05,-.6,.3],[.5,.05,-.7,.1,.2],[-.6,.1,.5,.05,.1]];
+// what each sheet does with it, per picture: across, down, turn, nearer (in parts of the smaller side)
+const WAY={
+  home:[[0,0,0,.30],[0,0,0,-.1],[0,.31,0,0],[0,-.31,0,0],[0,.10,0,0]],
+  about:[[0,0,0,-.05],[0,-.03,0,.22],[0,.02,14,.12],[0,.03,0,.30],[0,-.10,0,.05]],
+  expertise:[[0,0,0,-.05],[0,.04,0,-.12],[-.03,-.05,34,-.04],[.03,.06,34,-.06],[0,.16,0,.25]],
+  skills:[[0,0,0,-.22],[0,-.03,0,.10],[0,-.03,0,.06],[0,.05,0,.12],[0,.04,0,-.06]],
+  projects:[[-.03,0,0,.22],[-.03,.03,0,-.12],[.06,.01,11,.05],[.02,.02,13,.05],[.105,.01,9,0]]};
+// how much of the slide each sheet is allowed, across and down, where the picture or the words need it
+const ROOM={home:[1,1,[1,.3],[1,.35],.7],about:[1,1,1,1,1],expertise:[.22,1,1.1,1.1,1.4],skills:[1,1,[1,0],[1,0],[1,.35]],projects:[1,1,.8,1,.8]};
+const GWAY=[.045,-.06,.05];
+let sec='home',prev='home',time=0,trip=null,bodies=[],L=null,push=0,pushTo=0,pushHeld=false,pushMin=0,hit=1,look=0,share=[.2,.2,.2,.2,.2],lead=null,leadAmt=0,blinkAt=7,shown=[1,0,0,0,0];
+const cam={x:0,y:0,vx:0,vy:0,dip:0,dv:0,fx:0,fy:0},eyeAt={x:0,y:0},ptr={x:0,y:0,on:false,t:-9};let restAt=0;
+const unit=()=>Math.min(W,H);
+const goal=(l,i)=>i<5?[l[FIG[i]][0],l[FIG[i]][1],rad(l[FIG[i]][2]),Math.log(l[FIG[i]][3])]:[rad(l.G[i-5][0]),l.G[i-5][1],0,0];
+const turnTo=(a,b)=>b+Math.round((a-b)/TAU)*TAU;
+const span=()=>[W*1.0,H*1.0];
+function settle(v){L=LAY[v]();bodies=SHEET.map((_,i)=>{const p=goal(L,i);return{p:p.slice(),v:[0,0,0,0],g:p.slice(),from:p.slice(),to:p.slice()}});cam.x=PAGE[v][0]*W;cam.y=PAGE[v][1]*H;cam.gx=cam.x;cam.gy=cam.y;cam.vx=cam.vy=0;trip=null;main.classList.remove('going');shown=VIEWS.map(q=>+(q===v));dirty=true}
+function travel(v){
+  if(v===sec)return;prev=sec;sec=v;L=LAY[v]();placeWords(v);hot=-1;lead=null;VIEWS.forEach(q=>{if(q===prev||q===v)drawPage(q)});
+  if(calm.matches||!W){settle(v);arrive();return}
+  main.classList.add('going');shown[VIEWS.indexOf(v)]=1;look=0;push=pushTo=0;leadAmt=0;
+  const a=PAGE[prev],b=PAGE[v],dx=b[0]-a[0],dy=b[1]-a[1],n=Math.hypot(dx,dy)||1,last=FIG.indexOf(L.last);
+  cam.fx=cam.gx??cam.x;cam.fy=cam.gy??cam.y;trip={t:0,dx:dx/n,dy:dy/n,said:false,hit:false,end:0,last};
+  bodies.forEach((q,i)=>{q.from=q.g.slice();q.to=goal(L,i);const k=i<5?2:0;q.to[k]=turnTo(q.from[k],q.to[k]);
+    if(i===2||i===3)q.to[2]+=(i===2?-1:1)*(dx>0?1:-1)*TAU*.5*(Math.abs(q.to[2]-q.from[2])<.3?2:0);
+    q.wait=i===last?.42:[.10,.0,.16,.06,.2,.0,.12,.05][i];q.dur=i===last?.92:[1.0,1.08,1.2,1.26,1.05,1.3,1.22,1.34][i];trip.end=Math.max(trip.end,q.wait+q.dur)})}
+function arrive(){if(trip)trip.said=true;main.classList.remove('going');const f=document.activeElement;if(f&&f!==document.body&&!main.contains(f))return;
+  if(sec!=='home')back.focus({preventScroll:true});else if(prev!=='home')links[SEC.indexOf(prev)].focus({preventScroll:true})}
+const inside=(i,x,y)=>{const[bx,by,r,l]=bodies[i].p,s=Math.exp(l),c=Math.cos(r),n=Math.sin(r),u=x-bx,v=y-by,a=c*u+n*v,b=-n*u+c*v,d=Math.hypot(a,b);return i===0?d-s:i===1?Math.max(d-s,s*HOLE-d):i===4?(b>0?Math.abs(a)-s:d-s):Math.max(d-s,b)};
+function knock(m,not){ // an arrival is felt by everything, each by its own tie to what landed
+  const u=unit();bodies.forEach((q,i)=>{if(i===not)return;const k=(i<5?TIE[i][not]:TIE[i][not])*m;if(i<5){const w=WAY[sec][i];q.v[0]+=w[0]*u*k*9;q.v[1]+=w[1]*u*k*9;q.v[2]+=rad(w[2])*k*9;q.v[3]+=w[3]*k*7}else q.v[1]+=GWAY[i-5]*u*k*7});cam.dv+=u*.32*m}
+function step(dt){
+  time+=dt;const u=unit(),idle=time-ptr.t;
+  // where you look from: over the heart of the picture everything lines up again; left alone, it comes to rest
+  let want=ptr.on&&idle<2.4&&!trip?1:0,fx=(ptr.x-L.focus[0])/u,fy=(ptr.y-L.focus[1])/u,fd=Math.hypot(fx,fy)||1e-6,grip=clamp((fd-.10)/.30,0,1);grip=grip*grip*(3-2*grip);
+  if(ptr.words)want*=.0;
+  look+=(want-look)*Math.min(1,dt*(want?7:2.6));
+  const mag=Math.min(fd,.62)/fd*grip*look,rest=time-Math.max(ptr.t,restAt)-2.6,every=sec==='home'?8:15,away=sec==='home'?4.6:5,turn=Math.floor(rest/every)+VIEWS.indexOf(sec),part=rest-Math.floor(rest/every)*every,
+    id=trip||rest<0||part>away?0:Math.sin(Math.PI*part/away)**2;   // now and then it slides apart by itself, then locks again and stays still
+  const ex=fx*mag+id*.30*Math.cos(turn*2.4+2.6),ey=fy*mag+id*.16*Math.sin(turn*2.4+2.6);
+  eyeAt.x+=(ex-eyeAt.x)*Math.min(1,dt*7);eyeAt.y+=(ey-eyeAt.y)*Math.min(1,dt*7);
+  // attention: five shares that always add up to one
+  let q=share.map((_,i)=>{if(look<.01)return 0;const d=inside(i,ptr.x,ptr.y)/u;return look*(d<0?1.5:0)+look*1.3*Math.exp(-((d/.07)**2))});
+  if(leadAmt>.01)q=q.map((a,i)=>a+leadAmt*(i===FIG.indexOf(LAST[lead])?2:0));
+  const ex2=q.map(Math.exp),sum=ex2.reduce((a,b)=>a+b,0);share=share.map((s,i)=>s+(ex2[i]/sum-s)*Math.min(1,dt*6));const z=share.reduce((a,b)=>a+b,0);share=share.map(s=>s/z);
+  // the press: held as long as you hold it
+  if(pushMin>0)pushMin-=dt;else if(!pushHeld)pushTo=0;push+=(pushTo-push)*Math.min(1,dt*(pushTo?22:9));
+  if(sec==='home'&&!trip&&idle>3&&time-restAt>4&&time>blinkAt&&!calm.matches){hit=1;pushTo=.95;pushMin=.24;blinkAt=time+6.5+3*Math.abs(Math.sin(time*7.3))}
+  leadAmt+=((lead&&!trip?1:0)-leadAmt)*Math.min(1,dt*6);
+  if(trip){trip.t+=dt;if(!trip.said&&trip.t>1.15)arrive()}
+  const T=leadAmt>.002&&lead?LAY[lead]():null;
+  bodies.forEach((b,i)=>{
+    let e=1,sw=0;
+    if(trip){let t=clamp((trip.t-b.wait)/b.dur,0,1);e=i===trip.last?t*t*(1.6*t*t-.0)/(1.6):t*t*t*(10+t*(-15+6*t));if(i===trip.last)e=t*t*t;sw=Math.sin(Math.PI*clamp(trip.t/trip.end,0,1))**2;
+      if(i===trip.last&&t>=1&&!trip.hit){trip.hit=true;knock(.55,i);b.v=[0,0,0,0];b.p=b.to.slice()}}
+    b.g=b.to.map((x,k)=>mix(b.from[k],x,e));const g=b.g.slice(),D=DEPTH[i];
+    let a=0;for(let j=0;j<5;j++)a+=TIE[i][j]*(share[j]-.2);
+    if(i<5){const w=WAY[sec][i],pr=push*(i===hit?1:.75+.35*Math.abs(TIE[i][hit])),lean=T?(.05+.09*Math.abs(TIE[i][FIG.indexOf(LAST[lead])]))*leadAmt:0;
+      if(T){const o=goal(T,i);o[2]=turnTo(g[2],o[2]);for(let k=0;k<4;k++)g[k]+=(o[k]-g[k])*lean}
+      const k=a*.42+pr;const m=ROOM[sec][i],mx=m[0]??m,my=m[1]??m;g[0]+=w[0]*u*k+eyeAt.x*D*mx*.13*u-(trip?trip.dx*sw*D*.42*u:0);g[1]+=w[1]*u*k+eyeAt.y*D*my*.13*u-(trip?trip.dy*sw*D*.42*u:0);g[2]+=rad(w[2])*k;g[3]+=w[3]*pr+(share[i]-.2)*(i===4||sec==='expertise'?.2:.5)+(trip?sw*D*.22:0)}
+    else{g[1]+=GWAY[i-5]*u*(a*.6+push*TIE[i][hit])+(eyeAt.x*Math.cos(g[0])+eyeAt.y*Math.sin(g[0]))*D*.13*u*(Math.abs(b.to[1])<Math.max(W,H)*.42?1:0);g[0]+=trip?sw*D*1.3:eyeAt.x*D*.12*(Math.abs(b.to[1])<Math.max(W,H)*.42?1:0)}
+    const w=HEFT[i]*(trip?1.25:1.35),c=2*(i===trip?.last?.7:.74)*w;for(let k=0;k<4;k++){b.v[k]+=((g[k]-b.p[k])*w*w-c*b.v[k])*dt;b.p[k]+=b.v[k]*dt}});
+  const[sx,sy]=span(),w=10,ct=trip?clamp(trip.t/1.12,0,1):1,ce=ct*ct*ct*(10+ct*(-15+6*ct));cam.gx=mix(cam.fx,PAGE[sec][0]*sx,ce);cam.gy=mix(cam.fy,PAGE[sec][1]*sy,ce);
+  cam.vx+=((cam.gx-cam.x)*w*w-2*.9*w*cam.vx)*dt;cam.vy+=((cam.gy-cam.y)*w*w-2*.9*w*cam.vy)*dt;cam.x+=cam.vx*dt;cam.y+=cam.vy*dt;
+  cam.dv+=(-cam.dip*380-26*cam.dv)*dt;cam.dip+=cam.dv*dt;
+  VIEWS.forEach((v,i)=>{if(shown[i]&&v!==sec&&(Math.abs(PAGE[v][0]*sx-cam.x)>W||Math.abs(PAGE[v][1]*sy-cam.y)>H))shown[i]=0});
+  if(trip&&trip.t>trip.end+.75){trip=null;restAt=time}}
+const LAST={};
+let shotKey='';
+function draw(){
+  if(!gl||!W||gl.isContextLost())return;const f=[],s=[],g=[];for(let i=0;i<5;i++){const p=bodies[i].p;f.push(p[0],p[1],Math.cos(p[2]),Math.sin(p[2]));s.push(Math.exp(p[3]))}for(let i=5;i<8;i++){const p=bodies[i].p;g.push(Math.cos(p[0]),Math.sin(p[0]),p[1])}
+  let cx=cam.x,cy=cam.y-cam.dip;const[sx,sy]=span();if(Math.hypot(cx-PAGE[sec][0]*sx,cy-PAGE[sec][1]*sy)<.25){cx=PAGE[sec][0]*sx;cy=PAGE[sec][1]*sy}
+  const key=[...f,...s,...g,cx,cy].map(v=>v.toFixed(3)).join();if(key===shotKey&&!dirty)return;shotKey=key;dirty=false;
+  gl.viewport(0,0,cv.width,cv.height);gl.uniform4fv(U.uF,f);gl.uniform1fv(U.uS,s);gl.uniform3fv(U.uG,g);gl.uniform2f(U.uR,W,H);gl.uniform2f(U.uSpan,sx,sy);gl.uniform2f(U.uCam,cx,cy);gl.uniform2fv(U.uPage,VIEWS.flatMap(v=>PAGE[v]));gl.uniform1fv(U.uOn,shown);gl.uniform1f(U.uD,DPR);
+  gl.drawArrays(gl.TRIANGLES,0,3)}
+function size(){const w=innerWidth,h=innerHeight,d=Math.min(2,devicePixelRatio||1);if(!w||!h||(w===W&&h===H&&d===DPR))return;
+  W=w;H=h;DPR=d;tall=W/H<.95;cv.width=pad.width=Math.round(W*DPR);cv.height=pad.height=Math.round(H*DPR);VIEWS.forEach(v=>LAST[v]=LAY[v]().last);pages();placeWords(sec);settle(sec);draw()}
+const read=()=>{const h=location.hash.slice(1);return SEC.includes(h)?h:'home'};
+let was=0,acc=0;const DT=1/120;
+function frame(now){requestAnimationFrame(frame);if(!W){size();if(!W)return}const d=Math.min(.05,(now-was)/1000);was=now;if(document.hidden)return;
+  if(!calm.matches){acc+=d;while(acc>=DT){acc-=DT;step(DT)}}draw()}
+
+addEventListener('hashchange',()=>travel(read()));
+let tabAt=-1e4;
+addEventListener('keydown',e=>{if(e.key==='Tab')tabAt=performance.now();if(e.key==='Escape'&&sec!=='home')location.hash=''});
+addEventListener('resize',size);
+document.addEventListener('visibilitychange',()=>{was=performance.now();acc=0});
+const over=e=>{if(!W)return;ptr.x=e.clientX;ptr.y=e.clientY;ptr.on=true;ptr.t=time;ptr.words=words(sec).some(b=>{const w=b.k==='title'?b.t.length*b.s*.5:W*.3,x=b.al==='center'?b.x-w/2:b.x;return e.clientX>x-20&&e.clientX<x+w&&e.clientY>b.y-b.s-14&&e.clientY<b.y+18})};
+addEventListener('pointermove',over);
+document.documentElement.addEventListener('pointerleave',()=>ptr.on=false);
+addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('a'))return;over(e);if(calm.matches||trip)return;
+  let best=1e9;hit=0;for(let i=0;i<5;i++){const d=Math.abs(inside(i,ptr.x,ptr.y));if(d<best){best=d;hit=i}}pushTo=1;pushMin=.26;pushHeld=true;cam.dv+=unit()*.25;blinkAt=time+7});
+for(const n of['pointerup','pointercancel','blur'])addEventListener(n,e=>{pushHeld=false;if(e.pointerType==='touch')ptr.t=time-1.2});
+links.forEach((a,i)=>{const on=()=>{if(hot===i)return;hot=i;lead=SEC[i]===sec?null:SEC[i];drawPage(sec)},of=()=>{if(hot!==i)return;hot=-1;lead=null;drawPage(sec)};
+  a.addEventListener('pointerenter',e=>{if(e.pointerType!=='touch')on()});a.addEventListener('pointerleave',of);a.addEventListener('focus',()=>{if(performance.now()-tabAt<400)on()});a.addEventListener('blur',of)});
+back.addEventListener('click',e=>{e.preventDefault();location.hash=''});
+calm.addEventListener('change',()=>{if(W){settle(sec);draw()}});
+cv.addEventListener('webglcontextlost',e=>e.preventDefault());cv.addEventListener('webglcontextrestored',()=>{setup();pages()});
+window.study={state:()=>({section:sec,travelling:!!trip,share:share.map(v=>+v.toFixed(3)),bad:bodies.flatMap(b=>[...b.p,...b.v]).concat(cam.x,cam.y,cam.dip,share).filter(v=>!Number.isFinite(v)).length})};
+sec=prev=read();setup();
+Promise.all([document.fonts.load('40px "Poiret One"'),document.fonts.load('500 18px Jost')]).finally(()=>{size();was=performance.now();requestAnimationFrame(frame)});
+
+
+</script>
+</body>
+</html>

@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>Francisco Ramirez · AI engineer</title>
+<style>
+@font-face { font-family: "Poiret One"; font-display: block; src: url("../../fonts/Archivo,Jost,Poiret_One/Poiret_One/PoiretOne-Regular.ttf"); }
+@font-face { font-family: "Jost"; font-weight: 100 900; font-display: block; src: url("../../fonts/Archivo,Jost,Poiret_One/Jost/Jost-VariableFont_wght.ttf"); }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; }
+body { --ink: #131210; --word: #131210; background: #f4d20c; color: var(--word); font: 500 20px/1.3 Jost, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; }
+/* Every word is set at 100px and placed by the simulation. */
+.w { position: fixed; left: 0; top: 0; transform-origin: 0 0; white-space: nowrap; font-weight: 400; visibility: hidden; }
+h1, h2 { font: 400 100px/.94 "Poiret One", sans-serif; }
+.w a { display: block; color: inherit; text-decoration: none; position: relative; -webkit-text-stroke: var(--st, 1.6px) currentColor; outline: none; }
+.w a::before { content: ""; position: absolute; inset: -14px -12px; }
+.w a i { position: absolute; left: 0; bottom: -10px; height: 7px; width: 100%; background: currentColor; transform-origin: 0 50%; }
+.w a:focus-visible { outline: 9px solid currentColor; outline-offset: 16px; }
+p.w { font: 500 20px/1.3 Jost, sans-serif; pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas id="c" aria-hidden="true"></canvas>
+<main>
+  <h1 class="w"><a id="home" href="#">Francisco<br>Ramirez<i></i></a></h1>
+  <p class="w">AI engineer · Omaha, NE</p>
+  <nav aria-label="Sections">
+    <h2 class="w"><a href="#about">About<i></i></a></h2>
+    <h2 class="w"><a href="#expertise">Expertise<i></i></a></h2>
+    <h2 class="w"><a href="#skills">Skills<i></i></a></h2>
+    <h2 class="w"><a href="#projects">Projects<i></i></a></h2>
+  </nav>
+  <div aria-live="polite">
+    <p class="w">What I care about and how I work</p>
+    <p class="w">Where I go deep</p>
+    <p class="w">The tools and foundations I use</p>
+    <p class="w">Things I have made</p>
+  </div>
+</main>
+<script>
+'use strict';
+const K = '#131210', C = '#f1ebdd', R = '#d9442b', M = '#e83a8c', Y = '#f4d20c', B = '#1d8fd6', L = '#27b4e6', G = '#8dc63f', O = '#f08a24';
+const NAMES = ['', 'about', 'expertise', 'skills', 'projects'], NV = 5;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+const clamp = (x, a, b) => x < a ? a : x > b ? b : x, mix = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+
+/* ---------------------------------------------------------------- the shapes
+   0 disc · 1-5 ground bands · 6 cornice, 7 wall, 8-10 its openings · 11 edge, 12 second wall, 13-14 its openings.
+   Each view (landing + four sections) says where the four corners of every shape sit, how far away each corner is
+   (s = 1 on the page, 0 at the meeting point) and which meeting point it belongs to. A drawn shape is never one of
+   those views: it is a mixture of all five, in amounts that always add up to one. */
+const N = 15;
+const PAINT = [
+  { bg: Y, word: K, c: [R, B, K, C, K, L, K, M, K, Y, C, K, O, C, K] },
+  { bg: C, word: K, c: [Y, K, R, K, R, K, K, R, C, K, Y, K, Y, K, R] },
+  { bg: K, word: C, c: [Y, L, L, C, L, L, B, B, K, L, K, B, B, C, R] },
+  { bg: L, word: K, c: [O, K, Y, K, C, K, K, C, R, K, R, K, Y, K, R] },
+  { bg: G, word: K, c: [Y, K, C, K, K, M, K, M, K, Y, C, K, C, R, K] },
+];
+
+let W = 0, H = 0, phone = false, U = 1;
+/* A view is written in page fractions; on a phone the picture is moved into its own part of the page. */
+const FRAME = [[-.62, 1.62, .33, .67], [-.62, 1.62, .33, .67], [-.68, 1.62, .11, .55], [-.62, 1.62, .05, .7], [-.62, 1.62, .33, .67]];
+let fr = null;
+const X = x => phone ? (fr[0] + fr[1] * x) * W : x * W, Yy = y => phone ? (fr[2] + fr[3] * y) * H : y * H;
+const sh = (v, p, r1 = 0, r2 = 0) => ({ v, p, r1, r2 });
+/* corners: [x, y, s] in the order top-left, top-right, bottom-right, bottom-left of the shape's own square */
+const P = (x, y) => [X(x), Yy(y)];
+const toward = (v, a, s) => [v[0] + (a[0] - v[0]) * s, v[1] + (a[1] - v[1]) * s, s];
+/* a flat strip from near edge a-b, running to the meeting point; its own "top" is the far end */
+const strip = (v, a, b, s0, s1 = 1) => sh(v, [toward(v, a, s0), toward(v, b, s0), toward(v, b, s1), toward(v, a, s1)]);
+const lerp2 = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t)];
+const fan = (out, at, v, a, b, s0, shares, s1 = 1) => {
+  let T = 0, t = 0; for (let i = 0; i < shares.length; i++) T += shares[i] * gain(at + i);
+  for (let i = 0; i < shares.length; i++) { const q = t / T; t += shares[i] * gain(at + i); out[at + i] = strip(v, lerp2(a, b, q), b, s0, s1); }
+};
+/* the same for an upright wall: left end at depth sl, right end at depth sr, first share along a (its top) */
+const wall = (out, at, v, a, b, sl, sr, shares) => {
+  let T = 0, t = 0; for (let i = 0; i < shares.length; i++) T += shares[i] * gain(at + i);
+  for (let i = 0; i < shares.length; i++) { const q = t / T; t += shares[i] * gain(at + i); const c = lerp2(a, b, q), d = lerp2(a, b, Math.min(1, t / T + .02)); out[at + i] = sh(v, [toward(v, c, sl), toward(v, c, sr), toward(v, d, sr), toward(v, d, sl)]); }
+};
+/* openings in a wall that runs away from near edge a(top)-b(bottom); each takes its share of the length */
+const arcade = (out, ids, v, a, b, s1, s0, top, gap, shares, round) => {
+  const n = ids.length; let T = gap * (n + 1), t = gap; ids.forEach((id, i) => T += shares[i] * gain(id));
+  const S = u => 1 / mix(1 / s1, 1 / s0, u);
+  ids.forEach((id, i) => {
+    const w = shares[i] * gain(id), u0 = t / T, u1 = (t + w) / T; t += w + gap;
+    const tt = clamp(top - .05 * (gain(id) - 1) * 2, .05, .9), A = lerp2(a, b, tt);
+    out[id] = sh(v, [toward(v, A, S(u1)), toward(v, A, S(u0)), toward(v, b, S(u0)), toward(v, b, S(u1))], round);
+  });
+};
+/* a frontal shape: centre x, base y, width and height in U */
+const front = (v, cx, by, w, h, s, r1 = 0, r2 = 0) => {
+  const x = cx, x0 = x - w * U / 2, x1 = x + w * U / 2, y1 = by, y0 = by - h * U;
+  return sh(v, [[x0, y0, s], [x1, y0, s], [x1, y1, s], [x0, y1, s]], r1, r2);
+};
+const disc = (v, cx, cy, r, s) => front(v, cx, cy + r * U, 2 * r, 2 * r, s, .5, .5);
+const arch = (v, cx, by, w, h, s) => front(v, cx, by, w, h, s, w / 2 / h);
+
+const VIEW = [
+  /* landing: the ground aims at one point, the wall at another */
+  () => {
+    const o = [], v = P(.655, .5), u = P(.40, .62);
+    o[0] = disc(v, X(.645), Yy(.42), .31 * gain(0), .2);
+    fan(o, 1, v, P(-1.2, 1.12), P(2.0, 1.12), .001, [1, .7, .55, .45, 1.6]);
+    const a = P(1.03, phone ? .02 : -.78), b = P(1.03, 1.27);
+    wall(o, 6, u, a, b, .33, 1.3, [.19, 1]);
+    arcade(o, [8, 9, 10], u, a, b, .97, .34, .42, .24, [.62, .62, .62], .3);
+    const e = P(1.3, -.2), f = P(1.3, 1.4);
+    wall(o, 11, u, e, f, .97, 1, [.1, 1]);
+    arcade(o, [13, 14], u, e, f, .995, .975, .4, .3, [1, 1], .3);
+    return o;
+  },
+  /* about: straight ahead, everything agrees on one point */
+  () => {
+    const o = [], v = P(.68, .60), x = X(.68);
+    o[0] = disc(v, x, Yy(.42), .1, .2);
+    fan(o, 1, v, P(-.55, 1.15), P(1.91, 1.15), .33, [1.2, .5, .7, .5, 1.2]);
+    const w = [.94, .80, .60, .42, .26], id = [6, 7, 8, 9, 10];
+    id.forEach((q, i) => { const k = gain(q) ** .28, s = w[i] * .9; o[q] = arch(v, x, mix(v[1], Yy(.80), .15 + .85 * w[i]), w[i] * k, (w[i] * .84 + .02) * k, s); });
+    fan(o, 11, v, P(.42, 1.15), P(.94, 1.15), .13, [.16, 1]);
+    o[13] = arch(v, x, v[1] + .07 * U, .13, .17, .12);
+    o[14] = disc(v, x, v[1] + .03 * U, .03, .1);
+    return o;
+  },
+  /* expertise: from above, looking down a deep well */
+  () => {
+    const o = [], v = P(.715, .69), cx = X(.79), cy = Yy(.45), hw = (phone ? .5 : .62) * U, an = -.28, cs = Math.cos(an), sn = Math.sin(an);
+    const at = (x, y) => [cx + hw * (x * cs - y * sn), cy + hw * (x * sn + y * cs)], tl = at(-1, -1), tr = at(1, -1), br = at(1, 1), bl = at(-1, 1);
+    o[0] = disc(v, v[0], v[1], .03, .2);
+    fan(o, 1, v, tl, tr, 1, [1, .7, .6, .7, 1], .455);
+    wall(o, 6, v, at(-1, -1.012), bl, 1, .455, [.14, 1]);
+    const S = [.46, .34, .235, .15]; [8, 9, 10, 13].forEach((q, i) => { const s = S[i] * Math.sqrt(gain(q)); o[q] = sh(v, [toward(v, tl, s), toward(v, tr, s), toward(v, br, s), toward(v, bl, s)]); });
+    wall(o, 11, v, at(1, -1.012), br, .455, 1, [.14, 1]);
+    o[14] = disc(v, v[0], v[1], .045, .05);
+    return o;
+  },
+  /* skills: from the ground, looking up */
+  () => {
+    const o = [], z = P(.76, -1.25), f = P(.6, .5);
+    o[0] = disc(z, X(phone ? .43 : .36), Yy(.80), .15 * Math.exp(S[0].g), .2);
+    const sx = phone ? [.03, .48, .02, .02, .02] : [.05, .08, .06, .07, .2], gain = i => phone ? 1 : Math.exp(S[i].g); let T = 0; sx.forEach((q, i) => T += q * gain(1 + i)); let y = .79;
+    sx.forEach((q, i) => { o[1 + i] = sh(f, [[X(-.25), Yy(y), 1], [X(1.25), Yy(y), 1], [X(1.25), Yy(1.6), 1], [X(-.25), Yy(1.6), 1]]); y += q * gain(1 + i) / T * .46; });
+    const tower = (ids, x0, x1, by, s0, edge, op, shares) => {
+      const a = P(x0, by), b = P(x1, by); const e = edge * Math.exp(S[ids].g), m = e / (e + Math.exp(S[ids + 1].g)); o[ids] = strip(z, a, lerp2(a, b, m + .02), s0); o[ids + 1] = strip(z, lerp2(a, b, m), b, s0);
+      const l = lerp2(a, b, m), n = op.length; let tot = .1 * (n + 1), t = .0; op.forEach((q, i) => tot += shares[i] * Math.exp(S[q].g));
+      const Z = u => 1 / mix(1, 1 / .42, u);
+      op.forEach((q, i) => { const h = shares[i] * Math.exp(S[q].g), a0 = t / tot, a1 = (t + h) / tot; t += h + .12;
+        const c = lerp2(l, b, .22), d = lerp2(l, b, .78); o[q] = sh(z, [toward(z, c, Z(a1)), toward(z, d, Z(a1)), toward(z, d, Z(a0)), toward(z, c, Z(a0))], .4); });
+    };
+    tower(6, .45, .755, .86, .3, .2, [8, 9, 10], [.5, .4, .4]);
+    tower(11, .79, 1.13, .93, .3, .2, [13, 14], [.6, .5]);
+    return o;
+  },
+  /* projects: a corner, two points at once */
+  () => {
+    const o = [], l = P(-.30, .40), r = P(.50, .50), t = P(.645, .10), b = P(.645, .84), c = P(.645, 2.6), t2 = P(1.04, phone ? .02 : -.62), b2 = P(1.04, 1.16);
+    o[0] = disc(r, X(.70), Yy(.17), .19 * gain(0), .2);
+    fan(o, 1, l, b, c, 1.9, [.2, .26, 2], .02);
+    fan(o, 4, r, P(1.01, 1.7), b2, .1, [1, .8]);
+    wall(o, 6, l, t, b, .77, 1, [.1, 1]); arcade(o, [8, 9, 10], l, t, b, .985, .78, .3, .14, [.7, .7, .7], .3);
+    wall(o, 11, r, t2, b2, .36, 1.3, [.1, 1]); arcade(o, [13, 14], r, t2, b2, .93, .38, .34, .3, [.8, .8], .3);
+    return o;
+  },
+];
+
+/* how tightly each shape is tied to each other shape: by kin, and by a few long-distance pairs */
+const TIE = Array.from({ length: N }, () => new Float64Array(N).fill(.06));
+const tie = (a, b, x) => { TIE[a][b] = TIE[b][a] = x; };
+for (const q of [[1, 2, 3, 4, 5], [7, 8, 9, 10], [12, 13, 14]]) q.forEach(a => q.forEach(b => a !== b && tie(a, b, .16)));
+tie(6, 7, .7); tie(11, 12, .7);
+tie(0, 9, .95); tie(0, 3, .5); tie(8, 1, .95); tie(10, 5, .8); tie(7, 2, .8); tie(4, 9, .5); tie(6, 3, .7); tie(12, 1, .8); tie(13, 0, .7); tie(14, 3, .8);
+for (let i = 0; i < N; i++) TIE[i][i] = 1;
+const ROW = TIE.map((r, i) => { let t = 0; r.forEach((x, k) => k !== i && (t += x)); return r.map((x, k) => k === i ? 0 : x / t); });
+/* how strongly each section pulls on each shape */
+const PULL = [
+  [],
+  [.5, .2, .5, 1, .5, .2, .9, .9, 1, .8, .3, .5, .5, .4, .3],
+  [.2, .9, 1, .8, .5, .2, .5, .5, .2, .3, 1, .3, .3, .3, .5],
+  [.45, 0, 0, 0, 0, 0, .55, .55, .6, .7, .8, .9, .9, .5, .5],
+  [.6, 1, .6, .3, .7, 1, .5, .5, .8, .4, .2, 1, 1, 1, 1],
+];
+const MASS = [1.0, 1.5, 1.35, 1.1, 1.25, 1.6, 1.45, 1.45, 1.0, .9, .8, 1.4, 1.4, .9, .8];
+ROW[6] = ROW[7]; ROW[11] = ROW[12]; /* a wall and its edge are one weight */
+
+/* ---------------------------------------------------------------- state */
+const A5 = () => new Float64Array(NV);
+const S = Array.from({ length: N }, (_, i) => ({ q: A5(), w: A5(), wv: A5(), dx: 0, dy: 0, vx: 0, vy: 0, g: 0, gv: 0, d: 0, dv: 0, lay: [{ c: K, k: 1 }], lend: 0, lendC: K, lx: 0, ly: 0 }));
+const gain = i => Math.exp(S[i].g);
+let sec = 0, from = 0, time = 0, seed = 7, bgLay = [{ c: Y, k: 1 }];
+const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+const PH = Array.from({ length: N }, () => [rnd() * 6.28, rnd() * 6.28]);
+let ptr = null, lastPtr = -99, over = -1, link = -1, press = null, idle = { j: 1, k: 0 };
+let views = null;
+
+/* ---------------------------------------------------------------- the words */
+const els = [...document.querySelectorAll('.w')], homeA = document.getElementById('home');
+const wName = 0, wTag = 1, wNav = [2, 3, 4, 5], wLine = [6, 7, 8, 9];
+const T = els.map((e, i) => ({ e, big: i === 0 || (i > 1 && i < 6), w: A5(), wv: A5(), q: A5(), bar: e.querySelector('i'), a: e.querySelector('a'), ww: 0, hh: 0, g: 0, gv: 0 }));
+const measure = () => T.forEach(t => { t.ww = t.e.offsetWidth; t.hh = t.e.offsetHeight; });
+let slots = null;
+function layoutWords() {
+  const m = phone ? 22 : clamp(W * .052, 28, 104), top = phone ? 24 : clamp(H * .075, 24, 84);
+  const big = phone ? Math.min(W * .185, H * .1) : Math.min(W * .094, H * .165), small = phone ? 22 : 25;
+  const nav = phone ? 25 : clamp(W * .0245, 24, 38), tag = phone ? 18 : clamp(W * .0165, 17, 24);
+  const row = (j, x, y, size) => { /* links share one fixed length: when one grows the others give way */
+    const list = wNav.filter((_, i) => i + 1 !== j), gap = size * (phone ? .55 : .8); let sum = 0, tot = 0;
+    list.forEach(i => { sum += T[i].ww; tot += T[i].ww * Math.exp(T[i].g); });
+    const f = sum / tot; const o = {}; list.forEach(i => { const z = size * Math.exp(T[i].g) * f; o[i] = [x, y + (size - z) * .78, z]; x += T[i].ww * z / 100 + gap; }); return o;
+  };
+  slots = [];
+  for (let j = 0; j < NV; j++) {
+    const s = slots[j] = [];
+    let y;
+    if (!j) { s[0] = [m, top, big]; y = top + big * 1.88 + big * .22; s[1] = [m, y, tag]; Object.assign(s, row(0, m, y + tag * 1.3 + nav * .75, nav)); }
+    else {
+      s[0] = [m, top, small];
+      y = phone ? top + 74 : j === 1 ? H * .34 : j === 2 ? H - top - big * .94 - tag * 1.3 - nav * 2 - big * .3 : top + small * 1.88 + H * .05;
+      if (phone && j === 2) y = H * .71; if (phone && j === 3) y = H * .68;
+      s[1 + j] = [m, y, big]; y += big * .94 + big * .16; s[5 + j] = [m, y, tag];
+      Object.assign(s, row(j, m, y + tag * 1.3 + nav * .8, nav));
+    }
+    /* a line that is not in use has gone back to the meeting point */
+    const v = [X(.66), Yy(.55)]; for (let i = 0; i < T.length; i++) if (!s[i]) s[i] = [v[0], v[1], .4];
+  }
+}
+
+/* square to four corners, as a css matrix */
+function homography(w, h, p) {
+  const [a, b, c, d] = p, dx1 = b[0] - c[0], dx2 = d[0] - c[0], dx3 = a[0] - b[0] + c[0] - d[0], dy1 = b[1] - c[1], dy2 = d[1] - c[1], dy3 = a[1] - b[1] + c[1] - d[1];
+  const den = dx1 * dy2 - dx2 * dy1 || 1e-9, gg = (dx3 * dy2 - dx2 * dy3) / den, hh = (dx1 * dy3 - dx3 * dy1) / den;
+  const m = [b[0] - a[0] + gg * b[0], d[0] - a[0] + hh * d[0], a[0], b[1] - a[1] + gg * b[1], d[1] - a[1] + hh * d[1], a[1], gg, hh];
+  return `matrix3d(${[m[0] / w, m[3] / w, 0, m[6] / w, m[1] / h, m[4] / h, 0, m[7] / h, 0, 0, 1, 0, m[2], m[5], 0, 1].map(x => +x.toFixed(7)).join()})`;
+}
+function placeWords() {
+  layoutWords();
+  for (let i = 0; i < T.length; i++) {
+    const t = T[i]; let x = 0, y = 0, z = 0, mx = 0, vx = 0, vy = 0;
+    for (let j = 0; j < NV; j++) { const s = slots[j][i], w = t.w[j]; x += w * s[0]; y += w * s[1]; z += w * Math.log(s[2]); mx = Math.max(mx, w); }
+    z = Math.exp(z);
+    const k = z / (t.big ? 100 : 20), w = t.ww * k, h = t.hh * k, tilt = .8 * smooth(.03, .5, 1 - mx);
+    t.e.style.visibility = z < 3 ? 'hidden' : 'visible';
+    if (tilt < .002) t.e.style.transform = `translate(${x.toFixed(2)}px,${y.toFixed(2)}px) scale(${k.toFixed(5)})`;
+    else { const v = [clamp(S[7].px, W * .55, W), clamp(S[7].py, H * .25, H * .8)], n = Math.exp(-tilt * clamp(w / (W * .5), .12, 1)), f = (a, s) => [v[0] + (a[0] - v[0]) * s, v[1] + (a[1] - v[1]) * s];
+      t.e.style.transform = homography(t.ww, t.hh, [[x, y], f([x + w, y], n), f([x + w, y + h], n), [x, y + h]]); }
+    if (t.a) { t.a.style.setProperty('--st', (z > 60 ? 1.5 : mix(3.4, 1.5, smooth(24, 60, z))).toFixed(2) + 'px'); const own = t.w[i ? i - 1 : 0]; t.bar.style.transform = `scaleX(${clamp(1 - own * 1.02, 0, 1).toFixed(3)})`; }
+  }
+}
+
+/* ---------------------------------------------------------------- one step */
+const OM = 4.1, ZE = .8, DT = 1 / 120;
+function step() {
+  time += DT;
+  const quiet = time - lastPtr > 3.5 && link < 0 && !press;
+  /* left alone on the landing page, the sections take turns pulling a little */
+  const it = quiet && !sec ? .5 - .5 * Math.cos((time % 7) / 7 * 6.2832) : 0;
+  if (time % 7 < DT) idle.j = 1 + (idle.j % 4);
+  idle.k += (it - idle.k) * DT * 2;
+  /* a press leans the whole picture toward the section that shape belongs to most; let go and it swings back */
+  const lean = press ? press.j : link > 0 && link !== sec ? link : idle.j, leanK = press ? (sec ? (phone ? .06 : .13) : .36) : link > 0 && link !== sec ? .17 : idle.k * .05;
+  const h = press ? press.i : over;
+  aim(h, quiet);
+  for (let i = 0; i < N; i++) {
+    const s = S[i], pull = leanK * PULL[lean][i], om = OM / MASS[i];
+    for (let j = 0; j < NV; j++) {
+      const want = (j === sec ? 1 - pull : 0) + (j === lean ? pull : 0);
+      s.q[j] += (want - s.q[j]) * DT * 6.5 / MASS[i];
+      let near = 0; for (let k = 0; k < N; k++) near += ROW[i][k] * S[k].w[j];
+      const t = mix(s.q[j], near, .3);
+      s.wv[j] += (om * om * 1.9 * (t - s.w[j]) - 2 * ZE * om * 1.38 * s.wv[j]) * DT;
+    }
+    const { tx, ty, tg } = s;
+    const o2 = (press ? 7.5 : 4.2) / Math.sqrt(MASS[i === 6 || i === 11 ? i + 1 : i]);
+    s.vx += (o2 * o2 * (tx - s.dx) - 2 * .66 * o2 * s.vx) * DT; s.vy += (o2 * o2 * (ty - s.dy) - 2 * .66 * o2 * s.vy) * DT;
+    s.gv += (o2 * o2 * (tg - s.g) - 2 * .7 * o2 * s.gv) * DT;
+    s.dv += (-121 * s.d - 2 * .5 * 11 * s.dv) * DT;
+    /* what the pointed-at shape lends to the shapes tied to it: its colour, coming up from the far end */
+    const a = h >= 0 && i !== h ? TIE[h][i] : 0, cc = h >= 0 ? col(h) : K, give = a > .45 && cc !== col(i) ? (.3 + .35 * a) * (UPRIGHT(i) ? .3 : 1) : 0;
+    if (give && s.lend < .02) s.lendC = cc;
+    s.lend += ((give && s.lendC === cc ? give : 0) - s.lend) * DT * 3.2;
+    layer(s.lay, i);
+  }
+  for (const s of S) { for (let j = 0; j < NV; j++) s.w[j] += s.wv[j] * DT; s.dx += s.vx * DT; s.dy += s.vy * DT; s.g += s.gv * DT; s.d += s.dv * DT; }
+  for (let i = 0; i < T.length; i++) {
+    const t = T[i], own = i === 0 || i === 1 ? 0 : i < 6 ? i - 1 : i - 5, ms = own === from && i !== 0 ? .72 : i < 6 ? 1 + .25 * Math.abs(own - sec) / 4 : 1.1;
+    for (let j = 0; j < NV; j++) { t.q[j] += ((j === sec ? 1 : 0) - t.q[j]) * DT * 7 / ms; const om = 5.6 / ms; t.wv[j] += (om * om * (t.q[j] - t.w[j]) - 2 * .9 * om * t.wv[j]) * DT; t.w[j] += t.wv[j] * DT; }
+    const tg = i > 1 && i < 6 && link > 0 ? (link === i - 1 ? .24 : -.05) : 0;
+    t.gv += (90 * (tg - t.g) - 2 * .7 * 9.5 * t.gv) * DT; t.g += t.gv * DT;
+  }
+  layer(bgLay, -1);
+  if (press && !press.held && time - press.t > .55) press = null;
+}
+/* the meeting point: tied shapes follow the pointer, the others lean a little the other way */
+const KIN = [[0], [1, 2, 3, 4, 5], [6, 7], [8, 9, 10], [11, 12], [13, 14]], HOLD = [0, .8, 1, .5, 1, .5];
+function aim(h, quiet) {
+  const p = press || ptr;
+  for (let i = 0; i < N; i++) {
+    const s = S[i]; s.tx = s.ty = s.tg = 0;
+    if (h >= 0 && p) {
+      const a = TIE[h][i], k = press ? (a > .3 ? .85 * a : a > .1 ? .25 : -.12) : (a > .3 ? .24 * a : a > .1 ? .05 : -.05);
+      let tx = (p.x - s.bx) * k, ty = (p.y - s.by) * k;
+      const lim = (press ? .26 : .1) * Math.min(W, H * 1.6), l = Math.hypot(tx, ty); if (l > lim) { tx *= lim / l; ty *= lim / l; }
+      /* nothing is ever pushed into the words */
+      tx = Math.max(tx, -W * (phone ? .2 : sec ? .035 : i ? .15 : .05)); if (phone) ty = sec === 2 || sec === 3 ? Math.min(ty, H * .02) : Math.max(ty, -H * .03);
+      s.tx = tx; s.ty = ty; s.tg = (a > .3 ? .62 * a : a > .1 ? -.12 : -.3) * (press ? 1.3 : 1) * (sec ? .7 : 1); if (!i) s.tg = Math.min(s.tg, .06);
+    } else if (quiet) { const am = (sec ? .003 : .014) * W; s.tx = am * Math.sin(time * .45 + PH[i][0]); s.ty = am * .6 * Math.sin(time * .37 + PH[i][1]); }
+  }
+  KIN.forEach((q, n) => { let x = 0, y = 0; q.forEach(i => { x += S[i].tx / q.length; y += S[i].ty / q.length; }); q.forEach(i => { S[i].tx = mix(S[i].tx, x, HOLD[n]); S[i].ty = mix(S[i].ty, y, HOLD[n]); }); });
+}
+function layer(l, i) {
+  for (let k = 1; k < l.length; k++) l[k].k = Math.min(1, l[k].k + DT * (i < 0 ? .95 : 1.1 / MASS[i]) * (.35 + 2.1 * Math.sqrt(l[k].k * (1.05 - l[k].k))));
+  while (l.length > 1 && l[1].k >= 1) l.shift();
+}
+const col = i => S[i].lay[S[i].lay.length - 1].c;
+
+function go(j, hard) {
+  if (j === sec && !hard) return;
+  from = sec; sec = j; over = -1; press = null; const p = PAINT[j];
+  if (hard || reduce.matches) {
+    for (const s of [...S, ...T]) for (let k = 0; k < NV; k++) { s.q[k] = s.w[k] = +(k === j); s.wv[k] = 0; }
+    S.forEach((s, i) => { s.lay = [{ c: p.c[i], k: 1 }]; s.dx = s.dy = s.vx = s.vy = s.g = s.gv = s.d = s.dv = s.lend = 0; }); T.forEach(t => t.g = t.gv = 0); bgLay = [{ c: p.bg, k: 1 }];
+  } else {
+    /* the press lands: everything is knocked back toward its meeting point, hardest where the pull is strongest */
+    S.forEach((s, i) => { s.dv -= .35 + 1.3 * (j ? PULL[j][i] : PULL[from][i]); if (col(i) !== p.c[i]) s.lay.push({ c: p.c[i], k: 0 }); if (s.lay.length > 5) s.lay.splice(1, 1); });
+    if (bgLay[bgLay.length - 1].c !== p.bg) bgLay.push({ c: p.bg, k: 0 }); if (bgLay.length > 5) bgLay.splice(1, 1);
+  }
+}
+
+/* ---------------------------------------------------------------- drawing */
+const CAP = 60, UV = [];
+function outline(r1, r2) { /* a square whose top and bottom can round into an arch or a disc */
+  let n = 0; for (let i = 0; i <= CAP; i++) { const a = Math.PI * (1 - i / CAP); UV[n++] = .5 + .5 * Math.cos(a); UV[n++] = r1 * (1 - Math.sin(a)); }
+  for (let i = 0; i <= CAP; i++) { const a = Math.PI * i / CAP; UV[n++] = .5 + .5 * Math.cos(a); UV[n++] = 1 - r2 * (1 - Math.sin(a)); }
+  return n;
+}
+function solve() {
+  views = VIEW.map((f, j) => { fr = FRAME[j]; return f(); }); fr = FRAME[sec];
+  for (let i = 0; i < N; i++) {
+    const s = S[i]; let vx = 0, vy = 0, r1 = 0, r2 = 0; const q = s.c || (s.c = [0, 1, 2, 3].map(() => [0, 0, 1])); q.forEach(c => c[0] = c[1] = c[2] = 0);
+    for (let j = 0; j < NV; j++) {
+      const w = s.w[j], o = views[j][i]; if (!w) continue; vx += w * o.v[0]; vy += w * o.v[1]; r1 += w * o.r1; r2 += w * o.r2;
+      for (let k = 0; k < 4; k++) { const c = o.p[k], z = c[2]; q[k][0] += w * c[0]; q[k][1] += w * c[1]; q[k][2] += w * Math.sqrt(z); }
+    }
+    s.bx = vx; s.by = vy; s.px = vx + s.dx; s.py = vy + s.dy; s.r1 = clamp(r1, 0, 1); s.r2 = clamp(r2, 0, 1 - s.r1);
+    for (let k = 0; k < 4; k++) { const c = q[k], z = Math.max(.03, c[2]) ** 2, e = Math.exp(s.d); /* the near end holds, the far end goes with the point */
+      c[0] = s.px + (c[0] - vx - s.dx * z) * e; c[1] = s.py + (c[1] - vy - s.dy * z) * e; c[2] = z; }
+  }
+}
+const UPRIGHT = i => i === 6 || i === 7 || i === 11 || i === 12;
+const OPEN = i => i === 0 || (i > 7 && i < 11) || i > 12;
+function path(i, k) {
+  const s = S[i], [a, b, c, d] = s.c, za = 1 / a[2], zb = 1 / b[2], zc = 1 / c[2], zd = 1 / d[2], n = outline(s.r1, s.r2), o = OPEN(i), ry = i ? 1 : .5;
+  g.beginPath();
+  for (let m = 0; m < n; m += 2) {
+    let u = UV[m], v = UV[m + 1]; if (k < 1) { if (o) { u = .5 + (u - .5) * k; v = ry + (v - ry) * k; } else if (UPRIGHT(i)) v = 1 - (1 - v) * k; else v *= k; }
+    const wa = (1 - u) * (1 - v) * za, wb = u * (1 - v) * zb, wc = u * v * zc, wd = (1 - u) * v * zd, t = wa + wb + wc + wd;
+    g.lineTo((wa * a[0] + wb * b[0] + wc * c[0] + wd * d[0]) / t, (wa * a[1] + wb * b[1] + wc * c[1] + wd * d[1]) / t);
+  }
+  g.closePath();
+}
+function draw() {
+  solve();
+  g.fillStyle = bgLay[0].c; g.fillRect(0, 0, W, H);
+  for (let n = 1; n < bgLay.length; n++) { /* a new ground colour opens out of the meeting point like a door */
+    const k = bgLay[n].k, x = clamp(S[3].px, W * .5, W), y = clamp(S[3].py, H * .3, H * .8), q = 1.05 * k * Math.hypot(x, y);
+    g.fillStyle = bgLay[n].c; g.beginPath(); g.arc(x, y, q, Math.PI, 0); g.lineTo(x + q, y + k * H); g.lineTo(x - q, y + k * H); g.fill();
+  }
+  for (let i = 0; i < N; i++) {
+    const s = S[i]; for (const l of s.lay) { if (l.k < .004) continue; path(i, l.k); g.fillStyle = l.c; g.fill(); }
+    if (s.lend > .01) { path(i, s.lend); g.fillStyle = s.lendC; g.fill(); }
+  }
+  const b = bgLay[bgLay.length - 1]; document.body.style.setProperty('--word', PAINT[b.k > .55 ? sec : from].word);
+  placeWords();
+}
+const dearest = i => { let b = 0; for (let j = 1; j < NV; j++) if (j !== sec && (!b || PULL[j][i] > PULL[b][i])) b = j; return b; };
+function hit(x, y) { for (let i = N - 1; i >= 0; i--) { path(i, 1); if (g.isPointInPath(x * dpr, y * dpr)) return i; } return -1; }
+
+/* ---------------------------------------------------------------- page */
+let dpr = 1, last = 0, acc = 0, ready = false;
+function size() {
+  const w = innerWidth, h = innerHeight; if (w < 2 || h < 2) { W = 0; return; }
+  W = w; H = h; phone = W < H * .82; U = phone ? H * .56 : Math.min(H, W / 1.45); dpr = Math.min(2, devicePixelRatio || 1);
+  cv.width = W * dpr; cv.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); measure(); if (ready) draw();
+}
+function frame(t) {
+  requestAnimationFrame(frame); if (!W) { size(); return; }
+  if (reduce.matches) { last = t; return; }
+  acc += Math.min(.05, (t - last) / 1000 || 0); last = t; while (acc >= DT) { step(); acc -= DT; } 
+  draw(); if (ptr && !press) over = hit(ptr.x, ptr.y);
+}
+const read = () => Math.max(0, NAMES.indexOf(location.hash.slice(1)));
+const titles = ['Francisco Ramirez · AI engineer', 'About', 'Expertise', 'Skills', 'Projects'];
+function meta() {
+  document.title = sec ? titles[sec] + ' · Francisco Ramirez' : titles[0];
+  T.forEach((t, i) => { if (i > 1 && i < 6) i - 1 === sec ? t.a.setAttribute('aria-current', 'page') : t.a.removeAttribute('aria-current'); if (i === 1 || i > 5) t.e.setAttribute('aria-hidden', String((i === 1 ? 0 : i - 5) !== sec)); });
+}
+function route() {
+  const j = read(); if (j === sec) return; const was = sec; link = -1; go(j); meta();
+  (j ? homeA : T[1 + was].a).focus({ preventScroll: true }); link = -1; if (reduce.matches) draw();
+}
+addEventListener('hashchange', route);
+addEventListener('keydown', e => { if (e.key === 'Escape' && sec) location.hash = ''; });
+T.forEach((t, i) => { if (!t.a) return; const j = i ? i - 1 : 0;
+  t.a.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch') { link = j; ptr = null; over = -1; } }); t.a.addEventListener('pointerleave', () => link = -1);
+  t.a.addEventListener('focus', () => { if (t.a.matches(':focus-visible')) link = j; }); t.a.addEventListener('blur', () => link = -1); t.a.addEventListener('dragstart', e => e.preventDefault()); });
+cv.addEventListener('pointermove', e => { ptr = { x: e.clientX, y: e.clientY }; lastPtr = time; if (press && press.held) { press.x = ptr.x; press.y = ptr.y; } });
+cv.addEventListener('pointerleave', () => { ptr = null; over = -1; });
+cv.addEventListener('pointerdown', e => {
+  if (reduce.matches || !W) return; const i = hit(e.clientX, e.clientY); if (i < 0) return; lastPtr = time; try { cv.setPointerCapture(e.pointerId); } catch {}
+  press = { x: e.clientX, y: e.clientY, i, j: dearest(i), t: time, held: true };
+  for (let k = 0; k < N; k++) S[k].dv -= k === i ? 5 : TIE[i][k] > .3 ? 3.6 * TIE[i][k] : -.7;
+});
+const up = e => { if (press) press.held = false; lastPtr = time; if (e.pointerType === 'touch') { ptr = null; over = -1; } };
+addEventListener('pointerup', up); addEventListener('pointercancel', up);
+addEventListener('resize', size); reduce.addEventListener('change', () => { go(sec, true); if (W) draw(); });
+window.study = { state() {
+  let bad = 0, move = 0, sum = 0; for (const s of S) { for (const x of [...s.w, ...s.wv, s.dx, s.dy, s.g, s.d, s.lend, ...(s.c || []).flat()]) if (!isFinite(x)) bad++; let t = 0; for (let j = 0; j < NV; j++) { move = Math.max(move, Math.abs(s.w[j] - (j === sec))); t += s.w[j]; } sum = Math.max(sum, Math.abs(t - 1)); }
+  for (const t of T) for (const x of t.w) if (!isFinite(x)) bad++;
+  return { section: NAMES[sec] || 'home', travelling: move > .25, off: +move.toFixed(3), shareError: +sum.toExponential(1), over, bad };
+}, hit, step, draw };
+document.fonts.load('100px "Poiret One"').then(() => Promise.all([document.fonts.load('500 20px Jost'), document.fonts.ready])).finally(() => { size(); go(read(), true); meta(); ready = true; if (W) draw(); requestAnimationFrame(frame); });
+</script>
+</body>
+</html>

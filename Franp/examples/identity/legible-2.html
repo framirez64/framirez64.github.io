@@ -1,0 +1,831 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Francisco Ramirez</title>
+<link rel="icon" href="data:,">
+<style>
+@font-face { font-family: "Archivo"; font-weight: 100 900; font-stretch: 62% 125%; font-display: block;
+  src: url("../../fonts/Archivo,Jost,Poiret_One/Archivo/Archivo-VariableFont_wdth,wght.ttf") format("truetype"); }
+@font-face { font-family: "Jost"; font-weight: 100 900; font-display: block;
+  src: url("../../fonts/Archivo,Jost,Poiret_One/Jost/Jost-VariableFont_wght.ttf") format("truetype"); }
+:root { --ink: #1e1c19; --paper: #efe6d4; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+body { background: linear-gradient(#dba763, #f3cf8c 62%, #dc9a4c 62%); color: var(--ink); font-family: Jost, sans-serif;
+  touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+/* The name and the links are drawn inside the scene. These are the real ones, lying exactly over them. */
+#words { position: fixed; left: 0; top: 0; color: transparent; pointer-events: none; }
+h1 { margin: 0; font: 800 60px/.9 Archivo, sans-serif; font-stretch: 125%; text-transform: uppercase; }
+h1 span { display: block; }
+#words p { margin: .8em 0 0; font-size: 20px; font-weight: 500; }
+nav a { position: fixed; left: 0; top: 0; color: transparent; font-size: 20px; overflow: hidden; cursor: pointer; touch-action: none; }
+.dragging, .dragging nav a { cursor: grabbing; }
+nav a:focus-visible { outline: 3px solid var(--paper); outline-offset: -6px; }
+.plain canvas, .plain #tools { display: none; }
+.plain #words { color: var(--ink); padding: 6vh 5vw; }
+.plain h1 { font-size: min(11vw, 120px); }
+.plain nav { position: fixed; left: 5vw; right: 5vw; bottom: 16vh; display: flex; flex-wrap: wrap; gap: 12px; }
+.plain nav a { position: static; flex: 1 1 140px; color: var(--paper); background: var(--ink); font: 700 24px Archivo, sans-serif; padding: 60px 18px 18px; }
+#none { display: none; position: fixed; left: 5vw; right: 5vw; bottom: 5vh; margin: 0; font-size: 17px; }
+.plain #none { display: block; }
+#tools { position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); display: flex; align-items: flex-end; gap: 8px; }
+#tools button, #tools summary { font: 500 14px/20px Jost, sans-serif; color: var(--ink); background: var(--paper); border: 0; border-radius: 0; padding: 8px 14px; cursor: pointer; }
+#tune { background: var(--paper); font-size: 14px; font-weight: 500; touch-action: auto; }
+#tune summary { list-style: none; }
+#tune summary::-webkit-details-marker { display: none; }
+#tune form { padding: 2px 14px 14px; width: 232px; }
+#tune label { display: block; margin-top: 8px; }
+#tune input { display: block; width: 100%; margin: 4px 0 0; accent-color: var(--ink); touch-action: none; }
+#tune form button { color: var(--paper); background: var(--ink); padding: 7px 11px; margin: 14px 6px 0 0; }
+#tools :focus-visible { outline: 3px solid #c9492e; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+<main>
+  <div id="words"><h1><span>Francisco </span><span>Ramirez</span></h1><p>AI engineer · Omaha, NE</p></div>
+  <nav aria-label="Main"><a href="#">About</a><a href="#">Expertise</a><a href="#">Skills</a><a href="#">Projects</a></nav>
+  <p id="none">This page draws its desert with WebGL, which isn't available here. The links still work.</p>
+</main>
+<div id="tools">
+  <button type="button" id="back" hidden>Put the blocks back</button>
+  <details id="tune"><summary>Tuning</summary>
+    <form>
+      <label>Wind<input type="range" name="wind" min="0" max="3" step="0.01"></label>
+      <label>Block weight<input type="range" name="weight" min="0.3" max="2.5" step="0.01"></label>
+      <label>Sun weight<input type="range" name="sun" min="0.2" max="6" step="0.01"></label>
+      <label>Haze<input type="range" name="haze" min="0" max="3" step="0.01"></label>
+      <label>Time speed<input type="range" name="time" min="0" max="6" step="0.01"></label>
+      <label>Steepest sand<input type="range" name="repose" min="12" max="45" step="0.5"></label>
+      <button type="button" id="reset">Reset</button><button type="button" id="copy">Copy settings</button>
+    </form>
+  </details>
+</div>
+<script>
+'use strict';
+const DEFAULTS = { wind: 1, weight: 1, sun: 1, haze: 1, time: 1, repose: 33 };
+const SEED = 1965, set = { ...DEFAULTS };
+const $ = s => document.querySelector(s), RAD = Math.PI / 180;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
+function rng(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const rnd = rng(SEED);
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const cv = $('#scene'), links = [...document.querySelectorAll('nav a')];
+
+/* World: x right, y up, z away from the visitor, who stands at x = 0, z = 0. The walker is half a unit tall.
+   The lens is shifted, never tilted, so every vertical stays vertical. All blocks share one plane of depth,
+   so none can ever stand in front of another's name. */
+let W, H, scale, F, cx, hy, eye, tall, U;    // px: focal length, vanishing point; eye height; px per unit at the faces
+const ZF = 74, ZB = 86, ZM = 80;             // front, back and middle of the blocks
+
+/* ---------- solids: convex, given by planes [nx, ny, nz, d], inside where n·p + d < 0 ---------- */
+const norm = p => { const l = Math.hypot(p[0], p[1], p[2]); return p.map(v => v / l); };
+const through = (n, q) => norm([...n, -(n[0] * q[0] + n[1] * q[1] + n[2] * q[2])]);
+const side = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2] + p[3];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+function solid(planes) {
+  const verts = [], on = [];
+  for (let i = 0; i < planes.length; i++) for (let j = i + 1; j < planes.length; j++) for (let k = j + 1; k < planes.length; k++) {
+    const a = planes[i], b = planes[j], c = planes[k], bc = cross(b, c), det = a[0] * bc[0] + a[1] * bc[1] + a[2] * bc[2];
+    if (Math.abs(det) < 1e-7) continue;
+    const ca = cross(c, a), ab = cross(a, b);
+    const v = [0, 1, 2].map(m => -(a[3] * bc[m] + b[3] * ca[m] + c[3] * ab[m]) / det);
+    if (planes.some(p => side(p, v) > 1e-5)) continue;
+    const old = verts.findIndex(u => Math.hypot(u[0] - v[0], u[1] - v[1], u[2] - v[2]) < 1e-4);
+    if (old < 0) { verts.push(v); on.push(new Set([i, j, k])); } else [i, j, k].forEach(q => on[old].add(q));
+  }
+  const mid = [0, 1, 2].map(m => verts.reduce((s, v) => s + v[m], 0) / verts.length);
+  const faces = planes.map((p, i) => {
+    const vs = verts.filter((v, q) => on[q].has(i));
+    if (vs.length < 3) return [];
+    const c = [0, 1, 2].map(m => vs.reduce((s, v) => s + v[m], 0) / vs.length);
+    const u = norm([vs[0][0] - c[0], vs[0][1] - c[1], vs[0][2] - c[2]]), w = cross(p, u);
+    const ang = v => { const d = [v[0] - c[0], v[1] - c[1], v[2] - c[2]];
+      return Math.atan2(d[0] * w[0] + d[1] * w[1] + d[2] * w[2], d[0] * u[0] + d[1] * u[1] + d[2] * u[2]); };
+    return vs.sort((a, b) => ang(a) - ang(b));
+  });
+  const edges = [];
+  for (let a = 0; a < verts.length; a++) for (let b = a + 1; b < verts.length; b++) {
+    const both = [...on[a]].filter(q => on[b].has(q));
+    if (both.length === 2) edges.push([verts[a], verts[b], both[0], both[1]]);
+  }
+  return { planes, verts, mid, faces, edges };
+}
+/* The dark behind a solid is itself a convex volume: the faces that see the sun, plus one plane through
+   each silhouette edge, parallel to the light. Ground and air both test against these same planes. */
+const NP = 14;
+function darkness(S, x, y, s, out, o) {      // S stands at x, y
+  let n = 0;
+  const put = p => { if (n < NP) { out[o + 4 * n] = p[0]; out[o + 4 * n + 1] = p[1]; out[o + 4 * n + 2] = p[2]; out[o + 4 * n + 3] = p[3] - p[0] * x - p[1] * y; n++; } };
+  const lit = S.planes.map(p => p[0] * s[0] + p[1] * s[1] + p[2] * s[2] > 0);
+  for (const [a, b, i, j] of S.edges) if (lit[i] !== lit[j]) {
+    let p = through(cross([b[0] - a[0], b[1] - a[1], b[2] - a[2]], s), a);
+    if (side(p, S.mid) > 0) p = p.map(v => -v);
+    put(p);
+  }
+  S.planes.forEach((p, i) => { if (lit[i] && S.faces[i].length) put(p); });
+  while (n < NP) put([0, 0, 0, -1e4]);
+}
+
+/* ---------- the place ---------- */
+const NX = 320, NZ = 250, DX = .6, X0 = -96, Z0 = 24, ROCK = -16, N = NX * NZ;
+const J0 = Math.round((ZF - Z0) / DX), J1 = Math.round((ZB - Z0) / DX); // rows the blocks stand in
+const sand = new Float64Array(N), view = new Float32Array(N), air = new Float64Array(NZ);
+const cover = new Uint8Array(N);             // 1 + block, where one stands in the sand
+const WX = NX / 2, WZ = NZ / 2, wave = new Float32Array(WX * WZ), waveV = new Float32Array(WX * WZ); // the surface ringing
+let ringing = 0, busy = 0, sandAtStart = 1, sandDirty = true;
+const surf = c => ROCK + sand[c];
+let blocks, dark = new Float32Array(4 * NP * 4), figure;
+
+const G = 34, SINK = .12;                    // a block at rest stands this part of its loaded height deep
+const K = G / SINK, DRAG = 20 / 1.6, CREEP = 200; // the sand's answer per unit of footprint: to depth, speed squared, speed
+const SIZES = { // width, height, place
+  wide: [[14.5, 16.5, -37], [19.5, 12.5, -17], [13.5, 22.5, 10], [21, 39, 32]],
+  tall: [[14.5, 15, -11.5, 1], [18, 13, -11.5], [13, 16, 11.5, 3], [19, 22, 11.5]],
+};
+function layout() {
+  W = innerWidth; H = innerHeight; tall = W / H < .8;
+  if (tall) { F = Math.min(1.66 * W, .82 * H); hy = H * .64; eye = 20; } else { F = Math.min(.8 * W, 1.28 * H); hy = H * .6; eye = 15; }
+  cx = W / 2; U = F / ZF;
+  figure = tall ? [-1.2, 58] : [18, 61];
+}
+function box(w, h) { const a = w / 2, c = .55; return solid([
+  [1, 0, 0, -a], [-1, 0, 0, -a], [0, 1, 0, -h], [0, -1, 0, 0], [0, 0, 1, -ZB], [0, 0, -1, ZF],
+  through([1, 0, -1], [a, 0, ZF + c]), through([-1, 0, -1], [-a, 0, ZF + c]), through([0, 1, -1], [0, h, ZF + c])]); }
+function build(lift = 0) {
+  held = null; grains.fill(0); wave.fill(0); waveV.fill(0); cover.fill(0); shake.x = shake.v = 0;
+  lay();
+  blocks = SIZES[tall ? 'tall' : 'wide'].map(([w, h, x, on], id) => ({ id, w, h, x, y: 0, v: 0, vx: 0, m: w * h, on, cap: Math.min(h - 8, 12), S: box(w, h),
+    word: 6, frac: 0, level: 0, s: 0, max: 0, look: 0, flying: false, agit: 0 }));
+  for (const b of blocks) if (b.on !== undefined) b.y = blocks[b.on].h;
+  settle(4);
+  const base = sand.slice(); lay();          // they have stood here for ages: most of the rim has long blown away
+  for (let c = 0; c < N; c++) if (!cover[c]) sand[c] += Math.max(0, base[c] - sand[c]) * .25; else sand[c] = base[c];
+  sandAtStart = sandTotal();
+  for (let i = 0; i < 60; i++) { covers(); sandStep(false); }
+  for (const b of blocks) b.y += lift;
+  if (lift) uncover();
+  sandDirty = true; moved(false);
+}
+const project = (x, y, z) => [cx + F * x / z, hy - F * (y - eye) / z];
+
+/* ---------- sand ---------- */
+function lay() {
+  const r = rng(SEED), ph = r() * 6;
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+    const x = X0 + (i + .5) * DX, z = Z0 + (j + .5) * DX;
+    // long oblique dunes behind the row of blocks and at the visitor's feet, with a flat floor between
+    const off = Math.max(smooth(96, 122, z), .5 * smooth(56, 44, z));
+    const u = (x + .7 * (z - 60) + 4 * Math.sin(z * .05 + ph)) / 41, w = u - Math.floor(u);
+    const saw = w < .78 ? w / .78 : (1 - w) / .22;
+    sand[j * NX + i] = -ROCK + 4.4 * off * saw * (.65 + .35 * Math.sin(z * .06 + Math.floor(u) * 2)) + .16 * Math.sin(x * .11 + z * .07);
+  }
+  air.fill(0);
+}
+function sandTotal() { let s = 0; for (let i = 0; i < N; i++) s += sand[i]; for (let j = 0; j < NZ; j++) s += air[j];
+  for (let i = 0; i < NGR; i++) s += grains[i * 8 + 6]; return s; }
+
+const cellX = x => (x - X0) / DX;
+function span(b) { return [clamp(Math.round(cellX(b.x - b.w / 2)), 0, NX - 1), clamp(Math.round(cellX(b.x + b.w / 2)), 1, NX)]; }
+function covers() {
+  for (let j = J0; j < J1; j++) cover.fill(0, j * NX, j * NX + NX);
+  for (const b of blocks) if (b.y < 6) { const [a, e] = span(b);
+    for (let j = J0; j < J1; j++) for (let i = a; i < e; i++) if (surf(j * NX + i) > b.y - .06) cover[j * NX + i] = b.id + 1; }
+}
+let flip = 0;
+function sandStep(blow = true) {
+  const Kw = blow ? .05 * set.wind * set.wind : 0, fall = DX * Math.tan(14 * RAD);
+  if (Kw) for (let j = 0; j < NZ; j++) {     // each row, downwind: pick up, carry, drop
+    const o = j * NX, near = j < J0 ? J0 - j : j >= J1 ? j - J1 + 1 : 0, rush = 1 + .3 * Math.exp(-near / 5);
+    let lee = -99, q = air[j], prev = surf(o + NX - 1), ahead = 999; // air[j] left the far edge last step and comes in here
+    for (let i = NX - 60; i < NX; i++) lee = Math.max(lee - fall, surf(o + i) + (cover[o + i] ? 7 : 0));
+    for (let i = 0; i < NX; i++) {
+      const c = o + i, top = surf(c), wall = cover[c] > 0, stop = cover[o + (i + 1) % NX] > 0;
+      lee = Math.max(lee - fall, top + (wall ? 7 : 0));
+      if (wall) { sand[c] += q; q = 0; prev = top; continue; }
+      if (!near) { ahead = 999; for (let k = 1; k < 24; k += 2) if (cover[o + (i + k) % NX]) { ahead = k; break; } }
+      const open = clamp(1 - (lee - top) / .9, 0, 1), rise = clamp((top - prev) / DX, -.6, .6), g = near ? rush : 1 - .75 * Math.exp(-ahead / 9);
+      // the wind bites harder the higher a crest reaches into it, and can't lift the packed ground below: dunes stay dunes
+      const want = Kw * g * g * open * (1 + 1.3 * rise) * (1 + 5 * clamp((top - 2.2) / 1.2, 0, 2)) * clamp((top + 2.6) / .8, 0, 1);
+      const out = stop ? 0 : Math.min(q + (want - q) * .2, q + sand[c]); // no more than there is
+      sand[c] = Math.max(0, sand[c] + q - out); q = out; prev = top;
+    }
+    air[j] = q;
+  }
+  // too steep, and it slides
+  const lim = Math.tan(set.repose * RAD) * DX, back = flip++ & 1;
+  for (let n = 0; n < N; n++) {
+    const c = back ? N - 1 - n : n; if (cover[c]) continue;
+    const i = c % NX, j = (c / NX) | 0;
+    slide(c, i < NX - 1 ? c + 1 : c + 1 - NX, lim);
+    if (j < NZ - 1) { slide(c, c + NX, lim); if (i < NX - 1) slide(c, c + NX + 1, lim * 1.4142); if (i > 0) slide(c, c + NX - 1, lim * 1.4142); }
+  }
+}
+function slide(a, b, lim) {
+  const d = sand[a] - sand[b];
+  if (d <= lim && d >= -lim || cover[b]) return;
+  const m = d > 0 ? Math.min((d - lim) * .3, sand[a]) : -Math.min((-d - lim) * .3, sand[b]);
+  sand[a] -= m; sand[b] += m;
+}
+/* A block pressing down empties the space it takes: that sand goes to a rim round its foot, and a part is thrown. */
+function press(b) {
+  const [a, e] = span(b); let vol = 0;
+  for (let j = J0; j < J1; j++) for (let i = a; i < e; i++) { const c = j * NX + i, d = surf(c) - b.y; if (d > 0) { vol += d; sand[c] -= d; } }
+  if (vol < 1e-9) return;
+  if (b.v < -4 && !reduced.matches && !quiet) vol = toss(b, vol);
+  const R = 8; let sum = 0;
+  const ring = (f) => { for (let j = J0 - R; j < J1 + R; j++) for (let i = Math.max(0, a - R); i < Math.min(NX, e + R); i++) {
+    const dx = i < a ? a - i : i >= e ? i - e + 1 : 0, dz = j < J0 ? J0 - j : j >= J1 ? j - J1 + 1 : 0; if (!dx && !dz) continue;
+    const c = j * NX + i; if (cover[c]) continue; f(c, Math.exp(-Math.hypot(dx, dz) / 3)); } };
+  ring((c, w) => { sum += w; }); ring((c, w) => { sand[c] += vol * w / sum; });
+  busy = Math.max(busy, 1.6); sandDirty = true;
+}
+// Sand may lean on a face or drift past it, but it spills toward the visitor before it can hide a name.
+function clearFaces() {
+  for (const b of blocks) if (b.y < 6) { const yw = b.y + b.h - b.word;
+    for (let j = J0 - 1; j > 20; j--) { const z = Z0 + (j + .5) * DX, lim = eye - (eye - yw) * z / ZF - .5 - ROCK;
+      const a = clamp(Math.floor(cellX((b.x - b.w / 2) * z / ZF)), 0, NX), e = clamp(Math.ceil(cellX((b.x + b.w / 2) * z / ZF)), 0, NX);
+      for (let i = a; i < e; i++) { const c = j * NX + i, x = sand[c] - lim; if (x > 0) { sand[c] -= x; sand[c - NX] += x; } } } }
+}
+function footing(b) {                        // what the block stands on
+  const [a, e] = span(b); let n = 0, all = 0, hi = -99, lev = 0, ln = 0;
+  for (let j = J0; j < J1; j++) for (let i = a; i < e; i++) { const y = surf(j * NX + i); all++; if (y > hi) hi = y; if (y >= b.y - .02) n++; }
+  for (const j of [J0 - 12, J0 - 9, J1 + 9, J1 + 12]) for (let i = a; i < e; i += 3) { lev += surf(j * NX + i); ln++; }
+  b.frac = n / all; b.level = lev / ln; b.s = Math.max(0, b.level - b.y); b.max = hi;
+}
+// What is drawn: the sand and its ringing, carried straight through under the blocks so their edges stay crisp.
+function sandView() {
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+    const c = j * NX + i; let y = surf(c);
+    if (ringing > 0) { const u = clamp(i / 2 - .25, 0, WX - 1.01), v = clamp(j / 2 - .25, 0, WZ - 1.01), p = u | 0, q = v | 0, f = u - p, g = v - q, o = q * WX + p;
+      y += (wave[o] * (1 - f) + wave[o + 1] * f) * (1 - g) + (wave[o + WX] * (1 - f) + wave[o + WX + 1] * f) * g; }
+    view[c] = y;
+  }
+  for (let j = J0; j < J1; j++) for (let i = 0; i < NX; i++) if (cover[j * NX + i]) {
+    let l = i, r = i; while (l > 0 && cover[j * NX + l]) l--; while (r < NX - 1 && cover[j * NX + r]) r++;
+    let s = 0, w = 0;
+    for (const [c, d] of [[j * NX + l, i - l], [j * NX + r, r - i], [(J0 - 1) * NX + i, j - J0 + 1], [J1 * NX + i, J1 - j]]) { const k = 1 / (d * d); s += view[c] * k; w += k; }
+    view[j * NX + i] = s / w;
+  }
+}
+function groundAt(x, z) { const i = clamp(cellX(x) | 0, 0, NX - 1), j = clamp((z - Z0) / DX | 0, 0, NZ - 1); return view[j * NX + i]; }
+function ringStep(dt) {                      // a damped wave in the surface itself
+  if (ringing <= 0) return;
+  const c2 = 32 * 32 / (4 * DX * DX); let peak = 0;
+  for (let j = 1; j < WZ - 1; j++) for (let i = 1; i < WX - 1; i++) { const c = j * WX + i;
+    waveV[c] += (c2 * (wave[c - 1] + wave[c + 1] + wave[c - WX] + wave[c + WX] - 4 * wave[c]) - 2.6 * waveV[c]) * dt; }
+  for (let c = 0; c < WX * WZ; c++) { wave[c] = (wave[c] + waveV[c] * dt) * .997; const a = Math.abs(wave[c]); if (a > peak) peak = a; }
+  sandDirty = true;
+  if (peak < .012) { ringing = 0; wave.fill(0); waveV.fill(0); }
+}
+
+/* ---------- the blocks ---------- */
+let held = null, quiet = false;
+const shake = { x: 0, v: 0 };
+const lap = (a, b) => Math.min(a.x + a.w / 2, b.x + b.w / 2) - Math.max(a.x - a.w / 2, b.x - b.w / 2); // shared width
+const rests = (a, b) => a !== b && lap(a, b) > 1e-4 && a.y >= b.y + b.h - 1e-6 && a.y - b.y - b.h < 1e-3;
+function above(b) { const pile = [b]; for (let i = 0; i < pile.length; i++) for (const o of blocks) if (!pile.includes(o) && rests(o, pile[i])) pile.push(o); return pile; }
+// Move a group as far as the others allow. Sideways first, then up or down: no two blocks can ever share space.
+function shift(pile, dx, dy) {
+  const rest = blocks.filter(o => !pile.includes(o));
+  for (const a of pile) { const L = (tall ? .47 : .485) * W / U - a.w / 2; if (dx > 0) dx = Math.min(dx, Math.max(0, L - a.x)); else dx = Math.max(dx, Math.min(0, -L - a.x)); }
+  for (const a of pile) for (const o of rest) if (a.y < o.y + o.h - 1e-6 && a.y + a.h > o.y + 1e-6) {
+    const gap = Math.abs(o.x - a.x) - (a.w + o.w) / 2;
+    if (dx > 0 && o.x > a.x) dx = Math.min(dx, Math.max(0, gap)); if (dx < 0 && o.x < a.x) dx = Math.max(dx, -Math.max(0, gap));
+  }
+  for (const a of pile) a.x += dx;
+  for (const a of pile) for (const o of rest) if (lap(a, o) > 1e-6) {
+    if (dy > 0 && o.y > a.y) dy = Math.min(dy, Math.max(0, o.y - a.y - a.h)); if (dy < 0 && o.y < a.y) dy = Math.max(dy, -Math.max(0, a.y - o.y - o.h));
+  }
+  for (const a of pile) a.y += dy;
+  return [dx, dy];
+}
+function carry(dt) {                         // in the visitor's hand: strong, but the block is still heavy
+  const b = held.b, pile = held.pile, load = pile.reduce((s, o) => s + o.m, 0) * set.weight;
+  for (const o of blocks) if (!pile.includes(o) && pile.some(p => rests(o, p))) pile.push(o);
+  held.t += dt; footing(b);
+  const w = 7.5 * Math.pow(260 / load, .3), grip = smooth(0, .55, held.t), top = Math.max(...pile.map(o => o.y + o.h)) - b.y;
+  const stuck = b.y < b.max - .25, roof = eye + hy / U - .4 - top;
+  const ty = Math.min(Math.max(held.y, b.max + .8), Math.max(roof, b.max + .3)), tx = held.x;
+  let vy = b.v + (w * w * clamp(ty - b.y, -9, 9) - 2 * w * b.v) * grip * dt;
+  if (stuck) vy = Math.min(vy, 7 / (1 + .5 * b.s)); // the sand lets go slowly
+  const vx = stuck ? 0 : b.vx + (w * w * clamp(tx - b.x, -14, 14) - 2 * w * b.vx) * grip * dt;
+  const [mx, my] = shift(pile, vx * dt, vy * dt);
+  for (const o of pile) { o.v = my / dt; o.vx = mx / dt; o.flying = true; }
+  if (stuck) { uncover(); busy = Math.max(busy, 1.5); }
+  if (stuck && !quiet && !reduced.matches && rnd() < dt * 40) puff(b, .5);
+}
+function uncover() { covers(); sandDirty = true; }
+function physics(dt) {
+  if (held) carry(dt);
+  const free = blocks.filter(b => !held || !held.pile.includes(b)); let awake = !!held;
+  for (const b of free) {
+    if (b.v === 0 && !b.flying && b.agit < .01 && b.look-- > 0) { b.still = true; continue; }
+    b.look = 20; b.still = false; footing(b);
+  }
+  if (free.every(b => b.still)) { return awake; }
+  for (const b of free) {
+    b.v -= G * dt; b.agit *= Math.exp(-dt * 9);
+    // over an edge: with its middle unsupported, it slides off
+    const under = free.filter(o => rests(b, o));
+    if (under.length) { const l = Math.min(...under.map(o => o.x - o.w / 2)), r = Math.max(...under.map(o => o.x + o.w / 2));
+      b.vx = b.x < l ? Math.min(b.vx, 0) - 14 * dt : b.x > r ? Math.max(b.vx, 0) + 14 * dt : b.vx * Math.exp(-dt * 30); }
+    else if (b.frac > 0) b.vx = 0; else b.vx *= Math.exp(-dt * 1.5);
+    if (Math.abs(b.vx) > 1e-3) { const [m] = shift([b], b.vx * dt, 0); if (Math.abs(m) < Math.abs(b.vx * dt) * .5) b.vx = 0; } else b.vx = 0;
+  }
+  // blocks that meet go on as one: momentum shared, nothing returned
+  let groups = free.map(b => ({ v: b.v, m: b.m, all: [b] }));
+  const of = b => groups.find(g => g.all.includes(b));
+  for (let again = true, k = 0; again && k < 12; k++) { again = false;
+    for (const a of free) for (const b of free) if (rests(a, b)) { const p = of(a), q = of(b); if (p === q || p.v > q.v + 1e-9) continue;
+      if (a.flying && q.v - p.v > 2.5) hit(b, a, p.m * q.m / (p.m + q.m) * (q.v - p.v) ** 2 / 2);
+      a.flying = false;
+      p.v = (p.v * p.m + q.v * q.m) / (p.m + q.m); p.m += q.m; p.all.push(...q.all); groups.splice(groups.indexOf(q), 1); again = true; } }
+  for (const g of groups) {
+    if (g.v < 0) {
+      const M = g.m * set.weight; let firm = 0, drag = 0, pan = false;
+      for (const b of g.all) if (b.frac > 0) {
+        if (b.flying) { if (g.v < -2.5) hit(b, b, g.m * g.v * g.v / 2); b.flying = false; }
+        firm += b.w * b.frac * K * b.s * (1 - .75 * Math.min(1, b.agit)); drag += b.w * b.frac * (CREEP + DRAG * -g.v);
+        if (b.s >= b.cap || b.y < ROCK + 2) pan = true;       // hard ground: the name must stay in sight
+      }
+      g.v /= 1 + drag * dt / M; g.v = Math.min(0, g.v + firm * dt / M); if (pan) g.v = 0;
+      if (firm && g.v > -.004) g.v = 0;
+    }
+    for (const b of g.all) { b.v = g.v; b.y += b.v * dt; if (b.v) awake = true; }
+  }
+  const order = [...blocks].sort((a, b) => a.y - b.y);
+  order.forEach((a, i) => { if (held?.pile.includes(a)) return; for (let k = 0; k < i; k++) { const o = order[k]; if (lap(a, o) > 1e-6 && a.y < o.y + o.h) a.y = o.y + o.h; } });
+  for (const b of free) if (b.v < 0 && b.y < b.max) { press(b); covers(); }
+  return awake;
+}
+function hit(b, by, E) {                     // b takes the blow, delivered by `by`
+  if (quiet || reduced.matches) return;
+  const p = Math.sqrt(E * set.weight);
+  shake.v -= Math.min(p * .8, 230);
+  const root = blocks.find(o => o.frac > 0 && above(o).includes(b)) || b, [a, e] = span(root), k = Math.min(p * .05, 16);
+  for (let j = (J0 >> 1) - 1; j < (J1 >> 1) + 1; j++) for (let i = (a >> 1); i < (e >> 1); i++) waveV[j * WX + i] -= k;
+  ringing = 1;
+  for (const o of blocks) if (o !== root && o.frac > 0) o.agit = Math.min(1, o.agit + p / 190 * Math.exp(-Math.max(0, Math.abs(o.x - root.x) - (o.w + root.w) / 2) / 22)), o.look = 0;
+  for (let i = 0, n = clamp(p * .55, 8, 130); i < n; i++) puff(root, p / 120);
+  if (by !== b) for (let i = 0; i < 16; i++) puff(by, .35, by.y);
+}
+function settle(sec) { quiet = true; for (let i = 0; i < sec * 240; i++) { if (!physics(1 / 240) && i > 30) break; } quiet = false; covers(); for (let i = 0; i < 25; i++) sandStep(false); sandDirty = true; }
+
+/* ---------- thrown sand, blown grit, hanging dust ---------- */
+const NGR = 600, grains = new Float64Array(NGR * 8); // x y z vx vy vz volume -
+let gi = 0;
+function toss(b, vol) {
+  const n = 9; let left = vol; const each = vol * .16 / n;
+  for (let k = 0; k < n; k++) { const o = gi * 8; gi = (gi + 1) % NGR; if (grains[o + 6] > 0) continue;
+    const a = rnd() * 6.283, front = rnd() < .75, x = b.x + (rnd() - .5) * b.w, z = front ? ZF - .8 : ZB + .8, up = -b.v * (.25 + .5 * rnd());
+    if (front || rnd() < .5) grains.set([x, b.max + .3, z, Math.cos(a) * up * .4 + (x - b.x) / b.w * up * .8, up, (front ? -1 : 1) * up * (.2 + .6 * rnd()), each], o);
+    else grains.set([b.x + Math.sign(x - b.x) * (b.w / 2 + .8), b.max + .3, lerp(ZF, ZB, rnd()), Math.sign(x - b.x) * up * .7, up, (rnd() - .5) * up, each], o);
+    left -= each; }
+  return left;
+}
+function grainsStep(dt) {
+  for (let i = 0; i < NGR; i++) { const o = i * 8; if (!(grains[o + 6] > 0)) continue;
+    grains[o + 4] -= G * dt; grains[o + 3] += (set.wind * 6 - grains[o + 3]) * .5 * dt;
+    for (let k = 0; k < 3; k++) grains[o + k] += grains[o + 3 + k] * dt;
+    const ci = clamp(cellX(grains[o]) | 0, 0, NX - 1), cj = clamp((grains[o + 2] - Z0) / DX | 0, 0, NZ - 1), c = cj * NX + ci;
+    if (grains[o + 1] < surf(c)) { sand[c] += grains[o + 6]; grains[o + 6] = 0; sandDirty = true; } }
+}
+const NG = 650, grit = new Float32Array(NG * 6), gline = new Float32Array(NG * 8);
+let gust = 0, clock = 0;
+function hop(i, dt) {                        // a wind-blown grain leaps, is carried, lands, knocks up again
+  const o = i * 6, z = grit[o + 2], half = W / 2 / F * z + 6;
+  const wind = set.wind * (13 + 7 * gust + 5 * Math.sin(z * .7 + clock * .9)) * Math.min(1, .35 + Math.max(0, grit[o + 1]) * .9);
+  grit[o + 3] += (wind - grit[o + 3]) * dt * 2.2; grit[o + 4] -= 5.2 * dt; grit[o + 5] += (Math.sin(clock * 1.7 + i) * .8 - grit[o + 5]) * dt;
+  for (let k = 0; k < 3; k++) grit[o + k] += grit[o + 3 + k] * dt;
+  if (grit[o + 1] < 0) { grit[o + 1] = 0; grit[o + 4] = (.7 + 2.2 * rnd() * rnd()) * Math.min(1, grit[o + 3] / 6); grit[o + 3] *= .55; }
+  if (grit[o] > half) grit[o] = -half;
+  if (z < 28 || z > 72) { grit[o + 5] *= -1; grit[o + 2] = clamp(z, 28, 72); }
+}
+function sow() { for (let i = 0; i < NG; i++) { const z = 28 + 44 * rnd(); grit.set([(rnd() * 2 - 1) * z * .7, rnd(), z, 10, 0, 0], i * 6); } }
+const ND = 320, dustP = new Float32Array(ND * 8), dline = new Float32Array((ND + 600) * 6); // x y z vx vy vz age size
+dustP.fill(99);
+let di = 0;
+function puff(b, k, y) {
+  const o = di * 8; di = (di + 1) % ND; const s = rnd() * 2 - 1, front = y !== undefined || rnd() < .7;
+  dustP.set([front ? b.x + s * b.w * .52 : b.x + Math.sign(s) * b.w * .53, (y ?? b.max) + .3 + rnd() * .8, front ? ZF - .6 - rnd() * 2 : lerp(ZF, ZB, rnd()),
+    s * (4 + 12 * k * rnd()), 1 + 6 * k * rnd(), front ? -(2 + 9 * k * rnd()) : 0, 0, 1 + 1.8 * rnd() * (.6 + k)], o);
+}
+function dustStep(dt) {                      // drag stops it, the wind takes it, it thins and settles
+  for (let i = 0; i < ND; i++) { const o = i * 8; if (dustP[o + 6] > 7) continue;
+    const e = Math.exp(-dt * 1.9); dustP[o + 6] += dt; dustP[o + 7] += dt * 1.1;
+    dustP[o + 3] = lerp(set.wind * 3.2 * (1 + .5 * gust), dustP[o + 3], e); dustP[o + 4] = lerp(.12, dustP[o + 4], e); dustP[o + 5] = lerp(0, dustP[o + 5], e);
+    for (let k = 0; k < 3; k++) dustP[o + k] += dustP[o + 3 + k] * dt; }
+}
+
+/* ---------- the sun: a heavy body on a spring ---------- */
+const sun = { az: 0, el: .2, vaz: 0, vel: 0, dir: [0, 0, 1] };
+const hand = { on: false, x: 0, y: 0 };
+let chosen = -1, hover = -1, phase = 0;
+const EL0 = 4 * RAD;
+const heading = (az, el) => [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)];
+const range = () => [Math.atan(cx / F) * .96, Math.atan(hy / F) - 1.2 * RAD];
+const toSky = (x, y) => { const [a, t] = range(), az = clamp(Math.atan((x - cx) / F), -a, a); return [az, clamp(Math.atan((hy - y) / F * Math.cos(az)), EL0, t)]; };
+function arc(ph) { const u = Math.cos(ph), [a, t] = range(); return [a * .95 * u, lerp(tall ? 14 * RAD : Math.min(10.5 * RAD, t * .5), 4.6 * RAD, u * u)]; } // the slow way it goes when nobody holds it
+const opening = () => tall ? toSky(W * .56, H * .45) : toSky(cx - 1.5 * U, H * .455); // between the blocks, its light running down the gap to us
+function wanted() {
+  if (chosen >= 0) { const b = blocks[chosen], [x, y] = project(b.x, b.y + b.h, ZF); return [...toSky(x, y - .012 * F), 1]; } // it crowns the chosen block
+  return hand.on ? [...toSky(hand.x, hand.y), 1] : [...arc(phase), .06];
+}
+function sunStep(dt) {
+  phase += dt * set.time * Math.PI / 75;
+  if (held) { sun.vaz *= .98; sun.vel *= .98; sun.az += sun.vaz * dt; sun.el += sun.vel * dt; return; }
+  const [az, el, grip] = wanted(), k = 15 * grip / set.sun, c = 2 * .64 * Math.sqrt(k) * (grip < 1 ? 1.6 : 1);
+  sun.vaz += (k * (az - sun.az) - c * sun.vaz) * dt; sun.az += sun.vaz * dt;
+  sun.vel += (k * (el - sun.el) - c * sun.vel) * dt; sun.el += sun.vel * dt;
+  if (sun.el < EL0 * .8) { sun.el = EL0 * .8; sun.vel *= -.2; }
+}
+function free() {                            // let go: join the arc at the nearest place
+  let best = 1e9; const [az, el] = [sun.az, sun.el];
+  for (let p = 0; p < 6.283; p += .02) { const a = arc(p), d = Math.hypot(a[0] - az, a[1] - el) + (Math.sin(p) < 0 ? .01 : 0); if (d < best) { best = d; phase = p; } }
+}
+function sunSeen() {                         // the part of the disc the blocks leave visible
+  let n = 0;
+  for (let k = 0; k < 25; k++) { const r = 1.7 * RAD * Math.sqrt((k + .5) / 25), s = heading(sun.az + r * Math.cos(k * 2.4), sun.el + r * Math.sin(k * 2.4));
+    if (!blocks.some(b => { let t0 = 0, t1 = 1e9; for (const p of b.S.planes) { const d = p[0] * s[0] + p[1] * s[1] + p[2] * s[2], q = p[1] * (eye - b.y) - p[0] * b.x + p[3];
+      if (d > 0) t1 = Math.min(t1, -q / d); else if (d < 0) t0 = Math.max(t0, -q / d); else if (q > 0) t1 = -1; } return t1 > t0; })) n++; }
+  return n / 25;
+}
+
+/* ---------- colour of each height of the sun ---------- */
+const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16) / 255);
+const TONES = [ // height, sky above, sky at the horizon, lit sand, sand in shadow, stone, glare
+  [4, '#bd5f30', '#ee9a3a', '#cc5a2a', '#2e110c', '#260f0b', '#ffcb80'],
+  [11, '#d3813a', '#f0b25c', '#dc8433', '#34160e', '#241511', '#ffe7b4'],
+  [25, '#e4d0a8', '#f5ecd9', '#ecd3a0', '#5c4230', '#312821', '#fffaf0'],
+].map(r => [r[0] * RAD, ...r.slice(1).map(hex)]);
+function tone(k) {
+  const e = sun.el * (tall ? .65 : 1), i = e < TONES[1][0] ? 0 : 1, a = TONES[i], b = TONES[i + 1], t = clamp((e - a[0]) / (b[0] - a[0]), 0, 1);
+  return a[k].map((v, n) => lerp(v, b[k][n], t));
+}
+
+/* ---------- drawing ---------- */
+const COMMON = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+uniform vec3 uCam; uniform vec2 uRes; uniform vec3 uSun; uniform float uEye, uHaze, uSeen, uTime, uWind, uLinear, uScale;
+uniform vec4 uDark[${NP * 4}]; uniform vec3 uTop, uHor, uLit, uShade, uStone, uGlare; uniform vec3 uFig; uniform sampler2D uSand;
+vec4 place(vec3 p){ // shifted-lens projection
+  vec2 s = vec2(uCam.x + uCam.z*p.x/p.z, uCam.y - uCam.z*(p.y-uEye)/p.z);
+  return vec4((s.x/uRes.x*2.-1.)*p.z, (1.-s.y/uRes.y*2.)*p.z, (1.-2.*6./p.z)*p.z, p.z); }
+float hash(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
+float outside(int k, vec3 p){ float m=-1e9; for(int i=0;i<${NP};i++){ vec4 q=uDark[k*${NP}+i]; m=max(m,dot(q.xyz,p)+q.w); } return m; }
+// 1 in sunlight, 0 in a block's shadow. The edge softens with distance as a real sun's does.
+float blockLight(vec3 p, float px, int skip){ float d=1e9; for(int k=0;k<4;k++) if(k!=skip) d=min(d,outside(k,p));
+  float w=max(px,abs(p.z-80.)*.0035); return smoothstep(-w,w,d); }
+float farSand(vec2 p){ // the dunes beyond the simulated plain
+  float m=smoothstep(165.,480.,p.y);
+  float a=p.x*.0042+p.y*.0021+.35*sin(p.y*.004), b=p.x*.0017-p.y*.0011+.3*sin(p.x*.0013);
+  a=fract(a); b=fract(b+.37); a=a<.72?a/.72:(1.-a)/.28; b=b<.7?b/.7:(1.-b)/.3;
+  return m*(a*7.+b*9.*smoothstep(300.,1500.,p.y)); }
+float tex(vec2 uv){ if(uLinear>.5) return texture(uSand,uv).r;
+  vec2 q=uv*vec2(${NX}.,${NZ}.)-.5, f=fract(q); ivec2 i=ivec2(floor(q)), m=ivec2(${NX - 1},${NZ - 1}), o=ivec2(0);
+  #define G(a,b) texelFetch(uSand,clamp(i+ivec2(a,b),o,m),0).r
+  return mix(mix(G(0,0),G(1,0),f.x),mix(G(0,1),G(1,1),f.x),f.y); }
+float ground(vec2 p){ vec2 uv=(p-vec2(${X0}.,${Z0}.))/vec2(${NX * DX}.,${NZ * DX}.);
+  vec2 e=smoothstep(vec2(0.),vec2(.07),uv)*smoothstep(vec2(0.),vec2(.07),1.-uv);
+  if(p.y<60.) e.y=1.;
+  float k=e.x*e.y; return (k>0.?tex(clamp(uv,0.,1.))*k:0.)+farSand(p); }
+vec3 dirOf(vec2 frag){ vec2 f=frag/uScale; return normalize(vec3((f.x-uCam.x)/uCam.z,(uCam.y-(uRes.y-f.y))/uCam.z,1.)); }
+`;
+const PIXEL = `
+float sunLight(vec3 p, float px){ // blocks, the walker, then the dunes themselves
+  float l=blockLight(p,px,-1);
+  vec2 s=normalize(uSun.xz), f=uFig.xy-p.xz; float al=dot(f,s), h=p.y+al*uSun.y/length(uSun.xz)-uFig.z;
+  if(al>0.&&h<.55) l=min(l,smoothstep(0.,px+.02,abs(f.x*s.y-f.y*s.x)-(h>.43?.055:.1)));
+  float t=.8, o=1.; for(int i=0;i<15;i++){ vec3 q=p+uSun*t; o=min(o,(q.y-ground(q.xz)+.06)/(t*.022+.05)); t*=1.32; if(q.y>9.&&q.z<200.) break; }
+  return min(l,clamp(o,0.,1.)); }
+vec3 sky(vec3 d){ float up=clamp(d.y/.46,0.,1.); vec3 c=mix(uHor,uTop,pow(up,.62));
+  float a=max(dot(d,uSun),0.); return mix(c,uGlare,.42*pow(a,30.)+.2*pow(a,5.)); }
+// Dust between the eye and the point: it glows with the sun, except inside a shadow, which hangs in the air.
+vec3 dust(vec3 col, vec3 d, float T, float isSky){
+  float k=.03*d.y*T, s=uHaze*.0021*exp(-.03*uEye)*(abs(k)>1e-3?(1.-exp(-k))/k:1.), gone=0.;
+  for(int h=0;h<4;h++){ float a=0.,b=T; for(int i=0;i<${NP};i++){ vec4 q=uDark[h*${NP}+i]; float v=dot(q.xyz,d), w=q.y*uEye+q.w;
+      if(v>1e-6) b=min(b,-w/v); else if(v<-1e-6) a=max(a,-w/v); else if(w>0.) b=-1.; }
+    if(b>a) gone+=exp(-s*a)-exp(-s*b); }
+  float a=max(dot(d,uSun),0.); vec3 airc=mix(uHor,uGlare,.6*pow(a,14.));
+  if(isSky<.5) col=mix(airc,col,exp(-s*T));
+  col*=1.-min(gone,.9)*(isSky>.5?.55:.4);
+  col=1.-(1.-col)*(1.-uGlare*uSeen*(.2*pow(a,260.)+.09*pow(a,40.)));
+  return col+(hash(gl_FragCoord.xy+fract(uTime)*61.)-.5)*.022; }
+`;
+const SHADERS = {
+  sky: [`in vec2 p; void main(){ gl_Position=vec4(p,.99999,1.); }`,
+    `uniform sampler2D uName; out vec4 o; void main(){ vec3 d=dirOf(gl_FragCoord.xy), c=sky(d);
+     float a=acos(clamp(dot(d,uSun),-1.,1.)), e=max(fwidth(a),1e-5), r=.046;
+     c=dust(c,d,2500.,1.);
+     c=mix(c,mix(uGlare,vec3(1.),.75),1.-smoothstep(r-e,r+e,a));
+     float t=texture(uName,vec2(gl_FragCoord.x/uScale/uRes.x,1.-gl_FragCoord.y/uScale/uRes.y)).r; // the name stands between us and the sun
+     o=vec4(mix(c,vec3(.118,.108,.098)*(.55+.45*uTop)+uGlare*.05*pow(max(dot(d,uSun),0.),60.),t),1.); }`],
+  land: [`in vec2 p; out vec3 q; void main(){ q=vec3(p.x,ground(p),p.y); gl_Position=place(q); }`,
+    `in vec3 q; out vec4 o; void main(){ vec3 v=q-vec3(0.,uEye,0.); float T=length(v), px=T/uCam.z*.8;
+     float e=max(.6,q.z*.004), h=ground(q.xz);
+     vec3 n=normalize(vec3(ground(q.xz-vec2(e,0.))-ground(q.xz+vec2(e,0.)),2.*e,ground(q.xz-vec2(0.,e))-ground(q.xz+vec2(0.,e))));
+     float rip=smoothstep(95.,30.,q.z), w=q.x*5.2+q.z*1.9+3.*noise(q.xz*.35); n=normalize(n+vec3(cos(w)*.055*rip,0.,cos(w)*.02*rip));
+     float l=sunLight(vec3(q.x,h,q.z),px), face=clamp(dot(n,uSun)/(uSun.y+.05),0.,1.7);
+     vec3 lit=mix(uLit,uGlare,clamp((face-1.)*.5,0.,.45)); lit*=.93+.12*(noise(q.xz*.09)*.6+noise(q.xz*.5)*.4);
+     vec3 sh=uShade*(1.18-2.6*(1.-n.y)+.55*n.x+.15*n.z), c=mix(sh,lit,l*min(face,1.));
+     // sheets of blown dust, low over the sand
+     float sheet=noise(vec2(q.x*.045-uTime*uWind*.55,q.z*.55))*noise(vec2(q.x*.12-uTime*uWind*.9,q.z*1.3+7.));
+     c=mix(c,mix(uShade*1.35,mix(uHor,uGlare,.4),l),smoothstep(.28,.75,sheet)*.42*min(uWind,1.6));
+     o=vec4(dust(c,v/T,T,0.),1.); }`],
+  stone: [`in vec3 p; in vec3 n; in float k; uniform vec4 uAt[4]; out vec3 q; out vec3 r; flat out vec3 m; flat out int id;
+     void main(){ id=int(k+.5); r=p; q=p; if(id<4) q.xy+=uAt[id].xy; m=n; gl_Position=place(q); }`,
+    `in vec3 q; in vec3 r; flat in vec3 m; flat in int id; uniform vec4 uAt[4]; uniform vec4 uWarm; uniform vec4 uType; uniform float uOver; uniform sampler2D uText; out vec4 o;
+     void main(){ vec3 v=q-vec3(0.,uEye,0.); float T=length(v), px=T/uCam.z*.8;
+     float l=smoothstep(0.,.08,dot(m,uSun))*blockLight(q,px,id);
+     vec3 c=uStone*(.86+.9*clamp(m.y,0.,1.)+.75*max(-m.x,0.)+.2*max(m.x,0.)); float word=0.;
+     if(id<4){ vec2 s=uAt[id].zw; float down=s.y-r.y;
+       // courses, so the eye can count its way up
+       float y=down/2.6+.5, f=abs(fract(y)-.5), w=fwidth(y), row=floor(y);
+       float plain=smoothstep(.0,.4,down-uType.y);
+       c*=1.-.22*plain*smoothstep(.5-w*1.3,.5,f); c*=.95+.1*mix(.5,hash(vec2(row,float(id))),plain);
+       c*=.94+.1*noise(vec2(r.x*.8,r.y*.11)+float(id)*9.);
+       c+=uLit*.17*exp(-max(q.y,0.)*.16); // light thrown up from the sand
+       if(m.z<-.9){ vec2 t=vec2((r.x+s.x*.5)*uType.x/uType.z,(down*uType.x/uType.w+float(id))*.25); if(down*uType.x<uType.w) word=texture(uText,t,-.5).r; } }
+     else c=uStone*.6;
+     c=mix(c,mix(uLit,uGlare,.25)*(.55+.5*clamp(dot(m,uSun)*1.6,0.,1.)),l);
+     if(id<4) c=mix(c,mix(vec3(.937,.902,.831),vec3(.98,.76,.30),uWarm[id]),word);
+     if(uOver>.5&&word<.02) discard;
+     o=vec4(dust(c,v/T,T,0.),uOver>.5?word:1.); }`],
+  grit: [`in vec4 p; out float a; void main(){ gl_Position=place(p.xyz); float s=blockLight(p.xyz,.05,-1); a=p.w*mix(.06,1.,s); }`,
+    `in float a; out vec4 o; void main(){ o=vec4(mix(uHor,vec3(1.),.65),a); }`],
+  puff: [`in vec4 p; in vec2 k; out float a; out float l; out float s; void main(){ s=k.y; gl_Position=place(p.xyz); gl_PointSize=min(p.w*2.*uCam.z/p.z*uScale,512.);
+     a=k.x; l=blockLight(p.xyz,2.,-1); }`,
+    `in float a; in float l; in float s; out vec4 o; void main(){ vec2 c=gl_PointCoord*2.-1.; float r=dot(c,c); if(r>1.) discard;
+     if(s<0.){ o=vec4(mix(uShade*1.9+.05,mix(uLit,uGlare,.3),l),a); return; } // a clod
+     float f=noise(c*2.2+s)*.6+noise(c*5.+s*1.7)*.4; f=smoothstep(.25,.8,f+.3*(1.-r));
+     o=vec4(mix(mix(uShade,uHor,.34),mix(uHor,uLit,.25),l),a*f*mix(.6,1.,l)*(1.-r)); }`],
+};
+let gl, prog = {}, buf = {}, sandTex, textTex, nameTex, linear = false, nIx = 0, nStone = 0, type = [1, 1, 1, 1];
+const textCv = document.createElement('canvas'), nameCv = document.createElement('canvas'), warm = [0, 0, 0, 0];
+function initGL() {
+  gl = cv.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
+  if (!gl) return false;
+  for (const name in SHADERS) {
+    const P = gl.createProgram();
+    SHADERS[name].forEach((src, i) => { const s = gl.createShader(i ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER);
+      gl.shaderSource(s, COMMON + (i ? PIXEL : '') + src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) console.error(name, i, gl.getShaderInfoLog(s));
+      gl.attachShader(P, s); });
+    gl.linkProgram(P);
+    if (!gl.getProgramParameter(P, gl.LINK_STATUS)) { console.error(name, gl.getProgramInfoLog(P)); gl = null; return false; }
+    const u = {}; for (let i = 0; i < gl.getProgramParameter(P, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(P, i).name; u[n.replace('[0]', '')] = gl.getUniformLocation(P, n); }
+    prog[name] = { P, u, a: n => gl.getAttribLocation(P, n) };
+  }
+  linear = !!gl.getExtension('OES_texture_float_linear');
+  for (const k of ['sky', 'land', 'landIx', 'stone', 'grit', 'puff']) buf[k] = gl.createBuffer();
+  sandTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, sandTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, NX, NZ, 0, gl.RED, gl.FLOAT, null); wrap(linear ? gl.LINEAR : gl.NEAREST);
+  textTex = gl.createTexture(); nameTex = gl.createTexture();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf.sky); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  return true;
+}
+function wrap(f, m = f) { for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, m], [gl.TEXTURE_MAG_FILTER, f]]) gl.texParameteri(gl.TEXTURE_2D, k, v); }
+function meshes() {
+  const cols = 400, rows = 360, v = new Float32Array((cols + 1) * (rows + 1) * 2), ix = new Uint32Array(cols * rows * 6);
+  let n = 0;
+  for (let j = 0; j <= rows; j++) { const z = F * eye / lerp(.6, (H - hy) * 1.6, Math.pow(1 - j / rows, 1.6));
+    for (let i = 0; i <= cols; i++) { v[n++] = (lerp(-.05, 1.05, i / cols) * W - cx) * z / F; v[n++] = z; } }
+  n = 0;
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const a = j * (cols + 1) + i, b = a + cols + 1; ix[n++] = a; ix[n++] = b; ix[n++] = a + 1; ix[n++] = a + 1; ix[n++] = b; ix[n++] = b + 1; }
+  nIx = n;
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf.land); gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buf.landIx); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW);
+  const s = [], add = (S, id) => S.faces.forEach((f, i) => { for (let k = 1; k < f.length - 1; k++) for (const q of [f[0], f[k], f[k + 1]]) s.push(...q, ...S.planes[i].slice(0, 3), id); });
+  blocks.forEach(b => add(b.S, b.id));
+  const [x, z] = figure, y = groundAt(x, z), slab = (a, l, d, lo, hi) => solid([through([1, l, 0], [x + a, y, z]), through([-1, l, 0], [x - a, y, z]),
+    through([0, 0, 1], [x, y, z + d]), through([0, 0, -1], [x, y, z - d]), through([0, 1, 0], [x, y + hi, z]), through([0, -1, 0], [x, y + lo, z])]);
+  add(slab(.1, .12, .05, -.1, .43), 9); add(slab(.045, 0, .04, .42, .54), 9); // the walker: a cloak and a head
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf.stone); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(s), gl.STATIC_DRAW); nStone = s.length / 7;
+}
+function lettering() {                       // names on the faces and his name in the sky, set at the size they are shown
+  const g = textCv.getContext('2d'), k = scale, widest = Math.max(...blocks.map(b => b.w)) * U, row = 6.2 * U;
+  const font = (c, w, px) => { c.font = `${w} ${px}px Archivo`; if ('fontStretch' in c) c.fontStretch = 'expanded'; };
+  textCv.width = Math.ceil(widest * k); textCv.height = Math.ceil(row * k) * 4;
+  g.setTransform(k, 0, 0, k, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, 1e4, 1e4); g.fillStyle = '#fff';
+  const rh = textCv.height / 4 / k; let low = 0;
+  blocks.forEach((b, i) => {
+    const t = links[i].textContent, pad = 1.5 * U; font(g, 750, 100);
+    const px = Math.min((b.w * U - 2 * pad) / g.measureText(t).width * 100, 4.1 * U); font(g, 750, px);
+    const w = g.measureText(t).width, base = i * rh + pad * .9 + px * .72; g.fillText(t, pad - px * .05, base);
+    const y = base + px * .27; g.fillRect(pad, y, w - px * .06, Math.max(2, px * .07)); b.word = (y + px * .1 - i * rh) / U; low = Math.max(low, b.word);
+  });
+  type = [U, low + .5, widest, rh];
+  gl.bindTexture(gl.TEXTURE_2D, textTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, textCv); gl.generateMipmap(gl.TEXTURE_2D); wrap(gl.LINEAR, gl.LINEAR_MIPMAP_LINEAR);
+
+  const c = nameCv.getContext('2d'); nameCv.width = Math.round(W * k); nameCv.height = Math.round(H * k);
+  c.setTransform(k, 0, 0, k, 0, 0); c.fillStyle = '#000'; c.fillRect(0, 0, W, H); c.fillStyle = '#fff';
+  font(c, 800, 100); if ('letterSpacing' in c) c.letterSpacing = '-3px';
+  const left = tall ? 20 : Math.max(24, cx + (blocks0()[0][2] - blocks0()[0][0] / 2) * U), room = tall ? W - 40 : W * .665;
+  const px = Math.min(room / c.measureText('FRANCISCO').width * 100, H * (tall ? .1 : .185));
+  font(c, 800, px); if ('letterSpacing' in c) c.letterSpacing = -.03 * px + 'px';
+  const top = tall ? Math.max(30, H * .045) : H * .062, b1 = top + px * .7, b2 = b1 + px * .83;
+  c.fillText('FRANCISCO', left - px * .06, b1); c.fillText('RAMIREZ', left - px * .06, b2);
+  const small = clamp(W * .0165, 18, 26); c.font = `500 ${small}px Jost`; if ('letterSpacing' in c) c.letterSpacing = '0px';
+  c.fillText('AI engineer · Omaha, NE', left, b2 + small * 1.75);
+  Object.assign($('#words').style, { transform: `translate(${left}px,${top}px)` }); $('h1').style.fontSize = px * .83 / .9 + 'px';
+  gl.bindTexture(gl.TEXTURE_2D, nameTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, nameCv); wrap(gl.LINEAR);
+}
+const blocks0 = () => SIZES[tall ? 'tall' : 'wide'];
+let tones = [], seen = 1;
+function use(name, attrs, stride) {
+  const { P, u, a } = prog[name]; gl.useProgram(P);
+  gl.uniform3f(u.uCam, cx, hy + shake.x, F); gl.uniform2f(u.uRes, W, H); gl.uniform3fv(u.uSun, sun.dir); gl.uniform1f(u.uEye, eye); gl.uniform1f(u.uScale, scale);
+  gl.uniform1f(u.uHaze, set.haze); gl.uniform1f(u.uSeen, seen); gl.uniform1f(u.uTime, clock % 1000); gl.uniform1f(u.uWind, set.wind); gl.uniform1f(u.uLinear, +linear);
+  gl.uniform4fv(u.uDark, dark); gl.uniform3f(u.uFig, figure[0], figure[1], groundAt(...figure));
+  if (u.uAt) gl.uniform4fv(u.uAt, blocks.flatMap(b => [b.x, b.y, b.w, b.h])); gl.uniform4fv(u.uWarm ?? null, warm); gl.uniform4fv(u.uType ?? null, type);
+  ['uTop', 'uHor', 'uLit', 'uShade', 'uStone', 'uGlare'].forEach((n, i) => gl.uniform3fv(u[n] ?? null, tones[i]));
+  gl.uniform1i(u.uSand ?? null, 0); gl.uniform1i(u.uText ?? null, 1); gl.uniform1i(u.uName ?? null, 2);
+  let o = 0; for (let i = 0; i < 4; i++) gl.disableVertexAttribArray(i);
+  for (const [n, c] of attrs) { const l = a(n); if (l >= 0) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, c, gl.FLOAT, false, stride * 4, o * 4); } o += c; }
+}
+function draw() {
+  sun.dir = heading(sun.az, sun.el); blocks.forEach((b, i) => darkness(b.S, b.x, b.y, sun.dir, dark, i * 4 * NP));
+  seen = sunSeen(); tones = [1, 2, 3, 4, 5, 6].map(tone);
+  for (let i = 0; i < 4; i++) { const to = i === chosen ? 1 : i === hover || held?.b.id === i ? .6 : 0; warm[i] = reduced.matches ? to : warm[i] + (to - warm[i]) * .16; }
+  gl.viewport(0, 0, cv.width, cv.height); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, nameTex); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, textTex);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sandTex);
+  if (sandDirty) { sandView(); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, NX, NZ, gl.RED, gl.FLOAT, view); sandDirty = false; }
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf.stone); use('stone', [['p', 3], ['n', 3], ['k', 1]], 7); gl.drawArrays(gl.TRIANGLES, 0, nStone);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf.land); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buf.landIx); use('land', [['p', 2]], 2); gl.drawElements(gl.TRIANGLES, nIx, gl.UNSIGNED_INT, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf.sky); use('sky', [['p', 2]], 2); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+  let n = 0;
+  for (let i = 0; i < ND; i++) { const o = i * 8, age = dustP[o + 6]; if (age > 7) continue;
+    dline.set([dustP[o], dustP[o + 1], dustP[o + 2], dustP[o + 7], .42 * smooth(0, .12, age) * (1 - age / 7) ** 1.6 * 2.6 / (1.5 + dustP[o + 7] * .3), 1 + i * 3.7], n++ * 6); }
+  for (let i = 0; i < NGR; i++) { const o = i * 8; if (grains[o + 6] > 0) dline.set([grains[o], grains[o + 1], grains[o + 2], .1 + .16 * ((i * .618) % 1), 1, -1], n++ * 6); }
+  if (n) { gl.bindBuffer(gl.ARRAY_BUFFER, buf.puff); gl.bufferData(gl.ARRAY_BUFFER, dline, gl.DYNAMIC_DRAW); use('puff', [['p', 4], ['k', 2]], 6); gl.drawArrays(gl.POINTS, 0, n); }
+  n = 0;
+  const streak = (x, y, z, vx, vy, vz, t, a) => gline.set([x, y, z, a, x - vx * t, y - vy * t, z - vz * t, 0], n++ * 8);
+  for (let i = 0, m = Math.round(NG * clamp(set.wind * .7, 0, 1)); i < m; i++) { const o = i * 6, g = groundAt(grit[o], grit[o + 2]) + .05;
+    streak(grit[o], g + grit[o + 1], grit[o + 2], grit[o + 3], grit[o + 4], 0, .035, .8 * smooth(74, 40, grit[o + 2])); }
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf.grit); gl.bufferData(gl.ARRAY_BUFFER, gline, gl.DYNAMIC_DRAW); use('grit', [['p', 4]], 4); gl.drawArrays(gl.LINES, 0, n * 2);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf.stone); use('stone', [['p', 3], ['n', 3], ['k', 1]], 7); gl.uniform1f(prog.stone.u.uOver, 1); // no dust may veil a name
+  gl.drawArrays(gl.TRIANGLES, 0, nStone); gl.uniform1f(prog.stone.u.uOver, 0);
+  gl.depthMask(true);
+  blocks.forEach((b, i) => {                 // the links lie on the faces
+    const [x, y] = project(b.x - b.w / 2, b.y + b.h, ZF), h = Math.min(b.h, b.y + b.h - Math.min(b.level, b.y + b.h - b.word - .5) + .2);
+    const t = `${x.toFixed(1)},${y.toFixed(1)},${h.toFixed(2)}`; if (b.at === t) return; b.at = t;
+    Object.assign(links[i].style, { transform: `translate(${x}px,${y}px)`, width: b.w * U + 'px', height: h * U + 'px' });
+  });
+}
+
+/* ---------- running ---------- */
+const DT = 1 / 120, SANDT = 1 / 15;
+let acc = 0, sandAcc = 0, last = 0, steps = 0, quality = 1, slow = 0;
+function step() {
+  clock += DT; steps++;
+  gust = .6 * Math.sin(clock * .37) + .4 * Math.sin(clock * .83 + 2);
+  sunStep(DT); physics(DT / 2); physics(DT / 2); grainsStep(DT);
+  shake.v += (-900 * shake.x - 17 * shake.v) * DT; shake.x += shake.v * DT;
+  if (steps % 2 === 0) { for (let i = 0; i < NG; i++) hop(i, DT * 2); dustStep(DT * 2); ringStep(DT); ringStep(DT); }
+  sandAcc += DT * set.time; busy -= DT;
+  const blow = sandAcc >= SANDT;
+  if (blow || (busy > 0 && steps % 3 === 0)) { if (blow) sandAcc -= SANDT; covers(); sandStep(blow); clearFaces(); sandDirty = true; }
+}
+function frame(t) {
+  if (reduced.matches || !gl) return;
+  requestAnimationFrame(frame);
+  const el = (t - last) / 1000; last = t;
+  acc += clamp(el, 0, .05);
+  while (acc >= DT) { step(); acc -= DT; }
+  // if this machine can't keep up, draw fewer pixels rather than fewer frames
+  slow = el < .2 ? slow * .97 + (el > .021 ? .03 : 0) : slow;
+  if (slow > .6 && quality > .5) { quality -= .25; slow = 0; resize(false); }
+  draw();
+}
+let shape = '';
+function resize(place = true) {
+  if (place) { const was = shape; layout(); shape = tall ? 'tall' : 'wide'; if (was !== shape || blocks.some(b => Math.abs(b.x) + b.w / 2 > .5 * W / U)) build(); sandView(); }
+  scale = Math.max(.75, Math.min(devicePixelRatio || 1, 2) * quality);
+  cv.width = Math.round(W * scale); cv.height = Math.round(H * scale);
+  meshes(); lettering(); for (const b of blocks) b.at = ''; if (reduced.matches) still();
+}
+function still() {                           // no motion: the light is simply where it should be
+  [sun.az, sun.el] = chosen >= 0 ? wanted() : opening(); sun.vaz = sun.vel = 0; shake.x = 0; draw();
+}
+function begin() {
+  resize(); sow(); [sun.az, sun.el] = opening(); free();
+  for (let i = 0; i < 200; i++) { clock += DT * 2; for (let k = 0; k < NG; k++) hop(k, DT * 2); }
+  if (reduced.matches) still(); else { last = performance.now(); requestAnimationFrame(frame); }
+}
+
+/* ---------- the visitor ---------- */
+const backBtn = $('#back'), moved = on => { backBtn.hidden = !on; };
+const letGo = () => { if (hand.on) { hand.on = false; if (chosen < 0) free(); } };
+const world = e => [(e.clientX - cx) / U, eye + (hy - e.clientY) / U];
+let touchDown = false, grab = null, dragged = false;
+function choose(i) {
+  if (chosen >= 0) links[chosen].removeAttribute('aria-current');
+  chosen = i; if (i >= 0) links[i].setAttribute('aria-current', 'true');
+}
+function select(i, push = true) {
+  choose(i);
+  if (reduced.matches) { if (gl) still(); return; }
+  if (!gl || !push || blocks[i].v < -.5 || held) return;
+  const b = blocks[i]; b.v -= 7; b.look = 0; hit(b, b, above(b).reduce((s, o) => s + o.m, 0) * 25); // it answers: one heavy push into the sand
+}
+function lift(e) {
+  const b = blocks[grab.i]; dragged = true; choose(-1);
+  held = { b, pile: above(b), dx: b.x - grab.wx, dy: b.y - grab.wy, x: b.x, y: b.y, t: 0 };
+  document.body.classList.add('dragging'); moved(true); aim(e);
+}
+function aim(e) {
+  const [x, y] = world(e); held.x = x + held.dx; held.y = y + held.dy;
+  if (reduced.matches) { for (let i = 0; i < 240; i++) carry(1 / 120); covers(); sandDirty = true; draw(); }
+}
+function drop() {
+  document.body.classList.remove('dragging'); if (!held) return;
+  for (const b of held.pile) { b.vx *= .35; b.look = 0; b.v = Math.min(b.v, 4); if (reduced.matches) b.v = b.vx = 0; }
+  held = null; if (reduced.matches) { settle(8); draw(); }
+}
+links.forEach((a, i) => {
+  a.draggable = false;
+  a.addEventListener('pointerdown', e => { if (!gl || e.button || grab) return; const [wx, wy] = world(e); dragged = false;
+    grab = { i, id: e.pointerId, x: e.clientX, y: e.clientY, wx, wy, far: e.pointerType === 'mouse' ? 6 : 12 }; a.setPointerCapture(e.pointerId); });
+  a.addEventListener('pointermove', e => { if (!grab || grab.id !== e.pointerId) return;
+    if (e.pointerType === 'mouse' && !e.buttons) { grab = null; drop(); return; } // let go outside the window
+    if (held) aim(e); else if (!dragged && Math.hypot(e.clientX - grab.x, e.clientY - grab.y) > grab.far) lift(e); });
+  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) a.addEventListener(n, e => { if (grab && grab.id === e.pointerId) { grab = null; drop(); } });
+  a.addEventListener('click', e => { e.preventDefault(); if (dragged) { dragged = false; return; } select(i); });
+  a.addEventListener('focus', () => { if (a.matches(':focus-visible') && !grab) select(i, false); });
+  a.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') hover = i; });
+  a.addEventListener('pointerleave', () => { hover = -1; });
+});
+addEventListener('pointermove', e => {
+  if (reduced.matches || !gl || held || e.target.closest?.('#tools')) return;
+  if (e.pointerType !== 'mouse' && !touchDown) return;
+  if (e.target.closest?.('nav a')) { if (chosen >= 0 && links[chosen] === e.target.closest('nav a') || e.pointerType !== 'mouse') return; }
+  if (chosen >= 0) { if (Math.hypot(e.clientX - hand.x, e.clientY - hand.y) < 40 && hand.on) return; choose(-1); }
+  hand.on = true; hand.x = e.clientX; hand.y = e.clientY;
+});
+addEventListener('pointerdown', e => {
+  if (e.target.closest?.('#tools, nav a') || reduced.matches) return;
+  touchDown = true; choose(-1); hand.on = true; hand.x = e.clientX; hand.y = e.clientY;
+});
+for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { touchDown = false; if (e.pointerType !== 'mouse') letGo(); });
+document.documentElement.addEventListener('pointerleave', letGo);
+addEventListener('blur', () => { letGo(); grab = null; drop(); });
+addEventListener('touchmove', e => { if (!e.target.closest?.('#tools')) e.preventDefault(); }, { passive: false });
+
+const inputs = [...document.querySelectorAll('#tune input')];
+const show = () => inputs.forEach(i => { i.value = set[i.name]; });
+const restore = () => { grab = null; choose(-1); const from = reduced.matches ? 0 : 2.5; build(from); for (const b of blocks) { b.flying = !!from; b.at = ''; }
+  meshes(); lettering(); if (reduced.matches) still(); };
+inputs.forEach(i => i.addEventListener('input', () => { set[i.name] = +i.value; for (const b of blocks) b.look = 0;
+  if (reduced.matches) { settle(4); still(); } }));
+backBtn.addEventListener('click', restore);
+$('#reset').addEventListener('click', () => { Object.assign(set, DEFAULTS); show(); restore(); });
+$('#copy').addEventListener('click', async e => {
+  const text = JSON.stringify({ seed: SEED, ...set }), b = e.target;
+  try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch { b.textContent = "Couldn't copy"; }
+  setTimeout(() => { b.textContent = 'Copy settings'; }, 1500);
+});
+$('#tune form').addEventListener('submit', e => e.preventDefault());
+show();
+let ready = false;
+addEventListener('resize', () => { if (ready && gl) resize(); });
+reduced.addEventListener('change', () => { if (!ready || !gl) return; if (reduced.matches) { settle(8); still(); } else { free(); last = performance.now(); requestAnimationFrame(frame); } });
+cv.addEventListener('webglcontextlost', e => { e.preventDefault(); plain(); gl = null; });
+cv.addEventListener('webglcontextrestored', () => { if (initGL()) { document.body.classList.remove('plain'); sandDirty = true; resize(); if (!reduced.matches) requestAnimationFrame(frame); } });
+function plain() { document.body.classList.add('plain'); for (const e of [...links, $('#words'), $('h1')]) e.removeAttribute('style'); }
+
+function sightline(b) {                      // least height by which the sand stays below the view of a name
+  let m = 99; const yw = b.y + b.h - b.word;
+  for (let z = 34; z < ZF; z++) for (let k = -4; k <= 4; k++) m = Math.min(m, eye - (eye - yw) * z / ZF - groundAt((b.x + k / 9 * b.w) * z / ZF, z));
+  return m;
+}
+window.study = {
+  step(n = 1) { for (let i = 0; i < n; i++) step(); draw(); return this.state(); },
+  sandSteps(n) { for (let i = 0; i < n; i++) { covers(); sandStep(); clearFaces(); } sandDirty = true; draw(); },
+  state() {
+    let bad = 0, top = -99, worst = 0; for (let i = 0; i < N; i++) { if (!(sand[i] >= 0)) bad++; top = Math.max(top, surf(i)); }
+    for (const a of blocks) for (const b of blocks) if (a.id < b.id) worst = Math.max(worst, Math.min(lap(a, b), Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)));
+    for (const b of blocks) footing(b);
+    return { sun: [+(sun.az / RAD).toFixed(1), +(sun.el / RAD).toFixed(1)], chosen, held: held ? held.b.id : null,
+      blocks: blocks.map(b => ({ name: links[b.id].textContent, x: +b.x.toFixed(2), y: +b.y.toFixed(3), depth: +b.s.toFixed(2), cap: b.cap, v: +b.v.toFixed(2),
+        nameClear: +sightline(b).toFixed(2) })),
+      overlap: +worst.toFixed(6), sand: sandTotal(), drift: sandTotal() / sandAtStart - 1, highest: +top.toFixed(2), bad, scale, linear, shake: +shake.x.toFixed(2), settings: { ...set } };
+  },
+};
+Promise.all([document.fonts.load('800 80px Archivo'), document.fonts.load('750 20px Archivo'), document.fonts.load('500 20px Jost')]).catch(() => {}).then(() => {
+  if (!initGL()) { plain(); return; }
+  begin(); ready = true;
+});
+</script>
+</body>
+</html>
