@@ -55,6 +55,11 @@ Claude's order: Shaft, then Pour, Pull, Line.
 
 On the set Pour: "Woah, pour is super tuff. Add that to the folder". Kept as `Franp/src/Prototype 4 for something else/`.
 
+"make a prototype of what that combined version may look like": `bright/stone-shaft/`. Shaft's fall, built out of the set Pour's stone. His name stands on a slab, the
+slab on one gold block. Press the block and it cracks; press again and it goes, the slab drops and catches, then breaks up and takes you down. Stones turn, slip along
+their cracks, and break off when held. The frames are curved now, so a whole white one round black looked like an eye: white is only ever one broken piece.
+Also fixed, in both copies of Shaft: his name jumped up as the floor broke. Waiting for his reaction.
+
 ### 2026-12-26: Oilstick, two first drawings
 
 "Im exploring the site being inspired(not entirely copying) the Strokes new abnormal cover art". The cover is Basquiat's *Bird on Money*.
