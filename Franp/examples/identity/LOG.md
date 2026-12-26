@@ -5,7 +5,7 @@ said, what was decided, what is still open. This repo is public, so keep private
 
 ## Open questions
 
-- Abstract background: "Fields" or "One stroke"? How should it move? Neither is chosen.
+- The palette: which colours stay, and in what amounts? See `Franp/examples/design/palette.html`.
 - The landing page and the inner pages use different palettes and type. Should one win, or is the split deliberate?
 
 ## Entries
@@ -37,7 +37,13 @@ Third try, same file, three colours and one black line per section:
 - Fields (`?v=3`): colours meet edge to edge, the words' paper is one of them, and the line runs round the words and ties them together.
 - One stroke (`?v=4`): one flat colour, one wide band of a second, and a brushed patch of paper for the words.
 
-Seen on Home, Skills and Projects, at 1280x800 and 390x844, light theme only. Still pictures. Waiting for his reaction.
+Then a moving version of Fields, `Franp/examples/design/fields-motion.html`: one long mural behind the whole page, with one line running
+through every section. The line and the edges are masses on springs; the pointer, a press and scrolling move them, and the words are solid.
+Pressing a link sends the section's colour down the line and the page follows. Checked at 1280x800, 390x844 and 844x390, with rough use
+and reduced motion: no bad values, nothing over the words, about 60 fps in a test browser. Not tried on a real phone. He hasn't seen it yet.
+
+"Let's only use the color scheme from the picture", then "for better direction let's make a pallet card": `palette.html`, sampled from the
+cover. Waiting for his reaction; the moving version takes its colours from the card once he has chosen.
 
 ### 2026-12-23: Rounds 1 to 19, condensed
 
