@@ -1,0 +1,178 @@
+/* Pour, set: the words. The stone behind them is world.js; nothing here draws a surface behind text.
+   Type follows the live landing page: Inter 400 and 500, sentence case, tight on the large sizes.
+   Breakpoints are in em, so a reader with large text gets the narrow layout sooner. */
+
+:root {
+  --sky: #329bc3; --marigold: #f8b51e; --rust: #bc411f; --black: #101415; --white: #e4e6de; --khaki: #c7c29a; --navy: #263c7b; --teal: #13949e;
+  --side: 7vw;
+  --row: 2.75rem;                                    /* a menu link, tall enough for a finger */
+  --bar: 3.75rem;                                    /* the row the menu lies on */
+  --name: clamp(4rem, min(9.4vw, 17svh), 10rem);     /* size of his name */
+  --lines: 2;
+  --line: 6px;                                       /* the black line, as heavy as the one in the paint */
+  --hello: calc(var(--lines) * .95 * var(--name) + 3.6rem);          /* name and role */
+  --hang: calc(50svh + (var(--hello) + var(--row)) / 2 - var(--row)); /* top of the menu on the first screen */
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { overflow-x: clip; font-size: clamp(100%, .5rem + .55vw, 125%); background: var(--white); color: var(--black); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+/* Only seen when a screen is pulled past its end, or a frame comes late: never black, which would flash. */
+html { background: var(--teal); }
+
+body { margin: 0; font: 400 1.0625rem/1.6 Inter, Arial, sans-serif; overflow-x: clip; } /* on html too: alone, the body's is handed to the viewport and clips nothing */
+h1, h2, h3, p, dl, dd, ul { margin: 0; padding: 0; }
+ul { list-style: none; }
+a { color: inherit; }
+::selection { background: var(--black); color: var(--white); }
+main, section, article { position: relative; }
+section:focus { outline: none; }
+
+/* ---- layers: stone, words, the strip under the menu, the crack, the menu ---- */
+#world { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; pointer-events: none; will-change: transform; }
+main { z-index: 1; }
+#lip { position: fixed; left: 0; top: 0; width: 100%; height: calc(var(--bar) + 1rem); display: block; z-index: 2; pointer-events: none; }
+#crack { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 6; pointer-events: none; }
+nav { z-index: 4; }
+/* Half of the old screen on its way out (passage.js). Under the menu, unless the menu goes with it. */
+.slab { position: fixed; z-index: 1; pointer-events: none; will-change: transform; overflow: hidden; user-select: none; }
+.slab.whole { z-index: 5; }
+.slab canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.slab .copy { position: absolute; overflow: hidden; }
+.slab .copy nav { height: 0; }
+.slab .copy main a:not(.pic) { text-decoration-line: underline; }
+
+/* ---- the menu ---- */
+nav { position: sticky; top: 0; height: 0; margin-top: var(--hang); pointer-events: none; will-change: transform; }
+main { margin-top: calc(-1 * var(--hang)); }
+nav ul { height: var(--bar); display: flex; align-items: center; justify-content: center; gap: clamp(1.25rem, 2.7vw, 2.75rem); }
+nav a { display: block; font-size: 1.0625rem; font-weight: 500; line-height: 1.5rem; letter-spacing: -.01em; padding: .625rem 0; white-space: nowrap; text-decoration: none; pointer-events: auto;
+  background: linear-gradient(currentColor, currentColor) 0 calc(100% - .5rem) / 0 2px no-repeat; transition: background-size .25s cubic-bezier(.23, 1, .32, 1); }
+nav .name { position: absolute; left: var(--side); top: calc((var(--bar) - var(--row)) / 2); }
+/* The small name joins the menu once the menu has reached the top (data-docked, set in index.html). */
+nav .name { opacity: 0; visibility: hidden; }
+html[data-docked] nav .name { opacity: 1; visibility: visible; transition: background-size .25s cubic-bezier(.23, 1, .32, 1), opacity .2s linear .15s; }
+nav a[aria-current] { background-size: 100% 2px; }
+@media (hover: hover) and (pointer: fine) { nav a:hover { background-size: 100% 2px; } }
+
+/* ---- home: his name in the middle of the screen, the menu under it ---- */
+section#home { height: 100svh; min-height: 24rem; padding: 0; text-align: center; }
+.hello { position: absolute; left: 0; right: 0; bottom: calc(100% - var(--hang)); display: flex; flex-direction: column; align-items: center; }
+h1 { font-size: var(--name); font-weight: 500; line-height: .95; letter-spacing: -.05em; }
+h1 span { display: block; }
+.role { margin: .9rem 0 1.1rem; line-height: 1.6rem; letter-spacing: -.01em; }
+/* Centred without a transform: main.js animates the transform of every block of words as it comes in. */
+.perch { position: absolute; left: 0; right: 0; margin: 0 auto; top: calc(var(--hang) + (var(--bar) - var(--row)) / 2); width: min(100% - 2 * var(--side), 31rem); height: var(--row); pointer-events: none; }
+
+/* ---- words ---- */
+h2 { width: fit-content; font-size: clamp(3rem, 6.4vw, 6rem); font-weight: 400; line-height: 1; letter-spacing: -.05em; margin-left: -.05em; }
+h3 { font-size: 1.5rem; font-weight: 500; line-height: 1.25; letter-spacing: -.025em; }
+.lead { margin-top: 1.4rem; width: fit-content; max-width: 27rem; font-size: clamp(1.25rem, 1.8vw, 1.625rem); line-height: 1.35; letter-spacing: -.02em; text-wrap: balance; }
+.text { max-width: 36rem; }
+.text p { text-wrap: pretty; }
+.text p + p, .text h3 + p { margin-top: .9rem; }
+cite { font-style: normal; }
+
+/* ---- where the words stand, and what is left to the paint (see TEAM.md) ---- */
+section { padding: max(18svh, var(--bar) + 2.5rem) var(--side) 0; }
+.words { width: 45vw; }
+#about { padding-bottom: 34svh; }
+#about .text, #expertise .text { margin-top: 2.6rem; }
+.facts { margin-top: 2.4rem; max-width: 36rem; }
+.facts > div { display: grid; grid-template-columns: 8.4em 1fr; gap: 0 1em; padding: .55rem 0; }
+dt { font-weight: 500; }
+
+#expertise { padding-bottom: 36svh; }
+#expertise .words { margin-left: auto; width: 47vw; }
+#expertise .text + .text { margin-top: 3.4rem; }
+
+#skills { padding-bottom: 36svh; }
+.layers > div { margin-top: 7.5rem; width: fit-content; max-width: 33rem; }
+.layers > div:first-child { margin-top: 6.5rem; }
+.layers dt { font-size: 1.75rem; font-weight: 400; line-height: 1.2; letter-spacing: -.035em; margin-bottom: .35rem; }
+
+#projects { padding-bottom: 40svh; }
+#projects .words { margin-left: auto; width: 57vw; }
+article.words { margin-top: 24svh; }
+#projects > div + article { margin-top: max(6.25rem, 12svh); } /* the first one follows its heading; under 96 px world.js would take the two for one block */
+/* Each project starts with a question, so the question is the large type. */
+.text .ask { margin-top: .5rem; font-size: clamp(2rem, 3.5vw, 3.5rem); line-height: 1.06; letter-spacing: -.045em; text-wrap: balance; }
+.text .ask + p { margin-top: 1.4rem; }
+article .text { max-width: none; }
+article .text p:not(.ask) { max-width: 36rem; }
+.pics { margin-top: 2.6rem; display: grid; gap: 1.1rem; }
+/* A picture is a sheet of black with the picture on it, each cut by hand, so the line round it is uneven. --w is the width of
+   the file, --x --y --cw --ch the part of it shown. The white of a screen becomes the paint white of the palette. */
+.pic { display: block; position: relative; aspect-ratio: var(--cw) / var(--ch); }
+.pic::before { content: ""; position: absolute; inset: 0; background: var(--black); clip-path: url(#wide); transition: transform .25s cubic-bezier(.23, 1, .32, 1); }
+.pic span { position: absolute; inset: var(--line); overflow: hidden; background: var(--white); isolation: isolate; clip-path: url(#wide-in); }
+.pic.tall::before { clip-path: url(#tall); } .pic.tall span { clip-path: url(#tall-in); }
+.pic.even::before { clip-path: url(#even); } .pic.even span { clip-path: url(#even-in); }
+.pic img { position: absolute; display: block; max-width: none; width: calc(100% * var(--w) / var(--cw)); height: auto; left: calc(-100% * var(--x) / var(--cw)); top: 0; margin-top: calc(-100% * var(--y) / var(--cw)); mix-blend-mode: multiply; }
+.four { grid-template: auto auto 1fr / 1fr 1fr; }
+.four .tall { grid-row: span 3; }
+.four .pic:last-child { aspect-ratio: auto; }
+.two { grid-template-columns: 1.16fr 1fr; align-items: start; }
+
+#contact { height: 100svh; min-height: 28rem; padding-top: max(15svh, var(--bar) + 1.6rem); }
+#contact .words { width: 55vw; }
+.reach { margin-top: 1.7rem; width: fit-content; font-size: clamp(1.4rem, 3.2vw, 3.4rem); line-height: 1.2; letter-spacing: -.045em; }
+.reach a { display: block; width: fit-content; padding: .12em 0; text-decoration-thickness: 3px; text-underline-offset: .16em; }
+.places { margin-top: .7rem; display: flex; flex-wrap: wrap; gap: 0 1.9rem; width: fit-content; }
+.places a { display: block; padding: .5rem 0; }
+
+/* ---- links and focus ---- */
+main a { text-decoration-thickness: 2px; text-underline-offset: .22em; }
+@media (hover: hover) and (pointer: fine) { main a:hover { text-decoration-thickness: 4px; } .pic:hover::before { transform: scale(1.012, 1.02); } }
+a:focus-visible { outline: 3px solid var(--black); outline-offset: 4px; }
+
+/* ---- narrow: words across, wide empty bands for the paint between them ---- */
+@media (max-width: 51.2em) {
+  :root { --side: max(5.6vw, 1.125rem); --bar: 3.5rem; --line: 5px; --name: min(17.8vw, 17svh); }
+  nav ul { justify-content: space-between; gap: .5rem; padding: 0 var(--side); max-width: 36rem; margin: 0 auto; }
+  nav a { font-size: clamp(.8125rem, 3.9vw, 1.0625rem); }
+  nav .name { display: none; }
+  h2 { font-size: clamp(2.75rem, min(14vw, 15svh), 5rem); }
+  .lead { max-width: 17rem; }
+  .words, #expertise .words, #projects .words, #contact .words { width: auto; margin-left: 0; }
+  section { padding-top: max(12svh, var(--bar) + 2.5rem); }
+  #about { padding-bottom: 26svh; }
+  #about .text { margin-top: 42svh; }
+  #about .facts { margin-top: 30svh; }
+  #expertise .text { margin-top: 2rem; }
+  .facts > div { grid-template-columns: 1fr; }
+  #expertise { padding-top: 42svh; padding-bottom: 20svh; }
+  #skills { padding-bottom: 36svh; }
+  .layers > div, .layers > div:first-child { margin-top: 6.5rem; }
+  #projects { padding-top: 33svh; padding-bottom: 24svh; }
+  article.words, #projects > div + article { margin-top: 27svh; }
+  #contact { height: auto; min-height: 100svh; padding-bottom: 46svh; }
+  .reach { font-size: min(5.75vw, 2.4rem); line-height: 1.5; }
+  .reach a { text-decoration-thickness: 2px; }
+  .places { display: grid; grid-template-columns: auto auto; gap: 0 3rem; }
+  /* one picture to a line, except the two small ones; the tall one shows its top */
+  .four { grid-template: none / 1fr 1fr; }
+  .four .pic { grid-column: span 2; }
+  .four .tall { grid-row: auto; --ch: 640 !important; }
+  .four .pic:nth-child(n + 3) { grid-column: span 1; aspect-ratio: 1.25; }
+  .two { grid-template-columns: 1fr; }
+  .text .ask { font-size: clamp(1.75rem, 8.4vw, 2.75rem); }
+}
+
+/* A phone on its side. */
+@media (max-height: 30em) and (min-width: 34em) {
+  :root { --lines: 1; --name: min(10vw, 21svh); }
+  h1 span { display: inline; }
+  h2 { font-size: 2.75rem; }
+  .lead { margin-top: .8rem; }
+  #contact { min-height: 30rem; padding-top: calc(var(--bar) + .9rem); }
+  .reach { margin-top: .8rem; }
+  .places { margin-top: .2rem; }
+}
+
+/* Very large text on a small screen: the menu wraps, so it stays with his name instead of covering the page. */
+@media (max-width: 18em) {
+  nav { position: relative; }
+  nav ul { flex-wrap: wrap; height: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) { nav a, nav .name, html[data-docked] nav .name, .pic::before { transition: none; } }

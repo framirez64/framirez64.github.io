@@ -51,7 +51,9 @@ The other three, each its own idea, all rigid and dry:
 - `line-unsettled/`: iron bars standing as impossible figures; hold a corner and it turns over and shows how.
 - `pour-unsettled/`: the paint set to stone in mid-fall, down turns a quarter with each section, and his name stands on one small gold block you can break out.
 
-Claude's order: Shaft, then Pour, Pull, Line. Waiting for his.
+Claude's order: Shaft, then Pour, Pull, Line.
+
+On the set Pour: "Woah, pour is super tuff. Add that to the folder". Kept as `Franp/src/Prototype 4 for something else/`.
 
 ### 2026-12-26: Oilstick, two first drawings
 
