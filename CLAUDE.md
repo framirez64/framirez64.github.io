@@ -44,7 +44,7 @@ There is no test suite. A change is checked by lint, build, and looking at the p
 
 ## Working with several agents
 
-No design direction is chosen right now. The agents are in `.claude/agents/`, and the user starts a team with a command:
+No design direction is chosen right now. Four full-scale prototypes are waiting for the user's pick in `Franp/examples/identity/bright/`; read its `BRIEF.md` first. The agents are in `.claude/agents/`, and the user starts a team with a command:
 
 - `/explore <idea>`: explore the site's identity with live physics simulations.
 - `/team <task>`: build a change to the site.

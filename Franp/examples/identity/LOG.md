@@ -5,10 +5,26 @@ said, what was decided, what is still open. This repo is public, so keep private
 
 ## Open questions
 
-- The palette: which colours stay, and in what amounts? See `Franp/examples/design/palette.html`.
+- Which of the four Bright prototypes, Line, Pour, Strata or Pull, and what should it take from the others?
 - The landing page and the inner pages use different palettes and type. Should one win, or is the split deliberate?
 
 ## Entries
+
+### 2026-12-26: Bright, four full-scale prototypes
+
+On the palette card: "Definitely bright, but Id also like to have movement and physics involved like in the other branches we've made". Then: "make teams of
+3 agents to make multiple versions. I want to convey movement and physics throughout ... 4 teams of 3 ... making full scale prototypes with written out sections."
+
+In `bright/`: `BRIEF.md` (what all four share), `COPY.md` (the words, facts from the site only), and one folder for each version, with its decisions in `TEAM.md`:
+
+- `line/`: one heavy line under tension, with a ball on it. A link slings the line across the screen and wipes the page.
+- `pour/`: thick wet paint. The next section's colour drops out of the link, splashes and floods the page.
+- `strata/`: layers under load, steep at the top of the page and worn flat at the bottom. A link cracks the ground.
+- `pull/`: a few huge masses with gravity. A link swings one across the screen.
+
+What was learned: the whole screen is one picture and each section a state of it; that is what the earlier strips of paint lacked. Watch for shapes that turn into
+things (an eye, a duck, a doorway, a torso, a mouth): each one was found in still pictures and taken out.
+Checked in a test browser at 1280x800, 390x844 and other sizes. Not on a real phone, Safari or Firefox. Claude's pick is Pour. Waiting for his reaction.
 
 ### 2026-12-26: Oilstick, two first drawings
 

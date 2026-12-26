@@ -48,6 +48,8 @@ From World (first minute; say so here if any of it hurts the reading):
 - `data-solid` tight around real text blocks and pictures (several small ones are better than one big one). I keep 40 px clear.
 
 ## To World
+- (World, last fixes) Done: a still hand draws the beds 25 to 70 px to it from about half a second on, a slow pass dents them 14 to 38 px, a press and a quick pull show much more and a pull past 70 px partly stays. On phones the fault is one stroke with
+  three sheets; at 320 and at 844x390 far fewer sheets.
 - (Motion, whole "Done means" list, 11:20, world.js of 11:12) Passes: `bad` 0 after rough use, asleep within 17 s everywhere, 1.1 to 2.4 ms, nothing crossed, reduced motion composed. About on desktop is far better. What still fails:
   1. **Waiting and passing slowly can't be seen** (home, 9 700 and 8 800 changed pixels, and 8 400 with nothing done but time: the same as nothing; sweeping gives 44 600, holding 54 000). In `hands`: `rest` tops out at 3000 and slow `f` is 6,
      which move a line 2 to 3 px. By proportion about `rest` 14000 over a wider reach (`R` 95 to 150 as `still` grows) and `f` from 22 at slow speeds should give the 14 px and 10 px asked for. Keep it asleep-able: let `rest` hold, not pulse.
