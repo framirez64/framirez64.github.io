@@ -3,6 +3,7 @@
 <title>Oilstick background, behind the real landing page</title>
 <!-- A still study. Needs the dev server: it shows the real "/" with a painting behind it; type and layout are untouched.
      /examples/design/oilstick-background.html?v=1  painted over (loud)   ?v=2  from the edges (quiet)
+     ?v=3  fields (abstract)   ?v=4  one stroke (abstract, simplest)
      &s=skills opens on that section. The painting is redrawn for whichever section is in view. -->
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#f1ebdd}canvas,iframe{position:fixed;inset:0;width:100%;height:100%;border:0}</style>
 <canvas></canvas><iframe title="Landing page"></iframe>
@@ -24,7 +25,7 @@ function line(p,w,col,o={}){let q=resample(o.c||o.closed?spline(p,o.closed):p,w>
  g.fillStyle=col;const P=L.concat(Rr.reverse()),n=P.length,mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];g.beginPath();g.moveTo(...mid(P[n-1],P[0]));for(let i=0;i<n;i++)g.quadraticCurveTo(...P[i],...mid(P[i],P[(i+1)%n]));g.closePath();g.fill('nonzero')}
 function shape(p,col,o={}){let q=o.c?spline(p,true):p.concat([p[0]]);q=resample(q,14).map(a=>[a[0]+J(o.j??2),a[1]+J(o.j??2)]);g.fillStyle=col;g.beginPath();q.forEach((a,i)=>i?g.lineTo(...a):g.moveTo(...a));g.closePath();g.fill()}
 // a field laid down in wide flat strokes, with ragged ends and slivers of what is underneath
-function field(x,y,w,h,col,o={}){const b=o.b||46,v=o.v;const n=Math.ceil((v?w:h)/b);for(let i=0;i<n;i++){const r=o.rag??22,c=(i+.5)*(v?w:h)/n,s=J(r),e=J(r),t=J(4),W=(v?w:h)/n*1.13
+function field(x,y,w,h,col,o={}){const b=o.b||46,v=o.v;const n=Math.ceil((v?w:h)/b);for(let i=0;i<n;i++){const r=o.rag??22,c=(i+.5)*(v?w:h)/n,s=J(r),e=J(r),t=J(4),W=(v?w:h)/n*(o.ov||1.13)
   line(v?[[x+c,y+s],[x+c+t,y+h/2],[x+c+t,y+h+e]]:[[x+s,y+c],[x+w/2,y+c+t],[x+w+e,y+c+t]],W,col,{wob:1.5})}}
 // ---- marks
 const strike=(x,y,w,t,col)=>line([[x-10,y+J(4)],[x+w*.5,y+J(5)],[x+w+12,y+J(6)]],t,col)
@@ -53,7 +54,7 @@ function loud(C,rects,n){const f=n%2?a=>1-a:a=>a,FF=(a,b,c,d,k,o)=>F(n%2?1-a-c:a
  // what was underneath still shows round the edge
  rects.forEach((r,i)=>{line([[r.x-70,r.y-58],[r.x+r.w*.4,r.y-64]],7,INK);line([[r.x+r.w*.62,r.y+r.h+62],[r.x+r.w+74,r.y+r.h+56]],7,i%2?C[1]:RED)})}
 // paint the words' place out in paper: ragged at the edges, solid behind the text itself
-function room(rects,px=54,py=46){for(const r of rects){field(r.x-px,r.y-py,r.w+px*2,r.h+py*2,PAPER,{b:52,rag:20});shape([[r.x-22,r.y-16],[r.x+r.w+22,r.y-16],[r.x+r.w+22,r.y+r.h+16],[r.x-22,r.y+r.h+16]],PAPER)}}
+function room(rects,px=54,py=46,b=52,rag=20){for(const r of rects){field(r.x-px,r.y-py,r.w+px*2,r.h+py*2,PAPER,{b,rag,ov:b>60?1.3:0});shape([[r.x-22,r.y-16],[r.x+r.w+22,r.y-16],[r.x+r.w+22,r.y+r.h+16],[r.x-22,r.y+r.h+16]],PAPER)}}
 function marks(C,X){const k=Math.min(1,W/1000)
  loops(Math.min(X(.9),X(.72))-20,y(.44),8*k|0||4,22,44,4,WHITE);for(let i=0;i<4;i++)waves(Math.min(X(.74),X(.97)),y(.72+i*.055),Math.round(x(.23)/24),24,14,6,i%2?WHITE:INK)
  hatch(Math.min(X(.04),X(.2)),y(.07),Math.round(11*k)+2,16,62,5,INK,8);grid(Math.min(X(.05),X(.21)),y(.66),k<1?4:6,4,36,INK,[[1,0,C[0]],[2,2,RED],[3,1,WHITE],[0,3,C[0]]])
@@ -68,6 +69,27 @@ function quiet(C,rects,n){const m=n%2,X=a=>x(m?1-a:a),FF=(a,b,c,d,k,o)=>F(m?1-a-
  loops(Math.min(X(.86),X(.99)),y(.27),Math.round(6*k),22*k,40*k,4*k+.6,WHITE);for(let i=0;i<3;i++)waves(Math.min(X(.02),X(.24)),y(.83+i*.05),Math.round(x(.22)/(24*k)),24*k,14*k,6*k,i%2?WHITE:INK)
  line([[X(.63),y(.06)],[X(.55),y(.1)]],6*k,RED);line([[X(.62),y(.1)],[X(.52),y(.15)]],6*k,RED);arrow([[X(.33),y(.92)],[X(.42),y(.9)]],6*k,INK,18*k)
  room(rects,30,26)}
+// ---- abstract: no symbols. A few large shapes, three colours at most, and one black line
+const CALM={top:[SKY,MARI,RED],about:['#d9442b',PINK,MARI],expertise:['#1d8fd6',BLUE,MARI],skills:[GREEN,TEAL,MARI],projects:[ORANGE,RED,PINK]}
+const big=()=>Math.max(64,Math.min(120,H*.14))
+// three: fields that meet edge to edge. The words' paper is one of them, and the line ties them together
+function fields(C,G,n){const m=n%2,X=a=>x(m?1-a:a),b=big(),a=G[0],z=G[G.length-1],top=Math.max(-20,a.y-H*.1),bot=z.y+z.h+H*.1
+ const Q=(l,t,r,e,k,o)=>{const A=Math.min(X(l),X(r)),B=Math.max(X(l),X(r));field(A,t,B-A,e-t,k,{b,rag:16,ov:1.4,...o})}
+ g.fillStyle=PAPER;g.fillRect(0,0,W,H)
+ if(top>20)Q(-.1,-30,1.1,top,C[0]);Q(.66,Math.max(-30,top-H*.16),1.1,bot-H*.02,C[0],{rag:26})
+ if(bot<H){Q(-.1,bot,1.1,H+40,C[1]);Q(-.1,bot+(H-bot)*.42,.34,H+40,C[2],{rag:30})}
+ const draw=()=>{for(const q of G)room([q],W*.05,H*.075,b)}
+ draw()
+ const R1=Math.min(.965,(m?1-(a.x-W*.05)/W:(a.x+a.w+W*.05)/W)+.03),yb=Math.min(H*.93,bot+H*.075)
+ line([[X(.7),-40],[X(R1-.05),y(.09)],[X(R1),(a.y+a.h*.2)],[X(R1-.004),z.y+z.h+H*.03],[X(R1-.13),yb],[X(.4),yb+H*.03],[X(.2),yb-H*.02],[X(-.06),yb+H*.05]],Math.max(9,W*.0125),INK,{c:1,wob:2})
+ if(W<=700)draw()}
+// four: one flat colour, one wide stroke of paper for the words, one stroke of a second colour, one line
+function stroke(C,G,n){const m=n%2,X=a=>x(m?1-a:a),b=big()
+ g.fillStyle=C[0];g.fillRect(0,0,W,H)
+ const a=G[0],z=G[G.length-1],low=Math.min(H*.9,z.y+z.h+H*.2)
+ line([[X(1.1),y(-.02)],[X(.8),low*.55],[X(.52),low],[X(.3),H*1.1]],W>700?Math.max(201,W*.15):72,C[1],{c:1,wob:2})
+ line([[X(-.05),low+H*.02],[X(.2),low-H*.03],[X(.42),low+H*.035],[X(.7),low-H*.02],[X(1.05),low-H*.12]],Math.max(8,W*.011),INK,{c:1,wob:2})
+ for(const q of G)room([q],W*.075,H*.085,b,W*.03)}
 function paint(){const d=fr.contentDocument,root=d.querySelector('.relationship-field');if(!root)return
  W=innerWidth;H=innerHeight;const p=Math.min(2,devicePixelRatio||1);cv.width=W*p;cv.height=H*p;g=cv.getContext('2d');g.scale(p,p)
  const S=[...root.querySelectorAll('.hero,.section')],now=S.reduce((a,b)=>{const m=e=>{const r=e.getBoundingClientRect();return Math.min(r.bottom,H)-Math.max(r.top,0)};return m(b)>m(a)?b:a}),n=S.indexOf(now)
@@ -75,7 +97,9 @@ function paint(){const d=fr.contentDocument,root=d.querySelector('.relationship-
  const box=els=>{let a=1e9,b=1e9,c=-1e9,e=-1e9;els.forEach(el=>{const t=d.createRange();t.selectNodeContents(el);for(const r of t.getClientRects()){a=Math.min(a,r.left);b=Math.min(b,r.top);c=Math.max(c,r.right);e=Math.max(e,r.bottom)}});return{x:a,y:b,w:c-a,h:e-b}}
  const seen=S.filter(e=>{const r=e.getBoundingClientRect();return r.bottom>40&&r.top<H-40})
  const rects=seen.flatMap(e=>e.matches('.hero')||W<=700?[box([e])]:[...e.children].map(c=>box([c]))).filter(r=>r.y<H&&r.y+r.h>0)
- seed=101+n*17;(V==='2'?quiet:loud)(SETS[now.id]||SETS.top,rects,n);document.title=now.id;document.body.dataset.ready=now.id}
+ seed=101+n*17;const G=seen.map(e=>box([e])).filter(r=>r.y<H&&r.y+r.h>0)
+ if(V==='3'||V==='4')(V==='3'?fields:stroke)(CALM[now.id]||CALM.top,G,n);else (V==='2'?quiet:loud)(SETS[now.id]||SETS.top,rects,n)
+ const foot=box([root.querySelector('.page-foot a')]);if(foot.y<H)room([foot],16,12,30,6);document.title=now.id;document.body.dataset.ready=now.id}
 fr.onload=()=>{const d=fr.contentDocument,wait=()=>{const root=d.querySelector('.relationship-field');if(!root)return setTimeout(wait,50)
  const st=d.createElement('style');st.textContent='html,body,#root,main,.relationship-field{background:transparent!important}.relationship-field .section{border-top-color:transparent}.relationship-field .section:before,.font-switch,.theme-switch{display:none}';d.head.append(st)
  d.documentElement.style.colorScheme='light';root.setAttribute('data-theme','light')

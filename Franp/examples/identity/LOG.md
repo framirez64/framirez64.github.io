@@ -5,7 +5,7 @@ said, what was decided, what is still open. This repo is public, so keep private
 
 ## Open questions
 
-- Oilstick background: loud ("Painted over") or quiet ("From the edges")? How should it move? Neither is chosen.
+- Abstract background: "Fields" or "One stroke"? How should it move? Neither is chosen.
 - The landing page and the inner pages use different palettes and type. Should one win, or is the split deliberate?
 
 ## Entries
@@ -29,7 +29,15 @@ section is led by the colour it already has, and the painting makes room for the
 - Painted over (`?v=1`): the whole wall is painted, then the words' place is painted out in paper.
 - From the edges (`?v=2`): mostly paper, with the painting pushing in from two corners.
 
-Seen on Home and Skills, at 1280x800 and 390x844, light theme only. Waiting for his reaction.
+His answer: "we'd need to make it more abstract rather than chaotic since its difficult to have organized chaos that way basuquat did".
+So: no symbols, doodles or scribbles. Few large shapes, and placement does the work.
+
+Third try, same file, three colours and one black line per section:
+
+- Fields (`?v=3`): colours meet edge to edge, the words' paper is one of them, and the line runs round the words and ties them together.
+- One stroke (`?v=4`): one flat colour, one wide band of a second, and a brushed patch of paper for the words.
+
+Seen on Home, Skills and Projects, at 1280x800 and 390x844, light theme only. Still pictures. Waiting for his reaction.
 
 ### 2026-12-23: Rounds 1 to 19, condensed
 
