@@ -41,7 +41,9 @@ Still pictures. A first set (a piece of sky lying on the floor, the page swingin
 "yes, let's make this into the artifact. But I dont want the movement to be jelly like or bouncy". Built as a whole site, `bright/shaft/`: six floors in one shaft,
 a link breaks the floor and you fall, reading on past the end cracks it, and going back climbs. No springs in it: friction, play between neighbours, hard stops. The fall
 was cut to one change from bright to dark, as the first try strobed. Then: "Deploy agents to the other 3 artifacts to make unsettling versions as well":
-`line-unsettled/`, `pour-unsettled/` and `pull-unsettled/`, one agent each, under `bright/UNSETTLING.md`. Waiting for his reaction.
+`line-unsettled/`, `pour-unsettled/` and `pull-unsettled/`, one agent each, under `bright/UNSETTLING.md`.
+
+On Shaft: "Okay, that one is tuff, its great". The strongest reaction so far to a whole site. Not yet said: whether it is the one.
 
 ### 2026-12-26: Oilstick, two first drawings
 
