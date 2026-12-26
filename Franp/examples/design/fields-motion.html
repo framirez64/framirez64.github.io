@@ -3,33 +3,35 @@
 <title>Fields, moving</title>
 <!-- Needs the dev server: this puts a live painting behind the real "/" without changing its type or layout.
      One long mural runs behind the whole page and one line runs through all of it. The line and every edge are masses on
-     springs, tied to each other. Forces: the pointer, a press, and the drag of scrolling. The words are solid.
-     Scripted, not simulated: where the camera goes when a link is pressed, and the colour that runs along the line. -->
+     springs, tied to each other. A heavy ball is threaded on the line: it rolls to wherever you are and the line sags under it.
+     Wait and the colours lean towards you; sweep and they are pushed; press and paint is dug out, thrown, and lands with weight;
+     take hold of the line to pull it and let it snap. The words are solid.
+     Scripted, not simulated: where the page scrolls to when a link is pressed. -->
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#eceee9}iframe{position:fixed;inset:0;width:100%;height:100%;border:0}</style>
 <iframe title="Landing page"></iframe>
 <script>
-// every colour here is sampled from the New Abnormal cover
-const PAPER='#eceee9',INK='#111414',SKY='#3d9fd8',TEAL='#0a94ab',MARI='#f6b523',KHAKI='#c8bf99',RUST='#b8401f',NAVY='#243c7b',DEEP='#1e6369',BROWN='#69361b',SLATE='#1c323b'
+// the Bright mix from palette.html: sky, marigold and rust, with a little khaki to rest on
+const PAPER='#e4e6de',INK='#101415',SKY='#329bc3',MARI='#f8b51e',KHAKI='#c7c29a',RUST='#bc411f',NAVY='#263c7b',BROWN='#5b2b05'
 // lead, support, accent; then the shade used for the section's small text
-const COL={top:[SKY,MARI,RUST],about:[TEAL,KHAKI,SKY,DEEP],expertise:[MARI,SKY,NAVY,BROWN],skills:[KHAKI,TEAL,MARI,SLATE],projects:[RUST,SKY,NAVY,RUST]}
-const LAW={line:{k:15,pull:2600,damp:2.6},edge:{k:16,pull:700,damp:3.2},tie:60,wind:1.15,finger:84,press:2300,reach:420}
+const COL={top:[SKY,MARI,RUST],about:[RUST,SKY,KHAKI,RUST],expertise:[MARI,RUST,SKY,BROWN],skills:[SKY,MARI,KHAKI,NAVY],projects:[RUST,SKY,MARI,RUST]}
+const LAW={line:{k:15,pull:2600,damp:2.6},edge:{k:16,pull:700,damp:3.2},tie:60,wind:1.15,finger:84,press:2300,reach:420,ball:{k:17,damp:3.3,g:2600,weight:5200},grab:1500,lean:46,fall:2300}
 const fr=document.querySelector('iframe'),STEP=1/120
 let d,win,root,cv,g,W,H,docH,dpr,S=[],edges=[],L=[],solids=[],lw,Y0=0,pad=320,calm,built=false
-const ptr={x:0,y:0,on:false},view={v:0,last:0,t:0};let trip=null,core=null,raf=0,prev=0,acc=0,idle=0,cost=[]
+const ptr={x:0,y:0,on:false,vx:0,vy:0,still:0,lean:0},view={v:0,last:0,t:0};let trip=null,held=null,ball={s:0,v:0,to:0,a:0,r:20},drops=[],raf=0,prev=0,acc=0,idle=0,cost=[]
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t
 const rough=(u,s)=>(Math.sin(u*.0063+s)*9+Math.sin(u*.017+s*2.3)*5.5+Math.sin(u*.041+s*4.1)*3.2*(1+Math.sin(u*.009+s*3))+Math.sin(u*.093+s*5.7)*1.1)*(W>700?1.15:.7)
 
 function textBox(els){let a=1e9,b=1e9,c=-1e9,e=-1e9;const top=root.scrollTop;for(const el of els){const t=d.createRange();t.selectNodeContents(el);for(const r of t.getClientRects()){if(!r.width)continue;a=Math.min(a,r.left);b=Math.min(b,r.top+top);c=Math.max(c,r.right);e=Math.max(e,r.bottom+top)}}return{l:a,t:b,r:c,b:e}}
 // an edge is a row of points that may move across it: axis y for level edges, x for upright ones
 function edge(axis,from,to,at,seed,lo,hi){const n=Math.max(4,Math.round(Math.abs(to-from)/18)),p=[];for(let i=0;i<=n;i++){const u=mix(from,to,i/n),b=at(u)+rough(u,seed);p.push({u,b,d:0,v:0,lo:lo(u)-b,hi:hi(u)-b,tie:-1,w:0})}
- for(const q of p){const m=clamp(0,q.lo,q.hi);q.b+=m;q.lo-=m;q.hi-=m}const o={axis,p};edges.push(o);return o}
+ for(const q of p){const m=clamp(0,q.lo,q.hi);q.b+=m;q.lo-=m;q.hi-=m}const o={axis,p,lag:.1+(edges.length%5)*.06};edges.push(o);return o}
 function spline(p,step){const o=[];for(let i=0;i<p.length-1;i++){const a=p[Math.max(0,i-1)],b=p[i],c=p[i+1],e=p[Math.min(p.length-1,i+2)],n=Math.max(2,Math.round(Math.hypot(c[0]-b[0],c[1]-b[1])/step));
  for(let k=0;k<n;k++){const t=k/n,q=t*t,r=q*t;o.push([0,1].map(j=>.5*(2*b[j]+(c[j]-a[j])*t+(2*a[j]-5*b[j]+4*c[j]-e[j])*q+(3*b[j]-a[j]-3*c[j]+e[j])*r)))}}o.push(p[p.length-1]);return o}
 
 function build(){
  W=root.clientWidth;H=root.clientHeight;dpr=Math.min(2,win.devicePixelRatio||1);const foot=root.querySelector('.page-foot'),top=root.scrollTop;docH=Math.round(foot.getBoundingClientRect().bottom+top)
  pad=Math.min(320,H*.4);cv.style.cssText=`position:absolute;left:0;top:0;width:${W}px;height:${Math.min(docH,H+pad*2)}px;z-index:-1;pointer-events:none;display:block`;cv.width=W*dpr;cv.height=Math.min(docH,H+pad*2)*dpr
- lw=W>700?Math.min(19,W*.0135):8.5;edges=[];const wide=W>700
+ lw=W>700?Math.min(19,W*.0135):8.5;ball.r=W>700?25:15;drops=[];held=null;edges=[];const wide=W>700
  S=[...root.querySelectorAll('.hero,.section')].map((el,i)=>({el,id:el.id,i,c:COL[el.id]||COL.top,side:i%2?-1:1,box:textBox(el.matches('.hero')?[el]:[...el.children]),y:el.offsetTop}))
  const f=textBox([foot.querySelector('a')]);solids=S.map(s=>s.box)
  S.forEach((s,i)=>{const up=i?s.box.t-S[i-1].box.b:s.box.t*2;s.top=s.box.t-Math.min(H*.095,up*.27)})
@@ -53,24 +55,42 @@ function build(){
  L=spline(P,14).map(([x,y],i)=>{const k=lw*.09,r=expel(x+J()*k,y+J()*k,x,y);return{X:r[0],Y:r[1],x:0,y:0,vx:0,vy:0,w:1+.17*Math.sin(i*.23)+.1*Math.sin(i*.71+2),jl:J()*.17,jr:J()*.17}})
  // tie each edge point to the nearest piece of line, if one is near
  for(const e of edges)for(const q of e.p){const x=e.axis==='y'?q.u:q.b,y=e.axis==='y'?q.b:q.u;let m=300;L.forEach((p,i)=>{const k=Math.hypot(p.X-x,p.Y-y);if(k<m){m=k;q.tie=i;q.w=(1-k/300)**1.3}})}
- built=true;place();draw();wake()}
+ L.forEach((p,i)=>{const a=L[Math.max(0,i-2)],b=L[Math.min(L.length-1,i+2)];p.up=Math.abs(b.Y-a.Y)/(Math.hypot(b.X-a.X,b.Y-a.Y)||1)});built=true;aim();ball.s=ball.to;ball.v=0;place();draw();wake()}
+// where the ball wants to be: a flat stretch of line in the lower half of the screen, or the nearest thing to one
+function aim(){const T=trip?mix(root.scrollTop,trip.b,.6):root.scrollTop;let b=ball.to,m=1e9;for(let i=3;i<L.length-5;i++){const y=(L[i].Y-T)/H;if(y<.1||y>1)continue;const x=L[i].X,c=Math.abs(y-.78)*1.6+L[i].up*.55+(x<ball.r+14||x>W-ball.r-14?.9:0)+Math.abs(x/W-.5)*.12-(Math.abs(i-ball.to)<9?.03:0);if(c<m){m=c;b=i}}ball.to=b}
 let s_foot
 // words are solid: a point that lands in them goes back out the way its rest place lies
 function expel(x,y,X,Y){const m=lw*.5+10;for(const b of solids){const l=b.l-m,r=b.r+m,t=b.t-m,o=b.b+m;if(x>l&&x<r&&y>t&&y<o){if(X<=l)x=l;else if(X>=r)x=r;else if(Y<=t)y=t;else if(Y>=o)y=o;else{const k=[x-l,r-x,y-t,o-y],i=k.indexOf(Math.min(...k));if(i==0)x=l;else if(i==1)x=r;else if(i==2)y=t;else y=o}}}return[x,y]}
 
+// a hard knock bounces; leaning on something doesn't, or it would tremble there for ever
+const rest=(v,b)=>Math.abs(v)<220?0:-v*b
 function step(dt){const a=root.scrollTop-H*.6,z=root.scrollTop+H*1.6,py=ptr.y+root.scrollTop,A=LAW.line,E=LAW.edge;let e=0
  const wind=clamp(view.v*LAW.wind,-2600,2600)
  for(let i=1;i<L.length-1;i++){const p=L[i];if(p.Y<a||p.Y>z)continue;const l=L[i-1],r=L[i+1];
   let fx=-A.k*p.x+A.pull*(l.x+r.x-2*p.x)*.5-A.damp*p.vx,fy=-A.k*p.y+A.pull*(l.y+r.y-2*p.y)*.5-A.damp*p.vy+wind
-  if(ptr.on){const dx=p.X+p.x-ptr.x,dy=p.Y+p.y-py,m=Math.hypot(dx,dy)||1,R=LAW.finger+lw;if(m<R){const f=(R-m)*520;fx+=dx/m*f;fy+=dy/m*f}}
+  const w=i-ball.s;if(w*w<140)fy+=LAW.ball.weight*Math.exp(-w*w/26)
+  if(held){const w=i-held.i;if(w*w<200){const f=LAW.grab*Math.exp(-w*w/22);fx+=(ptr.x-p.X-p.x)*f;fy+=(py-p.Y-p.y)*f-p.vy*24*Math.exp(-w*w/22);fx-=p.vx*24*Math.exp(-w*w/22)}}
+  else if(ptr.on&&ptr.type!=='touch'){const dx=p.X+p.x-ptr.x,dy=p.Y+p.y-py,m=Math.hypot(dx,dy)||1,R=LAW.finger+lw;if(m<R){const f=(R-m)*520;fx+=dx/m*f;fy+=dy/m*f}}
   p.vx=clamp(p.vx+fx*dt,-2400,2400);p.vy=clamp(p.vy+fy*dt,-2400,2400)}
- for(const p of L){if(p.Y<a||p.Y>z){p.x*=.9;p.y*=.9;p.vx=p.vy=0;continue}p.x=clamp(p.x+p.vx*dt,-230,230);p.y=clamp(p.y+p.vy*dt,-230,230);const q=expel(p.X+p.x,p.Y+p.y,p.X,p.Y),x=q[0]-p.X,y=q[1]-p.Y;if(x!==p.x){p.x=x;p.vx*=-.2}if(y!==p.y){p.y=y;p.vy*=-.2}e=Math.max(e,Math.abs(p.vx),Math.abs(p.vy))}
+ for(const p of L){if(p.Y<a||p.Y>z){p.x*=.9;p.y*=.9;p.vx=p.vy=0;continue}p.x=clamp(p.x+p.vx*dt,-230,230);p.y=clamp(p.y+p.vy*dt,-230,230);const q=expel(p.X+p.x,p.Y+p.y,p.X,p.Y),x=q[0]-p.X,y=q[1]-p.Y;if(x!==p.x){p.x=x;p.vx=rest(p.vx,.2)}if(y!==p.y){p.y=y;p.vy=rest(p.vy,.2)}e=Math.max(e,Math.abs(p.vx),Math.abs(p.vy))}
  for(const o of edges){const P=o.p,Yv=o.axis==='y';if((Yv?P[0].b:P[P.length-1].u)<a||(Yv?P[0].b:P[0].u)>z)continue
   P.forEach((q,i)=>{const l=P[Math.max(0,i-1)],r=P[Math.min(P.length-1,i+1)];let f=-E.k*q.d+E.pull*(l.d+r.d-2*q.d)*.5-E.damp*q.v
    if(q.tie>=0){const p=L[q.tie],t=(Yv?p.y:p.x)*.95;f+=LAW.tie*q.w*(t-q.d)*2.2}
-   if(ptr.on){const dx=(Yv?q.u:q.b+q.d)-ptr.x,dy=(Yv?q.b+q.d:q.u)-py,m=Math.hypot(dx,dy),R=LAW.finger*1.7;if(m<R)f+=Math.sign(Yv?dy:dx)*(R-m)*46}
+   if(Yv)f+=wind*o.lag
+   if(ptr.on&&!held){const dx=(Yv?q.u:q.b+q.d)-ptr.x,dy=(Yv?q.b+q.d:q.u)-py,m=Math.hypot(dx,dy),n=Yv?dy:dx,go=1-ptr.lean
+    if(m<190){f+=Math.sign(n)*(190-m)*26*go*Math.min(1,.25+ptr.sp/700);f+=(Yv?ptr.vy:ptr.vx)*(1-m/190)*2.4}
+    if(ptr.lean>0&&m<330)f-=clamp(n,-90,90)/90*LAW.lean*E.k*1.9*(1-m/330)*ptr.lean}
    q.v+=f*dt})
-  for(const q of P){q.d+=q.v*dt;const c=clamp(q.d,q.lo,q.hi);if(c!==q.d){q.d=c;q.v*=-.25}e=Math.max(e,Math.abs(q.v))}}
+  for(const q of P){q.d+=q.v*dt;const c=clamp(q.d,q.lo,q.hi);if(c!==q.d){q.d=c;q.v=rest(q.v,.25)}e=Math.max(e,Math.abs(q.v))}}
+ // the ball: pulled along the line to its place, and by gravity down whatever slope the line has right now
+ const B=LAW.ball,i=clamp(Math.floor(ball.s),1,L.length-3),l=L[i-1],q=L[i+1],dx=q.X+q.x-l.X-l.x,dy=q.Y+q.y-l.Y-l.y,m=Math.hypot(dx,dy)||1
+ let pull=clamp(ball.to-ball.s,-90,90)*14*B.k,slope=B.g*dy/m*(Math.abs(ball.to-ball.s)<30?.22:.5)
+ if(!held||Math.abs(held.i-ball.s)>6)ball.v+=(pull+slope-ball.v*B.damp)*dt;else ball.v*=.9
+ ball.v=clamp(ball.v,-5200,5200);ball.s=clamp(ball.s+ball.v*dt/14,2,L.length-4);ball.a+=ball.v*dt/ball.r;e=Math.max(e,Math.abs(ball.v))
+ // thrown paint: falls, bounces off the words, and lands in the next edge below with its weight
+ for(const p of drops){p.age=(p.age||0)+dt;if(p.age>1.1){p.r-=dt*26;if(p.r<1.5)p.dead=true}p.vy+=LAW.fall*dt;const y0=p.y;p.x+=p.vx*dt;p.y+=p.vy*dt;const s=6+p.r;for(const b of solids)if(p.x>b.l-s&&p.x<b.r+s&&p.y>b.t-s&&p.y<b.b+s){if(y0<=b.t-s+1){p.y=b.t-s;p.vy*=-.35;p.vx+=(p.x<(b.l+b.r)/2?-1:1)*40}else if(y0>=b.b+s-1){p.y=b.b+s;p.vy=Math.abs(p.vy)*.3}else{p.x=p.x<(b.l+b.r)/2?b.l-s:b.r+s;p.vx*=-.5}}
+  if(p.vy>0&&p.y>p.y0+4)for(const o of edges){if(o.axis!=='y')continue;const P=o.p,k=Math.round((p.x-P[0].u)/((P[P.length-1].u-P[0].u)/(P.length-1)));if(k<0||k>=P.length)continue;const Y=P[k].b+P[k].d;if(y0<=Y&&p.y>Y||p.y>p.y0+H*.8){p.dead=true;for(let j=-4;j<=4;j++)if(P[k+j])P[k+j].v+=p.r*p.r*.55*Math.exp(-j*j/5)*Math.min(1,p.vy/900);break}}e=1e3}
+ drops=drops.filter(p=>!p.dead)
  return e}
 
 // ---- drawing
@@ -83,39 +103,49 @@ function draw(){const t0=performance.now(),a=Y0-60,z=Y0+cv.height/dpr+60;g.setTr
  for(const s of S){if(s.top-90>z||s.bot+90<a)continue;const inn=q=>s.side>0?q[0]<s.xs-14:q[0]>s.xs+14,T=at(s.T).filter(inn),B=at(s.B).filter(inn),X=at(s.X).slice(1,-1);if(s.side<0){T.reverse();B.reverse()}
   g.fillStyle=PAPER;curve(T.concat(X,B.reverse()));g.closePath();g.fill()}
  const f=s_foot;g.fillStyle=PAPER;curve([[f.l-6,f.t+2],[(f.l+f.r)/2,f.t-3],[f.r+5,f.t],[f.r+8,(f.t+f.b)/2],[f.r+3,f.b+2],[(f.l+f.r)/2,f.b-1],[f.l-4,f.b+3],[f.l-8,(f.t+f.b)/2]],true);g.fill()
+ for(const p of drops){const v=Math.hypot(p.vx,p.vy),k=clamp(v/2600,0,.45);g.save();g.translate(p.x,p.y);g.rotate(Math.atan2(p.vy,p.vx));g.fillStyle=p.col;g.beginPath();g.ellipse(0,0,p.r*(1+k),p.r*(1-k*.6),0,0,7);g.fill();g.restore()}
  let i0=L.findIndex(p=>p.Y>a-200),i1=L.length-1;while(i1>0&&L[i1].Y>z+200)i1--;i0=Math.max(0,i0-2);ribbon(i0,Math.min(L.length-1,i1+2),lw,INK)
- if(core){const h=Math.round(core.head),t=Math.round(core.tail);if(Math.abs(h-t)>3)ribbon(clamp(Math.min(h,t),0,L.length-1),clamp(Math.max(h,t),0,L.length-1),lw*.62,core.col,true)}
+ const c=onLine(ball.s),R=ball.r;g.save();g.translate(c[0],c[1]);g.rotate(ball.a);const O=k=>{const q=[];for(let i=0;i<18;i++){const a=i/18*6.283,m=k*(1+.045*Math.sin(a*2+1)+.03*Math.sin(a*5));q.push([Math.cos(a)*m,Math.sin(a)*m])}curve(q,true);g.fill()};g.fillStyle=INK;O(R+lw*.34);g.fillStyle=RUST;O(R);g.fillStyle=INK;g.beginPath();g.ellipse(R*.46,-R*.1,R*.17,R*.2,.4,0,7);g.fill();g.restore()
  cost.push(performance.now()-t0);if(cost.length>240)cost.shift()}
+const onLine=t=>{const i=clamp(Math.floor(t),0,L.length-2),f=t-i,a=L[i],b=L[i+1];return[mix(a.X+a.x,b.X+b.x,f),mix(a.Y+a.y,b.Y+b.y,f)]}
 // the canvas lives in the page and scrolls with it, so paint and words can't drift apart
 function place(){const h=cv.height/dpr;Y0=Math.round(clamp(root.scrollTop-pad,0,Math.max(0,docH-h)));cv.style.top=Y0+'px'}
 
 const nearest=y=>{let b=0,m=1e9;L.forEach((p,i)=>{const k=Math.abs(p.Y-y);if(k<m){m=k;b=i}});return b}
 function frame(t){raf=0;const dt=Math.min(.05,(t-prev)/1000||.016);prev=t
- if(trip){const q=clamp((t-trip.t0)/trip.ms,0,1),e=q<.5?4*q*q*q:1-(-2*q+2)**3/2;root.scrollTop=mix(trip.a,trip.b,e);const lead=clamp(q*1.18,0,1),e2=lead<.5?4*lead**3:1-(-2*lead+2)**3/2;if(core)core.head=mix(trip.ia,trip.ib,e2);if(q>=1){const id=trip.id;trip=null;land(id)}}
- if(core){core.tail+=(core.head-core.tail)*(1-Math.exp(-dt*(trip?3.6:5)));if(!trip&&Math.abs(core.head-core.tail)<4)core=null}
+ if(trip){const q=clamp((t-trip.t0)/trip.ms,0,1),e=q<.5?4*q*q*q:1-(-2*q+2)**3/2;root.scrollTop=mix(trip.a,trip.b,e);if(q>=1){const id=trip.id;trip=null;land(id)}}
+ aim()
+ ptr.vx+=((ptr.x-(ptr.px??ptr.x))/dt-ptr.vx)*(1-Math.exp(-dt*18));ptr.vy+=((ptr.y-(ptr.py??ptr.y))/dt-ptr.vy)*(1-Math.exp(-dt*18));ptr.px=ptr.x;ptr.py=ptr.y;ptr.sp=Math.hypot(ptr.vx,ptr.vy)
+ ptr.still=ptr.on&&ptr.sp<40&&!held?ptr.still+dt:0;ptr.lean=ptr.still>.45?Math.min(1,ptr.lean+dt*1.1):Math.max(0,ptr.lean-dt*7)
  const y=root.scrollTop,v=(y-view.last)/dt;view.last=y;view.v+=(v-view.v)*(1-Math.exp(-dt*14));if(Math.abs(view.v)<1)view.v=0
  acc=Math.min(acc+dt,STEP*8);let e=0;while(acc>=STEP){e=step(STEP);acc-=STEP}
- place();draw();idle=e<1.2&&!view.v&&!trip&&!core?idle+1:0;if(idle<30)raf=requestAnimationFrame(frame)}
+ place();draw();idle=e<1.2&&!view.v&&!trip&&!held&&!(ptr.on&&ptr.lean<1)?idle+1:0;if(idle<30)raf=requestAnimationFrame(frame)}
 function wake(){if(calm.matches||!built)return;idle=0;if(!raf){prev=performance.now();view.last=root.scrollTop;raf=requestAnimationFrame(frame)}}
+// throw paint of whatever colour was pressed
+function dig(x,y){const Y=y+root.scrollTop,px=g.getImageData(clamp(Math.round(x*dpr),0,cv.width-1),clamp(Math.round((Y-Y0)*dpr),0,cv.height-1),1,1).data,hex='#'+[0,1,2].map(i=>px[i].toString(16).padStart(2,'0')).join('');if(hex===PAPER||hex===INK)return
+ const n=W>700?9:7;for(let i=0;i<n;i++){const a=-Math.PI/2+(i/(n-1)-.5)*2.1+(Math.random()-.5)*.25,v=520+Math.random()*560;drops.push({x,y:Y,y0:Y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,r:(W>700?1:.75)*(6+Math.random()**2*20),col:hex})}if(drops.length>40)drops.splice(0,drops.length-40)}
+function near(x,y){const Y=y+root.scrollTop;let b=-1,m=W>700?30:32;L.forEach((p,i)=>{const k=Math.hypot(p.X+p.x-x,p.Y+p.y-Y);if(k<m){m=k;b=i}});const c=onLine(ball.s);return Math.hypot(c[0]-x,c[1]-Y)<ball.r+12?Math.round(ball.s):b}
 function hit(x,y,power){const Y=y+root.scrollTop;for(const p of L){const dx=p.X+p.x-x,dy=p.Y+p.y-Y,m=Math.hypot(dx,dy)||1;if(m<LAW.reach){const f=power*(1-m/LAW.reach);p.vx+=dx/m*f;p.vy+=dy/m*f}}
  for(const e of edges)for(const q of e.p){const dx=(e.axis==='y'?q.u:q.b)-x,dy=(e.axis==='y'?q.b:q.u)-Y,m=Math.hypot(dx,dy)||1;if(m<LAW.reach)q.v+=(e.axis==='y'?dy:dx)/m*power*.5*(1-m/LAW.reach)}wake()}
 function land(id){const el=d.getElementById(id);el.focus({preventScroll:true});if(!calm.matches){const s=S.find(s=>s.id===id);if(s)for(const q of s.T.p)q.v+=70}}
 function go(id){const el=d.getElementById(id);if(!el)return;const b=Math.min(el.offsetTop,root.scrollHeight-H);if(win.location.hash!=='#'+id)win.history.pushState(win.history.state,'','#'+id)
- if(calm.matches){root.scrollTop=b;place();draw();land(id);return}
- const a=root.scrollTop,s=S.find(s=>s.id===id);trip={id,a,b,t0:performance.now(),ms:clamp(620+Math.abs(b-a)*.32,700,1500),ia:nearest(a+H*.55),ib:nearest(mix(s.box.t,s.box.b,.6))};core={col:s.i?s.c[0]:PAPER,head:trip.ia,tail:trip.ia};wake()}
+ if(calm.matches){root.scrollTop=b;aim();ball.s=ball.to;place();draw();land(id);return}
+ const a=root.scrollTop;trip={id,a,b,t0:performance.now(),ms:clamp(620+Math.abs(b-a)*.32,700,1500)};wake()}
 
 const start=()=>{d=fr?fr.contentDocument:document;win=fr?fr.contentWindow:window;calm=win.matchMedia('(prefers-reduced-motion: reduce)');const wait=()=>{root=d.querySelector('.relationship-field');if(!root)return setTimeout(wait,40)
- const st=d.createElement('style');st.textContent=`.relationship-field{--paper:${PAPER}!important;--ink:${INK};--muted:#4a4e4d;--text-1:${INK};--text-2:#333837;--text-3:#262b2a;--text-pill:#262b2a;--beam:linear-gradient(90deg,${SKY} 0 20%,${TEAL} 0 40%,${MARI} 0 60%,${KHAKI} 0 80%,${RUST} 0)!important;background:${PAPER}!important;scroll-behavior:auto!important;overscroll-behavior:none}.relationship-field .section,.relationship-field .page-foot{border-top-color:transparent!important}.relationship-field .section:before,.relationship-field .page-foot:before,.font-switch,.theme-switch{display:none!important}`;d.head.append(st);root.setAttribute('data-theme','light')
+ const st=d.createElement('style');st.textContent=`.relationship-field{--paper:${PAPER}!important;--ink:${INK};--muted:#4a4e4d;--text-1:${INK};--text-2:#333837;--text-3:#262b2a;--text-pill:#262b2a;--beam:linear-gradient(90deg,${SKY} 0 33%,${MARI} 0 67%,${RUST} 0)!important;background:${PAPER}!important;scroll-behavior:auto!important;overscroll-behavior:none}.relationship-field .section,.relationship-field .page-foot{border-top-color:transparent!important}.relationship-field .section:before,.relationship-field .page-foot:before,.font-switch,.theme-switch{display:none!important}`;d.head.append(st);root.setAttribute('data-theme','light')
  for(const el of root.querySelectorAll('.section,.jump-links a')){const c=COL[el.id||el.getAttribute('href').slice(1)];if(c){el.style.setProperty('--c',c[0]);el.style.setProperty('--c-ink',c[3])}}
  cv=d.createElement('canvas');cv.setAttribute('aria-hidden','true');root.append(cv);g=cv.getContext('2d')
- root.addEventListener('scroll',()=>{if(calm.matches){place();draw()}else wake()},{passive:true})
- win.addEventListener('pointermove',e=>{ptr.x=e.clientX;ptr.y=e.clientY;ptr.on=true;wake()},{passive:true});d.documentElement.addEventListener('pointerleave',()=>{ptr.on=false;wake()});win.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')ptr.on=false})
- win.addEventListener('pointerdown',e=>{ptr.x=e.clientX;ptr.y=e.clientY;if(!calm.matches&&!e.target.closest('a,button'))hit(e.clientX,e.clientY,LAW.press)})
+ root.addEventListener('scroll',()=>{if(calm.matches){aim();ball.s=ball.to;place();draw()}else wake()},{passive:true})
+ win.addEventListener('pointermove',e=>{ptr.type=e.pointerType;if(!ptr.on){ptr.px=e.clientX;ptr.py=e.clientY}ptr.x=e.clientX;ptr.y=e.clientY;ptr.on=true;if(ptr.type==='mouse'&&!held)root.style.cursor=near(ptr.x,ptr.y)>=0?'grab':'';wake()},{passive:true});d.documentElement.addEventListener('pointerleave',()=>{ptr.on=false;wake()});for(const k of['pointerup','pointercancel'])win.addEventListener(k,e=>{held=null;root.style.cursor='';if(e.pointerType!=='mouse')ptr.on=false;wake()})
+ win.addEventListener('touchstart',e=>{const t=e.touches[0];if(!calm.matches&&!e.target.closest('a,button')&&near(t.clientX,t.clientY)>=0)e.preventDefault()},{passive:false})
+ win.addEventListener('pointerdown',e=>{if(calm.matches||e.button||e.target.closest('a,button'))return;ptr.type=e.pointerType;ptr.x=ptr.px=e.clientX;ptr.y=ptr.py=e.clientY;ptr.on=true;const i=near(ptr.x,ptr.y)
+  if(i>=0){held={i};if(e.pointerType==='mouse'){e.preventDefault();root.style.cursor='grabbing'}wake()}else{place();draw();dig(ptr.x,ptr.y);hit(ptr.x,ptr.y,LAW.press)}})
  for(const k of['wheel','touchstart'])win.addEventListener(k,()=>{trip=null},{passive:true});win.addEventListener('keydown',e=>{if(/Arrow|Page|Home|End| /.test(e.key))trip=null})
  // stands in for the site's particle jump
  win.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();e.stopPropagation();go(a.getAttribute('href').slice(1))},true)
  win.addEventListener('popstate',()=>{trip=null;wake()})
  let n;const re=()=>{clearTimeout(n);n=setTimeout(build,120)};win.addEventListener('resize',re);d.fonts.ready.then(re);calm.addEventListener('change',re);setTimeout(()=>{build();document.body.dataset.ready=1},500)};wait()}
-window.study={go,hit,state:()=>({bad:L.filter(p=>!isFinite(p.x+p.y+p.vx+p.vy)).length+edges.flatMap(e=>e.p).filter(q=>!isFinite(q.d+q.v)).length,moved:Math.max(...L.map(p=>Math.hypot(p.x,p.y))),awake:!!raf,trip:!!trip,draw:cost.reduce((a,b)=>a+b,0)/cost.length,scroll:root.scrollTop,docH})}
+window.study={go,hit,state:()=>({bad:L.filter(p=>!isFinite(p.x+p.y+p.vx+p.vy)).length+edges.flatMap(e=>e.p).filter(q=>!isFinite(q.d+q.v)).length,drops:drops.length,ball:Math.round(ball.s-ball.to),moved:Math.max(...L.map(p=>Math.hypot(p.x,p.y))),awake:!!raf,trip:!!trip,draw:cost.reduce((a,b)=>a+b,0)/cost.length,scroll:root.scrollTop,docH})}
 if(fr){fr.onload=start;fr.src='/'+location.hash}else start()
 </script></html>
