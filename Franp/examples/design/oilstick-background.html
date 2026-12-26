@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Oilstick background, behind the real landing page</title>
+<!-- A still study. Needs the dev server: it shows the real "/" with a painting behind it; type and layout are untouched.
+     /examples/design/oilstick-background.html?v=1  painted over (loud)   ?v=2  from the edges (quiet)
+     &s=skills opens on that section. The painting is redrawn for whichever section is in view. -->
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#f1ebdd}canvas,iframe{position:fixed;inset:0;width:100%;height:100%;border:0}</style>
+<canvas></canvas><iframe title="Landing page"></iframe>
+<script>
+const INK='#15120f',BONE='#ece2c8',SKY='#2f9fdc',TEAL='#168a86',MARI='#f6ab1a',RED='#d9341f',KHAKI='#c9bd8f',BLUE='#1f3f9c',WHITE='#fbf6e9',PINK='#f08fa8'
+let g,seed=1
+const R=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296},J=a=>(R()*2-1)*a
+// ---- strokes
+function spline(p,closed){const o=[],n=p.length;if(n<3)return p;for(let i=0;i<(closed?n:n-1);i++){const a=p[closed?(i-1+n)%n:Math.max(0,i-1)],b=p[i],c=p[(i+1)%n],d=p[closed?(i+2)%n:Math.min(n-1,i+2)]
+ for(let k=0;k<12;k++){const t=k/12,q=t*t,r=q*t;o.push([0,1].map(j=>.5*(2*b[j]+(c[j]-a[j])*t+(2*a[j]-5*b[j]+4*c[j]-d[j])*q+(3*b[j]-a[j]-3*c[j]+d[j])*r)))}}
+ o.push(closed?p[0]:p[n-1]);return o}
+function resample(p,s){const o=[p[0]];let c=p[0],i=1,left=s;while(i<p.length){const d=Math.hypot(p[i][0]-c[0],p[i][1]-c[1]);if(d>=left){const t=left/d;c=[c[0]+(p[i][0]-c[0])*t,c[1]+(p[i][1]-c[1])*t];o.push(c);left=s}else{left-=d;c=p[i++]}}o.push(p[p.length-1]);return o}
+// one flat ribbon whose width and path waver like an oilstick
+function line(p,w,col,o={}){let q=resample(o.c||o.closed?spline(p,o.closed):p,w>200?120:Math.max(2,Math.min(26,w*.3)));if(q.length<2)return
+ const wob=o.wob??w*.16,L=[],Rr=[],f1=R()*9,f2=R()*9,f3=R()*9,sp=.16+R()*.08
+ q.forEach((a,i)=>{const b=q[Math.min(i+1,q.length-1)],z=q[Math.max(i-1,0)];let dx=b[0]-z[0],dy=b[1]-z[1],m=Math.hypot(dx,dy)||1;dx/=m;dy/=m
+  const off=Math.sin(i*sp+f1)*wob+Math.sin(i*sp*2.7+f2)*wob*.5,e=w>200?1:Math.min(1,.62+Math.min(i,q.length-1-i)*.2)
+  const h=w/2*e*(1+(w>200?.03:.2)*Math.sin(i*.33+f3)+J(w>200?.01:.1)),x=a[0]-dy*off,y=a[1]+dx*off;L.push([x-dy*h,y+dx*h]);Rr.push([x+dy*h,y-dx*h])})
+ g.fillStyle=col;const P=L.concat(Rr.reverse()),n=P.length,mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];g.beginPath();g.moveTo(...mid(P[n-1],P[0]));for(let i=0;i<n;i++)g.quadraticCurveTo(...P[i],...mid(P[i],P[(i+1)%n]));g.closePath();g.fill('nonzero')}
+function shape(p,col,o={}){let q=o.c?spline(p,true):p.concat([p[0]]);q=resample(q,14).map(a=>[a[0]+J(o.j??2),a[1]+J(o.j??2)]);g.fillStyle=col;g.beginPath();q.forEach((a,i)=>i?g.lineTo(...a):g.moveTo(...a));g.closePath();g.fill()}
+// a field laid down in wide flat strokes, with ragged ends and slivers of what is underneath
+function field(x,y,w,h,col,o={}){const b=o.b||46,v=o.v;const n=Math.ceil((v?w:h)/b);for(let i=0;i<n;i++){const r=o.rag??22,c=(i+.5)*(v?w:h)/n,s=J(r),e=J(r),t=J(4),W=(v?w:h)/n*1.13
+  line(v?[[x+c,y+s],[x+c+t,y+h/2],[x+c+t,y+h+e]]:[[x+s,y+c],[x+w/2,y+c+t],[x+w+e,y+c+t]],W,col,{wob:1.5})}}
+// ---- marks
+const strike=(x,y,w,t,col)=>line([[x-10,y+J(4)],[x+w*.5,y+J(5)],[x+w+12,y+J(6)]],t,col)
+function ring(x,y,w,h,t,col,turns=2){const p=[];for(let i=0;i<=turns*12;i++){const a=i/12*6.283-2.2,k=1+i*.004+J(.02);p.push([x+w/2+Math.cos(a)*w/2*k,y+h/2+Math.sin(a)*h/2*k])}line(p,t,col,{c:1,wob:1})}
+function loops(x,y,n,w,h,t,col){const p=[];for(let i=0;i<=n*8;i++){const a=i/8*6.283;p.push([x+i/8*w+Math.sin(a)*w*.75,y-Math.cos(a)*h/2+J(1.5)])}line(p,t,col,{c:1,wob:.6})}
+function arrow(p,t,col,s=16){line(p,t,col,{c:p.length>2});const e=p[p.length-1],z=p[p.length-2],a=Math.atan2(e[1]-z[1],e[0]-z[0]);for(const k of[2.55,-2.55])line([[e[0],e[1]],[e[0]+Math.cos(a+k)*s,e[1]+Math.sin(a+k)*s]],t,col)}
+const waves=(x,y,n,w,h,t,col)=>{const p=[];for(let i=0;i<=n;i++)p.push([x+i*w,y+(i%2?h:0)+J(2)]);line(p,t,col,{c:1})}
+const hatch=(x,y,n,d,h,t,col,s=0)=>{for(let i=0;i<n;i++)line([[x+i*d+J(2),y+J(4)],[x+i*d+s+J(2),y+h+J(5)]],t,col)}
+function grid(x,y,c,r,s,col,on){for(let i=0;i<=c;i++)line([[x+i*s,y+J(3)],[x+i*s+J(3),y+r*s+J(3)]],3,col);for(let i=0;i<=r;i++)line([[x+J(3),y+i*s],[x+c*s+J(3),y+i*s+J(3)]],3,col);on&&on.forEach(([a,b,k])=>shape([[x+a*s+5,y+b*s+5],[x+a*s+s-5,y+b*s+6],[x+a*s+s-6,y+b*s+s-5],[x+a*s+5,y+b*s+s-6]],k,{j:1.5}))}
+
+const PAPER='#f1ebdd',GREEN='#8dc63f',ORANGE='#f08a24'
+const q=new URLSearchParams(location.search),V=q.get('v')||'1',cv=document.querySelector('canvas'),fr=document.querySelector('iframe')
+// lead colour of each section is the one the site already gives it
+const SETS={top:[SKY,TEAL,MARI,RED,KHAKI],about:['#d9442b',PINK,MARI,TEAL,KHAKI],expertise:['#1d8fd6',BLUE,MARI,RED,PINK],skills:[GREEN,TEAL,SKY,MARI,KHAKI],projects:[ORANGE,RED,PINK,TEAL,SKY]}
+let W,H
+const x=a=>a*W,y=a=>a*H,F=(a,b,c,d,k,o)=>field(x(a),y(b),x(c),y(d),k,o)
+// one: a whole painted wall, then the words' place painted out in paper
+function loud(C,rects,n){const f=n%2?a=>1-a:a=>a,FF=(a,b,c,d,k,o)=>F(n%2?1-a-c:a,b,c,d,k,o)
+ g.fillStyle=BONE;g.fillRect(0,0,W,H)
+ FF(-.02,-.03,.47,.3,C[4]);FF(.4,-.03,.62,.46,C[0],{b:58});FF(-.02,.2,.42,.36,C[1],{b:54});FF(-.02,.5,.52,.53,C[2],{b:62});FF(.68,.4,.34,.62,C[1],{b:58});FF(.44,.62,.3,.4,C[3],{b:54})
+ // a heavy black scribble, high and to one side: one line, never a figure
+ const X=a=>x(f(a)),z=[];for(let i=0;i<=15;i++)z.push([X(.56+i*.023+J(.006)),y((i%2?.3:.03)+Math.sin(i*.7)*.04+J(.02))]);const t=Math.max(13,Math.min(30,W*.022))
+ line(z,t,INK,{c:1,wob:4});line(z.map(a=>[a[0]+J(16),a[1]+J(16)]),t*.35,C[4],{c:1})
+ marks(C,X)
+ room(rects)
+ // what was underneath still shows round the edge
+ rects.forEach((r,i)=>{line([[r.x-70,r.y-58],[r.x+r.w*.4,r.y-64]],7,INK);line([[r.x+r.w*.62,r.y+r.h+62],[r.x+r.w+74,r.y+r.h+56]],7,i%2?C[1]:RED)})}
+// paint the words' place out in paper: ragged at the edges, solid behind the text itself
+function room(rects,px=54,py=46){for(const r of rects){field(r.x-px,r.y-py,r.w+px*2,r.h+py*2,PAPER,{b:52,rag:20});shape([[r.x-22,r.y-16],[r.x+r.w+22,r.y-16],[r.x+r.w+22,r.y+r.h+16],[r.x-22,r.y+r.h+16]],PAPER)}}
+function marks(C,X){const k=Math.min(1,W/1000)
+ loops(Math.min(X(.9),X(.72))-20,y(.44),8*k|0||4,22,44,4,WHITE);for(let i=0;i<4;i++)waves(Math.min(X(.74),X(.97)),y(.72+i*.055),Math.round(x(.23)/24),24,14,6,i%2?WHITE:INK)
+ hatch(Math.min(X(.04),X(.2)),y(.07),Math.round(11*k)+2,16,62,5,INK,8);grid(Math.min(X(.05),X(.21)),y(.66),k<1?4:6,4,36,INK,[[1,0,C[0]],[2,2,RED],[3,1,WHITE],[0,3,C[0]]])
+ for(const a of[-2.3,-1.9,-1.5,-1.1])arrow([[X(.36),y(.94)],[X(.36)+Math.cos(a)*110,y(.94)+Math.sin(a)*110]],6,INK,18)
+ for(let i=0;i<3;i++)strike(Math.min(X(.03),X(.24)),y(.27+i*.045),x(.21-i*.04),8,i==1?RED:WHITE)}
+// two: paper, with the painting pushing in from the edges and thinning out toward the words
+function quiet(C,rects,n){const m=n%2,X=a=>x(m?1-a:a),FF=(a,b,c,d,k,o)=>F(m?1-a-c:a,b,c,d,k,o)
+ g.fillStyle=PAPER;g.fillRect(0,0,W,H)
+ FF(.66,-.05,.4,.25,C[0],{b:58,rag:60});FF(.84,.12,.2,.3,C[1],{b:54,rag:34});FF(-.05,.74,.36,.3,C[2],{b:60,rag:60});FF(-.05,.6,.13,.2,C[3],{b:50,rag:30})
+ const k=Math.max(.5,Math.min(1,W/900)),nn=Math.round(3+3*k)
+ for(let i=0;i<nn;i++)line([[X(.78+i*.18/nn),y(-.02)],[X(.775+i*.18/nn),y(.14+J(.03))]],9*k,INK,{wob:3*k})
+ loops(Math.min(X(.86),X(.99)),y(.27),Math.round(6*k),22*k,40*k,4*k+.6,WHITE);for(let i=0;i<3;i++)waves(Math.min(X(.02),X(.24)),y(.83+i*.05),Math.round(x(.22)/(24*k)),24*k,14*k,6*k,i%2?WHITE:INK)
+ line([[X(.63),y(.06)],[X(.55),y(.1)]],6*k,RED);line([[X(.62),y(.1)],[X(.52),y(.15)]],6*k,RED);arrow([[X(.33),y(.92)],[X(.42),y(.9)]],6*k,INK,18*k)
+ room(rects,30,26)}
+function paint(){const d=fr.contentDocument,root=d.querySelector('.relationship-field');if(!root)return
+ W=innerWidth;H=innerHeight;const p=Math.min(2,devicePixelRatio||1);cv.width=W*p;cv.height=H*p;g=cv.getContext('2d');g.scale(p,p)
+ const S=[...root.querySelectorAll('.hero,.section')],now=S.reduce((a,b)=>{const m=e=>{const r=e.getBoundingClientRect();return Math.min(r.bottom,H)-Math.max(r.top,0)};return m(b)>m(a)?b:a}),n=S.indexOf(now)
+ // where the words really are, so the painting makes room for them
+ const box=els=>{let a=1e9,b=1e9,c=-1e9,e=-1e9;els.forEach(el=>{const t=d.createRange();t.selectNodeContents(el);for(const r of t.getClientRects()){a=Math.min(a,r.left);b=Math.min(b,r.top);c=Math.max(c,r.right);e=Math.max(e,r.bottom)}});return{x:a,y:b,w:c-a,h:e-b}}
+ const seen=S.filter(e=>{const r=e.getBoundingClientRect();return r.bottom>40&&r.top<H-40})
+ const rects=seen.flatMap(e=>e.matches('.hero')||W<=700?[box([e])]:[...e.children].map(c=>box([c]))).filter(r=>r.y<H&&r.y+r.h>0)
+ seed=101+n*17;(V==='2'?quiet:loud)(SETS[now.id]||SETS.top,rects,n);document.title=now.id;document.body.dataset.ready=now.id}
+fr.onload=()=>{const d=fr.contentDocument,wait=()=>{const root=d.querySelector('.relationship-field');if(!root)return setTimeout(wait,50)
+ const st=d.createElement('style');st.textContent='html,body,#root,main,.relationship-field{background:transparent!important}.relationship-field .section{border-top-color:transparent}.relationship-field .section:before,.font-switch,.theme-switch{display:none}';d.head.append(st)
+ d.documentElement.style.colorScheme='light';root.setAttribute('data-theme','light')
+ let last;root.addEventListener('scroll',()=>{clearTimeout(last);last=setTimeout(paint,120)});addEventListener('resize',paint);setTimeout(paint,900)};wait()}
+fr.src='/'+(q.get('s')?'#'+q.get('s'):'')
+</script></html>

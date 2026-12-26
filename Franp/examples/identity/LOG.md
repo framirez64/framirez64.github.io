@@ -5,7 +5,7 @@ said, what was decided, what is still open. This repo is public, so keep private
 
 ## Open questions
 
-- Oilstick: "Crossed out", "The crane", or something else? No direction is chosen.
+- Oilstick background: loud ("Painted over") or quiet ("From the edges")? How should it move? Neither is chosen.
 - The landing page and the inner pages use different palettes and type. Should one win, or is the split deliberate?
 
 ## Entries
@@ -20,7 +20,16 @@ Kept from before: flat colour, no grain. Still pictures only, in `Franp/examples
 - Crossed out: the word you look at gets circled, arrows run to what it relates to, and the rest is struck through but still readable.
 - The crane: a sandhill crane flying from México to Omaha. Its four wing feathers are the links; pressing one brings you in close to it.
 
-Waiting for his reaction. Nothing gets built until he picks.
+His answer: "I want this to only extend to the background and feel of the site, but not the typography or layout as much". So: no hand
+lettering, and no words or links built into the picture. The type and layout stay as they are.
+
+Second try, `Franp/examples/design/oilstick-background.html`: a painting behind the real landing page. Colour and marks only. Each
+section is led by the colour it already has, and the painting makes room for the words. Still pictures.
+
+- Painted over (`?v=1`): the whole wall is painted, then the words' place is painted out in paper.
+- From the edges (`?v=2`): mostly paper, with the painting pushing in from two corners.
+
+Seen on Home and Skills, at 1280x800 and 390x844, light theme only. Waiting for his reaction.
 
 ### 2026-12-23: Rounds 1 to 19, condensed
 
