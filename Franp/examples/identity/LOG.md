@@ -43,7 +43,15 @@ a link breaks the floor and you fall, reading on past the end cracks it, and goi
 was cut to one change from bright to dark, as the first try strobed. Then: "Deploy agents to the other 3 artifacts to make unsettling versions as well":
 `line-unsettled/`, `pour-unsettled/` and `pull-unsettled/`, one agent each, under `bright/UNSETTLING.md`.
 
-On Shaft: "Okay, that one is tuff, its great". The strongest reaction so far to a whole site. Not yet said: whether it is the one.
+On Shaft: "Okay, that one is tuff, its great". The strongest reaction so far to a whole site. Then "a really strong contender", kept as `Franp/src/Prototype 3 for something else/`.
+
+The other three, each its own idea, all rigid and dry:
+
+- `pull-unsettled/`: something black, too large to see whole, that only moves while you aren't looking at it. In Contact it is a doorway.
+- `line-unsettled/`: iron bars standing as impossible figures; hold a corner and it turns over and shows how.
+- `pour-unsettled/`: the paint set to stone in mid-fall, down turns a quarter with each section, and his name stands on one small gold block you can break out.
+
+Claude's order: Shaft, then Pour, Pull, Line. Waiting for his.
 
 ### 2026-12-26: Oilstick, two first drawings
 
