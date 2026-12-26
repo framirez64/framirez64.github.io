@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Francisco Ramirez, AI engineer in Omaha, NE</title>
+<meta name="description" content="Francisco Ramirez is an AI engineer in Omaha, NE. What he works on, the tools he uses, the projects he has built, and how to reach him.">
+<meta name="theme-color" content="#f8b51e">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&display=swap">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+
+<canvas id="world" aria-hidden="true"></canvas>
+
+<nav class="menu" aria-label="Menu">
+  <ul>
+    <li class="first"><a href="#home"><span class="full">Francisco Ramirez</span><span class="short">Home</span></a></li>
+    <li><a href="#about">About</a></li>
+    <li><a href="#expertise">Expertise</a></li>
+    <li><a href="#skills">Skills</a></li>
+    <li><a href="#projects">Projects</a></li>
+    <li><a href="#contact">Contact</a></li>
+  </ul>
+</nav>
+
+<main>
+
+  <section id="home" aria-labelledby="home-title" tabindex="-1">
+    <div class="name" data-solid>
+      <h1 id="home-title">Francisco <span>Ramirez</span></h1>
+      <p>AI engineer · Omaha, NE</p>
+    </div>
+    <nav class="links" aria-label="Sections" data-solid>
+      <ul>
+        <li><a href="#about">About</a></li>
+        <li><a href="#expertise">Expertise</a></li>
+        <li><a href="#skills">Skills</a></li>
+        <li><a href="#projects">Projects</a></li>
+        <li><a href="#contact">Contact</a></li>
+      </ul>
+    </nav>
+  </section>
+
+  <section id="about" class="left" aria-labelledby="about-title" tabindex="-1">
+    <h2 id="about-title" data-solid>About</h2>
+    <p class="lead" data-solid>A bilingual computer scientist with roots in México and a home in the Midwest.</p>
+    <div class="prose" data-solid>
+      <p>I'm Francisco, though I usually go by Frank. I was born in México and moved to Omaha, Nebraska when I was six.</p>
+      <p>I studied computer science because I like building things that are not just functional but smart. In class and in my own projects I've built full-stack applications, worked through machine learning workflows, and learned how to connect intelligent systems to real software. I want to keep finding ways to make work easier and help growing businesses.</p>
+    </div>
+    <dl class="facts" data-solid>
+      <div><dt>Studied</dt><dd>B.S. in Computer Science with a concentration in Artificial Intelligence, University of Nebraska at Omaha, May 2025.</dd></div>
+      <div><dt>Before that</dt><dd>Omaha Central High School, 2021, with the International Baccalaureate diploma.</dd></div>
+      <div><dt>Scholarships</dt><dd>Susan T. Buffett Scholarship and Jepsen Scholarship.</dd></div>
+      <div><dt>Speaks</dt><dd>English and Spanish. Learning French and German.</dd></div>
+      <div><dt>Off the clock</dt><dd>Rock climbing, working out, and reading about where AI is going.</dd></div>
+    </dl>
+  </section>
+
+  <section id="expertise" class="right" aria-labelledby="expertise-title" tabindex="-1">
+    <h2 id="expertise-title" data-solid>Expertise</h2>
+    <p class="lead" data-solid>The questions and technical domains I keep returning to.</p>
+    <article data-solid>
+      <h3>Evaluating language models</h3>
+      <p>I've benchmarked open models, including Meta's LLaMA 2 and 3, DeepSeek and Mistral, and worked with OpenAI's GPT through its API. I want to know what a model can really do before I build on it.</p>
+    </article>
+    <article data-solid>
+      <h3>Knowledge and reasoning</h3>
+      <p>I was part of the Natural Language Processing and Knowledge Representation Lab, where I learned from experts in the field. I work with Answer Set Programming, a way of stating rules so that a program can reason from them.</p>
+    </article>
+    <article data-solid>
+      <h3>Local and private AI</h3>
+      <p>Law offices and clinics could gain a lot from AI but can't hand over sensitive information. I build systems that run on your own machine and keep your data there.</p>
+    </article>
+  </section>
+
+  <section id="skills" class="left" aria-labelledby="skills-title" tabindex="-1">
+    <h2 id="skills-title" data-solid>Skills</h2>
+    <p class="lead" data-solid>The tools and foundations I use to turn ideas into working systems.</p>
+    <dl class="facts" data-solid>
+      <div><dt>Languages</dt><dd>Python, C, Java, JavaScript, TypeScript. Python is where I'm most at home, for web applications and AI work alike.</dd></div>
+      <div><dt>Front end</dt><dd>React, Tailwind CSS, jQuery, HTML and CSS.</dd></div>
+      <div><dt>Back end</dt><dd>Django with SQLite, and Java on Apache Tomcat with MySQL.</dd></div>
+      <div><dt>AI</dt><dd>PyTorch, TensorFlow, CUDA, Jupyter, Answer Set Programming.</dd></div>
+      <div><dt>Systems</dt><dd>Linux, Docker, AWS, Firebase, Git and GitHub.</dd></div>
+    </dl>
+  </section>
+
+  <section id="projects" class="right" aria-labelledby="projects-title" tabindex="-1">
+    <h2 id="projects-title" data-solid>Projects</h2>
+    <p class="lead" data-solid>Each project starts with a question and becomes something you can use.</p>
+
+    <article class="project" data-project="eidolon" aria-labelledby="eidolon-title">
+      <h3 id="eidolon-title" data-solid><span>Eidolon, web app</span> What if an assistant planned around your goals?</h3>
+      <div class="shots four">
+        <i class="hold" data-solid></i>
+        <button type="button" class="shot s4" popovertarget="pic-4"><span><img src="../shared/img/eidolon-4.webp" width="624" height="1018" alt="Eidolon's assistant page: buttons for a daily plan, meals, sleep cycles, an emotion tracker, a library and notes, above a list of meal ideas." decoding="async"></span></button>
+        <button type="button" class="shot s1" popovertarget="pic-1"><span><img src="../shared/img/eidolon-1.webp" width="1200" height="635" alt="Eidolon's sign-in page: one field for a username or secret key, and no email or phone number." decoding="async"></span></button>
+        <button type="button" class="shot s3" popovertarget="pic-3"><span><img src="../shared/img/eidolon-3.webp" width="1200" height="564" alt="Eidolon's library page: a box for uploading a PDF, and one book already on the shelf." decoding="async"></span></button>
+        <button type="button" class="shot s2" popovertarget="pic-2"><span><img src="../shared/img/eidolon-2.webp" width="1200" height="604" alt="Eidolon's side menu, open over the assistant page, with links to edit your profile and sign out." decoding="async"></span></button>
+      </div>
+      <div class="prose" data-solid>
+        <p>An AI assistant that makes daily plans and meals from your goals, interests and hobbies, and helps you track sleep and mood. There's no email or phone number attached to an account: you sign in with a private key that only you hold. A personal library lets you upload what you're reading and open it anywhere. Note-taking is in development.</p>
+        <p class="built">Built with React, Vite, Firebase, Google Gemini, NOSTR and Figma. <span>Still being worked on.</span></p>
+      </div>
+    </article>
+
+    <article class="project" data-project="desktop" aria-labelledby="desktop-title">
+      <h3 id="desktop-title" data-solid><span>Eidolon Desktop</span> What if none of it left your computer?</h3>
+      <div class="shots two">
+        <i class="hold" data-solid></i>
+        <button type="button" class="shot d1" popovertarget="pic-5"><span><img src="../shared/img/desktop-1.webp" width="792" height="629" alt="The Eidolon Desktop chat window: the model writes out its reasoning first, then answers a hello." loading="lazy" decoding="async"></span></button>
+        <button type="button" class="shot d2" popovertarget="pic-6"><span><img src="../shared/img/desktop-2.webp" width="875" height="986" alt="A test page for the Eidolon server, with a health check and a reply streamed from the local model." loading="lazy" decoding="async"></span></button>
+      </div>
+      <div class="prose" data-solid>
+        <p>The web app's companion: a Windows app that runs a language model on your own machine, so your conversations aren't tracked by anyone. A chat window has a thinking mode that shows its reasoning steps. A server mode, which will let the web app use your local model, is planned.</p>
+        <p class="built">Built with Ollama and Qt6.</p>
+      </div>
+    </article>
+
+    <article class="project" data-project="halgpt" aria-labelledby="halgpt-title">
+      <h3 id="halgpt-title" data-solid><span>HalGPT</span> What if you could talk with HAL's voice?</h3>
+      <div class="shots one">
+        <i class="hold" data-solid></i>
+        <button type="button" class="shot h1" popovertarget="pic-7"><span><img src="../shared/img/halgpt-1.webp" width="1200" height="668" alt="The HalGPT window: HAL 9000's red eye on black, a line of HAL's speech, and a box for your message." loading="lazy" decoding="async"></span></button>
+      </div>
+      <div class="prose" data-solid>
+        <p>One of my first projects, made after watching <cite>2001: A Space Odyssey</cite>. I gathered HAL's lines from the film, cleaned and transcribed the audio, and trained a speech model on them. A desktop app turns any text into that voice.</p>
+        <p class="built">Built with Piper TTS, CUDA and PyQt.</p>
+      </div>
+    </article>
+  </section>
+
+  <section id="contact" class="left" aria-labelledby="contact-title" tabindex="-1">
+    <h2 id="contact-title" data-solid>Contact</h2>
+    <p class="lead" data-solid>Get in touch, or see more of my work.</p>
+    <p class="mail" data-solid><a href="mailto:franciscojramirezreyna@gmail.com">franciscojramirezreyna<wbr>@gmail.com</a></p>
+    <ul class="reach" data-solid>
+      <li><a href="../shared/resume.pdf">Résumé (PDF)</a></li>
+      <li><a href="https://github.com/framirez64">GitHub</a></li>
+      <li><a href="https://www.linkedin.com/in/francisco-ram%C3%ADrez-7482082bb/">LinkedIn</a></li>
+      <li><a href="https://huggingface.co/frank277">Hugging Face</a></li>
+    </ul>
+  </section>
+
+</main>
+
+<!-- The whole pictures. They open over everything, without script; Escape or a press anywhere closes them. -->
+<div class="whole" id="pic-1" popover role="dialog" aria-label="Eidolon, signing in"><img class="mid" style="--at: 54%" src="../shared/img/eidolon-1.webp" width="1200" height="635" alt="Eidolon's sign-in page, in full." loading="lazy"><button type="button" popovertarget="pic-1" popovertargetaction="hide">Close</button></div>
+<div class="whole" id="pic-2" popover role="dialog" aria-label="Eidolon, the side menu"><img class="mid" style="--at: 0%" src="../shared/img/eidolon-2.webp" width="1200" height="604" alt="Eidolon's side menu, open over the assistant page, in full." loading="lazy"><button type="button" popovertarget="pic-2" popovertargetaction="hide">Close</button></div>
+<div class="whole" id="pic-3" popover role="dialog" aria-label="Eidolon, the library"><img class="mid" style="--at: 49%" src="../shared/img/eidolon-3.webp" width="1200" height="564" alt="Eidolon's library page, in full." loading="lazy"><button type="button" popovertarget="pic-3" popovertargetaction="hide">Close</button></div>
+<div class="whole" id="pic-4" popover role="dialog" aria-label="Eidolon, meal ideas"><img src="../shared/img/eidolon-4.webp" width="624" height="1018" alt="Eidolon's assistant page with three meal ideas, each with its ingredients and what it is good for." loading="lazy"><button type="button" popovertarget="pic-4" popovertargetaction="hide">Close</button></div>
+<div class="whole" id="pic-5" popover role="dialog" aria-label="Eidolon Desktop, the chat window"><img src="../shared/img/desktop-1.webp" width="792" height="629" alt="The Eidolon Desktop chat window, in full." loading="lazy"><button type="button" popovertarget="pic-5" popovertargetaction="hide">Close</button></div>
+<div class="whole" id="pic-6" popover role="dialog" aria-label="Eidolon Desktop, testing the server"><img src="../shared/img/desktop-2.webp" width="875" height="986" alt="The Eidolon server's test page, in full." loading="lazy"><button type="button" popovertarget="pic-6" popovertargetaction="hide">Close</button></div>
+<div class="whole" id="pic-7" popover role="dialog" aria-label="HalGPT"><img class="mid" style="--at: 52%" src="../shared/img/halgpt-1.webp" width="1200" height="668" alt="The HalGPT window, in full." loading="lazy"><button type="button" popovertarget="pic-7" popovertargetaction="hide">Close</button></div>
+
+<script type="module" src="./main.js"></script>
+</body>
+</html>
