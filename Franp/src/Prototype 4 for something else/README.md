@@ -25,4 +25,5 @@ It needs a local server; opening the file directly won't load the scripts. With 
 `stone.js` (the blocks), with the pictures in `img/` and `resume.pdf`. No libraries and no build step. The font, Inter, comes from
 Google Fonts, with a fallback.
 
-The site does not import any of this, and it is not part of the build.
+The site does not import any of this, and it is not part of the build. It is a copy of
+`Franp/examples/identity/bright/pour-unsettled/`.

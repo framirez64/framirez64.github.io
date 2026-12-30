@@ -1,0 +1,12 @@
+# Line, unsettled: iron
+
+1. The line is no longer a rope but one long run of heavy straight iron bars, joined by hinges with dry friction and hard stops. It is the only thing that decides what is inside: until it closes there is no inside, and when it closes there is one, all at once.
+2. The law that is wrong: **what looks joined, is joined.** Everything is seen without perspective, so depth can lie. A run of square corners that ends far behind where it began looks as if it ended where it began, and so it does. Nothing explains this.
+3. The ball keeps that law: down is whatever way the bar it is on leads, also straight up a post, and round for ever.
+4. Home: his name stands inside a frame with five corners, the only inside there is. About: three square corners that make a triangle. Expertise: a way in, round and round, that comes out in front of itself. Skills: two frames, each through the other. Projects: a stair that goes down on all four sides, beside a wall of black. Contact: everything let go, one straight run from side to side, and it is possible.
+5. Two kinds of turning, nothing else: bars fold against each other like a folding rule (a figure comes and goes, bar after bar), and a run of bars turns as one piece about the line between its ends (a corner goes in where it stood out). The ends stay put, so the figure still closes and what was outside is inside.
+6. Passage: a zigzag of the same iron climbs the whole screen by turning its corners over, starting under the link. The place you were loses its floor and tips over with its words on it. Below the iron is the new place.
+7. By hand: a zigzag lies in the page between two sections and turns its corners over while it crosses the screen; the figures fold and unfold with the scroll, both ways.
+8. The hand: waiting near a bar raises it slowly until it tips; a fast sweep strikes it; a press or tap turns the nearest piece; holding turns one after another; dragging turns a bar or carries the ball. Left alone, one bar turns by itself every 7 to 12 seconds, and in between the clock stands still.
+9. The words are solid: a piece that would sweep across them has no hinge there, and what passes near them passes behind their ground.
+10. Files: `iron.js` the bodies, `figures.js` the six figures, `paint.js` WebGL (flat colour, a depth buffer that can be lied to, even-odd fields), `world.js` the rest, `passage.js` the climb, `main.js` the clock and input.

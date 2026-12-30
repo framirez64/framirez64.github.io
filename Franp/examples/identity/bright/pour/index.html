@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover">
+<title>Francisco Ramirez, AI engineer in Omaha</title>
+<meta name="description" content="Francisco Ramirez, AI engineer in Omaha, Nebraska: about, expertise, skills, projects and contact.">
+<meta name="theme-color" content="#329bc3">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&amp;display=swap">
+<link rel="stylesheet" href="./style.css">
+<noscript><style>nav { position: relative }</style></noscript>
+<script type="module" src="./main.js"></script>
+</head>
+<body>
+
+<canvas id="world" aria-hidden="true"></canvas>
+<!-- The calm ground at the top of the screen, above the words, so that they slide under it instead of running through the menu. -->
+<canvas id="lip" aria-hidden="true"></canvas>
+
+<!-- One menu. It hangs under his name on the first screen, rides up with the page, and stays at the top. -->
+<nav aria-label="Main">
+  <a class="name" href="#home" data-solid="menu">Francisco Ramirez</a>
+  <ul>
+    <li><a href="#about" data-solid="menu">About</a></li>
+    <li><a href="#expertise" data-solid="menu">Expertise</a></li>
+    <li><a href="#skills" data-solid="menu">Skills</a></li>
+    <li><a href="#projects" data-solid="menu">Projects</a></li>
+    <li><a href="#contact" data-solid="menu">Contact</a></li>
+  </ul>
+</nav>
+
+<!-- The hand-cut edges of the project pictures. -->
+<svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute">
+  <clipPath id="wide" clipPathUnits="objectBoundingBox"><path d="M.0066 .0157C.0327 .0146 .0925 .0076 .163 .0091C.2335 .0106 .3496 .026 .4295 .0248C.5094 .0235 .5804 .0026 .6427 .0016C.7049 .0006 .7454 .0167 .803 .0187C.8605 .0207 .9571 .0144 .9879 .0135C.9877 .0555 .9855 .1705 .9866 .2657C.9877 .3608 .9936 .4646 .9946 .5843C.9957 .704 .9931 .9171 .9928 .9837C.9595 .9821 .8616 .9731 .793 .9745C.7244 .9759 .6548 .9925 .581 .9921C.5071 .9917 .4166 .9741 .3499 .9718C.2832 .9696 .2385 .9765 .1808 .9788C.123 .981 .033 .9843 .0035 .9854C.0043 .9442 .0088 .8354 .0086 .7382C.0084 .641 .0026 .5227 .0023 .4023C.002 .2819 .0059 .0801 .0066 .0157Z"/></clipPath>
+  <clipPath id="wide-in" clipPathUnits="objectBoundingBox"><path d="M.0079 .0168C.0418 .0157 .1458 .009 .2115 .0103C.2771 .0116 .3437 .0268 .402 .0249C.4603 .0229 .4981 0 .5613 0C.6244 0 .7099 .0189 .7809 .02C.852 .0211 .9532 .0078 .9877 .0053C.9885 .0671 .9914 .2771 .9925 .3759C.9936 .4746 .9948 .4963 .9942 .5978C.9936 .6994 .9899 .9205 .9891 .985C.957 .9831 .86 .9729 .7968 .9738C.7337 .9747 .6778 .9877 .6104 .9906C.543 .9935 .4587 .9927 .3926 .9913C.3265 .99 .2771 .9834 .2137 .9827C.1504 .9819 .046 .9862 .0124 .9869C.0118 .9368 .01 .7852 .0088 .6861C.0076 .587 .0054 .5039 .0052 .3924C.0051 .2808 .0074 .0794 .0079 .0168Z"/></clipPath>
+  <clipPath id="even" clipPathUnits="objectBoundingBox"><path d="M.014 .0181C.0426 .0173 .1145 .0136 .1859 .013C.2572 .0125 .3735 .015 .442 .0147C.5106 .0145 .5401 .0145 .5973 .0118C.6545 .0091 .7204 0 .7853 0C.8501 0 .9529 .0025 .9865 .0033C.9857 .0463 .9809 .1692 .9819 .2612C.983 .3532 .9905 .4774 .9926 .5552C.9947 .633 .9949 .6552 .9945 .7278C.9942 .8004 .9912 .947 .9905 .9909C.9566 .9924 .8522 1 .787 1C.7218 .9991 .6582 .9846 .5994 .9848C.5407 .9851 .503 1 .4344 1C.3659 1 .259 .9899 .188 .9889C.117 .9879 .0385 .9947 .0087 .9959C.0085 .9633 .0061 .8835 .0076 .8005C.0092 .7175 .0176 .5851 .0179 .4981C.0181 .4111 .0097 .3585 .0091 .2785C.0084 .1985 .0132 .0615 .014 .0181Z"/></clipPath>
+  <clipPath id="even-in" clipPathUnits="objectBoundingBox"><path d="M.005 .0127C.0404 .0137 .1454 .0201 .2171 .0186C.2888 .0171 .3769 .0034 .4351 .0036C.4934 .0038 .5098 .0198 .5667 .0197C.6236 .0196 .7066 .0047 .7766 .003C.8466 .0012 .9516 .0083 .9866 .0094C.9856 .0486 .982 .1567 .9808 .245C.9796 .3333 .9775 .455 .9793 .5392C.9811 .6235 .9906 .6761 .9916 .7506C.9926 .8251 .9864 .947 .9853 .9862C.9497 .9856 .839 .9815 .7718 .9824C.7047 .9833 .6496 .9918 .5824 .9916C.5151 .9914 .4355 .9804 .3683 .9813C.3011 .9823 .2387 .9951 .1791 .9971C.1195 .9991 .0386 .9939 .0105 .9932C.0096 .9626 .0064 .8976 .0051 .8091C.0039 .7207 .0015 .5509 .0029 .4625C.0044 .3742 .0135 .354 .0139 .279C.0142 .204 .0065 .0571 .005 .0127Z"/></clipPath>
+  <clipPath id="tall" clipPathUnits="objectBoundingBox"><path d="M.0107 .0081C.0544 .0089 .1831 .0124 .2732 .0128C.3632 .0132 .4724 .0113 .5509 .0103C.6294 .0094 .6714 .0074 .744 .0072C.8165 .007 .9457 .0088 .9861 .0091C.9854 .0342 .9807 .0986 .9816 .1596C.9826 .2206 .9912 .3177 .9917 .3753C.9921 .4328 .9835 .4597 .9844 .5049C.9853 .55 .997 .5976 .9971 .6462C.9972 .6947 .9855 .7389 .9849 .7962C.9843 .8535 .9921 .9576 .9936 .9899C.9563 .9906 .8572 .9946 .7697 .9941C.6821 .9936 .555 .9869 .4684 .9867C.3817 .9865 .3261 .9921 .2499 .9929C.1737 .9938 .0508 .9921 .011 .992C.01 .9623 .0037 .867 .005 .814C.0063 .761 .0186 .7289 .0189 .6741C.0192 .6193 .0069 .5377 .0068 .4852C.0067 .4327 .0166 .4047 .0183 .3591C.0201 .3134 .0188 .2701 .0175 .2116C.0162 .1531 .0118 .042 .0107 .0081Z"/></clipPath>
+  <clipPath id="tall-in" clipPathUnits="objectBoundingBox"><path d="M.0091 .0047C.0539 .0056 .1955 .0086 .2779 .0098C.3603 .0111 .4218 .013 .5037 .012C.5856 .0111 .6886 .0043 .7691 .0039C.8497 .0035 .9508 .0088 .9871 .0098C.9884 .0308 .9957 .0836 .9944 .1356C.9932 .1875 .9806 .2659 .9798 .3217C.9791 .3775 .9902 .4151 .9901 .4702C.9899 .5253 .9781 .5896 .9789 .6525C.9798 .7154 .994 .79 .9952 .8476C.9965 .9052 .9878 .973 .9864 .9981C.9439 .9984 .8116 1 .7315 1C.6514 .9996 .5785 .9954 .5057 .9955C.4329 .9955 .3786 1 .2947 1C.2108 1 .051 .9965 .0023 .9957C.0035 .9673 .0098 .8789 .0097 .825C.0096 .7711 .0017 .7277 .0017 .6723C.0017 .617 .01 .5447 .0098 .4929C.0097 .441 .0002 .414 .0007 .3613C.0012 .3085 .0115 .2358 .0129 .1764C.0143 .117 .0098 .0333 .0091 .0047Z"/></clipPath>
+</svg>
+
+<main>
+
+<section id="home" tabindex="-1" aria-labelledby="home-title">
+  <div class="hello">
+    <h1 id="home-title" data-solid="head"><span>Francisco</span> <span>Ramirez</span></h1>
+    <p class="role" data-solid="head">AI engineer · Omaha, NE</p>
+  </div>
+  <div class="perch" data-solid="head" aria-hidden="true"></div><!-- where the menu hangs on this screen -->
+</section>
+
+<section id="about" tabindex="-1" aria-labelledby="about-title">
+  <div class="words">
+    <h2 id="about-title" data-solid="head">About</h2>
+    <p class="lead" data-solid="head">A bilingual computer scientist with roots in México and a home in the Midwest.</p>
+    <div class="text" data-solid="words">
+      <p>I’m Francisco, though I&nbsp;usually go by Frank. I&nbsp;was born in México and moved to Omaha, Nebraska when I&nbsp;was six.</p>
+      <p>I&nbsp;studied computer science because I&nbsp;like building things that are not just functional but smart. In class and in my own projects I’ve built full-stack applications, worked through machine learning workflows, and learned how to connect intelligent systems to real software. I&nbsp;want to keep finding ways to make work easier and help growing businesses.</p>
+    </div>
+    <dl class="facts" data-solid="words">
+      <div><dt>Studied</dt><dd>B.S. in Computer Science with a concentration in Artificial Intelligence, University of Nebraska at Omaha, May 2025.</dd></div>
+      <div><dt>Before that</dt><dd>Omaha Central High School, 2021, with the International Baccalaureate diploma.</dd></div>
+      <div><dt>Scholarships</dt><dd>Susan T. Buffett Scholarship and Jepsen Scholarship.</dd></div>
+      <div><dt>Speaks</dt><dd>English and Spanish. Learning French and German.</dd></div>
+      <div><dt>Off the clock</dt><dd>Rock climbing, working out, and reading about where AI is going.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section id="expertise" tabindex="-1" aria-labelledby="expertise-title">
+  <div class="words">
+    <h2 id="expertise-title" data-solid="head">Expertise</h2>
+    <p class="lead" data-solid="head">The questions and technical domains I&nbsp;keep returning to.</p>
+    <div class="text" data-solid="words">
+      <h3>Evaluating language models</h3>
+      <p>I’ve benchmarked open models, including Meta’s LLaMA 2 and 3, DeepSeek and Mistral, and worked with OpenAI’s GPT through its API. I&nbsp;want to know what a model can really do before I&nbsp;build on it.</p>
+    </div>
+    <div class="text" data-solid="words">
+      <h3>Knowledge and reasoning</h3>
+      <p>I&nbsp;was part of the Natural Language Processing and Knowledge Representation Lab, where I&nbsp;learned from experts in the field. I&nbsp;work with Answer Set Programming, a way of stating rules so that a program can reason from them.</p>
+    </div>
+    <div class="text" data-solid="words">
+      <h3>Local and private AI</h3>
+      <p>Law offices and clinics could gain a lot from AI but can’t hand over sensitive information. I&nbsp;build systems that run on your own machine and keep your data there.</p>
+    </div>
+  </div>
+</section>
+
+<section id="skills" tabindex="-1" aria-labelledby="skills-title">
+  <div class="words">
+    <h2 id="skills-title" data-solid="head">Skills</h2>
+    <p class="lead" data-solid="head">The tools and foundations I&nbsp;use to turn ideas into working systems.</p>
+    <dl class="layers">
+      <div data-solid="row"><dt>Languages</dt><dd>Python, C, Java, JavaScript, TypeScript. Python is where I’m most at home, for web applications and AI work alike.</dd></div>
+      <div data-solid="row"><dt>Front end</dt><dd>React, Tailwind CSS, jQuery, HTML and CSS.</dd></div>
+      <div data-solid="row"><dt>Back end</dt><dd>Django with SQLite, and Java on Apache Tomcat with MySQL.</dd></div>
+      <div data-solid="row"><dt>AI</dt><dd>PyTorch, TensorFlow, CUDA, Jupyter, Answer Set Programming.</dd></div>
+      <div data-solid="row"><dt>Systems</dt><dd>Linux, Docker, AWS, Firebase, Git and GitHub.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section id="projects" tabindex="-1" aria-labelledby="projects-title">
+  <div class="words">
+    <h2 id="projects-title" data-solid="head">Projects</h2>
+    <p class="lead" data-solid="head">Each project starts with a question and becomes something you can use.</p>
+  </div>
+
+  <article class="words" id="eidolon" aria-labelledby="eidolon-title">
+    <div class="text" data-solid="words">
+      <h3 id="eidolon-title">Eidolon, web app</h3>
+      <p class="ask">What if an assistant planned around your goals?</p>
+      <p>An AI assistant that makes daily plans and meals from your goals, interests and hobbies, and helps you track sleep and mood. There’s no email or phone number attached to an account: you sign in with a private key that only you hold. A personal library lets you upload what you’re reading and open it anywhere. Note-taking is in development.</p>
+      <p>Built with React, Vite, Firebase, Google Gemini, NOSTR and Figma. Still being worked on.</p>
+    </div>
+    <div class="pics four" data-solid="pic">
+      <a class="pic tall" href="../shared/img/eidolon-4.webp" style="--w:624;--x:-6;--y:-16;--cw:636;--ch:1018"><span><img src="../shared/img/eidolon-4.webp" width="624" height="1018" alt="Meal ideas from the assistant: a Greek salad and a lentil soup, each with its ingredients." loading="lazy" decoding="async"></span></a>
+      <a class="pic wide" href="../shared/img/eidolon-1.webp" style="--w:1200;--x:390;--y:62;--cw:420;--ch:190"><span><img src="../shared/img/eidolon-1.webp" width="1200" height="635" alt="The sign-in page: one field for a username or secret key, and buttons to create an account or sign in with a key." loading="lazy" decoding="async"></span></a>
+      <a class="pic wide" href="../shared/img/eidolon-3.webp" style="--w:1200;--x:377;--y:50;--cw:440;--ch:300"><span><img src="../shared/img/eidolon-3.webp" width="1200" height="564" alt="The library: a place to upload a PDF, and one book already there." loading="lazy" decoding="async"></span></a>
+      <a class="pic wide" href="../shared/img/eidolon-2.webp" style="--w:1200;--x:0;--y:0;--cw:790;--ch:300"><span><img src="../shared/img/eidolon-2.webp" width="1200" height="604" alt="The assistant’s first page with its menu open: daily plan, meals, sleep cycles, emotion tracker, library and notes." loading="lazy" decoding="async"></span></a>
+    </div>
+  </article>
+
+  <article class="words" id="desktop" aria-labelledby="desktop-title">
+    <div class="text" data-solid="words">
+      <h3 id="desktop-title">Eidolon Desktop</h3>
+      <p class="ask">What if none of it left your computer?</p>
+      <p>The web app’s companion: a Windows app that runs a language model on your own machine, so your conversations aren’t tracked by anyone. A chat window has a thinking mode that shows its reasoning steps. A server mode, which will let the web app use your local model, is planned.</p>
+      <p>Built with Ollama and Qt6.</p>
+    </div>
+    <div class="pics two" data-solid="pic">
+      <a class="pic even" href="../shared/img/desktop-1.webp" style="--w:792;--x:0;--y:0;--cw:792;--ch:629"><span><img src="../shared/img/desktop-1.webp" width="792" height="629" alt="The chat window. The model writes out its reasoning before it answers a hello." loading="lazy" decoding="async"></span></a>
+      <a class="pic even" href="../shared/img/desktop-2.webp" style="--w:875;--x:0;--y:0;--cw:875;--ch:810"><span><img src="../shared/img/desktop-2.webp" width="875" height="986" alt="A test page for the server, with a health check and the model’s answer to a prompt." loading="lazy" decoding="async"></span></a>
+    </div>
+  </article>
+
+  <article class="words" id="halgpt" aria-labelledby="halgpt-title">
+    <div class="text" data-solid="words">
+      <h3 id="halgpt-title">HalGPT</h3>
+      <p class="ask">What if you could talk with HAL’s voice?</p>
+      <p>One of my first projects, made after watching <cite>2001: A Space Odyssey</cite>. I&nbsp;gathered HAL’s lines from the film, cleaned and transcribed the audio, and trained a speech model on them. A desktop app turns any text into that voice.</p>
+      <p>Built with Piper TTS, CUDA and PyQt.</p>
+    </div>
+    <div class="pics one" data-solid="pic">
+      <a class="pic wide" href="../shared/img/halgpt-1.webp" style="--w:1200;--x:150;--y:0;--cw:900;--ch:640"><span><img src="../shared/img/halgpt-1.webp" width="1200" height="668" alt="The HalGPT app: HAL’s red eye, a line of text for it to say, and a message box." loading="lazy" decoding="async"></span></a>
+    </div>
+  </article>
+</section>
+
+<section id="contact" tabindex="-1" aria-labelledby="contact-title">
+  <div class="words">
+    <h2 id="contact-title" data-solid="head">Contact</h2>
+    <p class="lead" data-solid="head">Get in touch, or see more of my work.</p>
+    <ul class="reach" data-solid="words">
+      <li><a href="mailto:franciscojramirezreyna@gmail.com">franciscojramirezreyna<wbr>@gmail.com</a></li>
+      <li><a type="application/pdf" href="../shared/resume.pdf">Résumé</a></li>
+    </ul>
+    <ul class="places" data-solid="words">
+      <li><a rel="me" href="https://github.com/framirez64">GitHub</a></li>
+      <li><a rel="me" href="https://www.linkedin.com/in/francisco-ram%C3%ADrez-7482082bb/">LinkedIn</a></li>
+      <li><a rel="me" href="https://huggingface.co/frank277">Hugging Face</a></li>
+    </ul>
+  </div>
+</section>
+
+</main>
+
+<script>
+// His name leaves the screen just as the menu reaches the top; from then on the menu carries it, small.
+new IntersectionObserver(([e]) => {
+  document.documentElement.toggleAttribute('data-docked', !e.isIntersecting)
+  document.querySelector('meta[name="theme-color"]').content = e.isIntersecting ? '#329bc3' : '#c7c29a' // what is at the top of the screen
+}).observe(document.querySelector('.hello'))
+</script>
+</body>
+</html>

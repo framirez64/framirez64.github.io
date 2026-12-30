@@ -1,0 +1,164 @@
+/* Strata, the page: words, layout, menu and pictures. Where the words sit in each section, and why, is in TEAM.md under Decided.
+   The ground under the words is painted by the world on the canvas. Only the menu and the picture viewer bring their own. */
+@font-face{font-family:"Inter fallback";src:local("Arial"),local("Liberation Sans");size-adjust:107.06%;ascent-override:90.49%;descent-override:22.56%;line-gap-override:0%}
+
+:root{
+  --sky:#329bc3;--teal:#13949e;--marigold:#f8b51e;--black:#101415;--white:#e4e6de;
+  --sans:Inter,"Inter fallback",Arial,sans-serif;
+  --vh:1vh;
+  --edge:clamp(20px,5vw,96px);
+  --foot:env(safe-area-inset-bottom,0px);
+  --rock:calc(4rem + var(--foot));                    /* the menu: a black bed the whole pile stands on */
+  --top:clamp(36px,calc(6.6*var(--vh)),104px);          /* from the start of a section to its first words */
+  --air:calc(50*var(--vh));                           /* open ground between the words of one room and the next */
+  --text:clamp(1.0625rem,min(.6875rem + .47vw,.3rem + calc(1.6*var(--vh))),1.25rem);
+  --ease:cubic-bezier(.23,1,.32,1);
+}
+@supports(height:1svh){:root{--vh:1svh}}
+
+*,*::before,*::after{box-sizing:border-box}
+html{background:var(--white);color:var(--black);font-family:var(--sans);line-height:1.55;-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-padding-bottom:calc(var(--rock) + 24px);overflow-x:clip}
+body{margin:0;overflow-x:clip}
+h1,h2,h3,p,ul,dl,dd,dt{margin:0;padding:0;font-size:1em;font-weight:400}
+ul{list-style:none}
+em,cite{font-style:italic}
+a{color:inherit}
+img{display:block}
+::selection{background:var(--black);color:var(--white)}
+:focus-visible{outline:3px solid currentColor;outline-offset:5px}
+
+#world{position:fixed;left:0;top:0;width:100%;height:100vh;z-index:-1;display:block}
+@supports(height:100lvh){#world{height:100lvh}}
+
+/* ---- the words: Inter, 400 and 500, tight when it is large ------------------------------------------- */
+section{position:relative;min-height:calc(100*var(--vh));padding:var(--top) var(--edge) calc(var(--air) - var(--top));font-size:var(--text)}
+section:focus{outline:none}
+@media(prefers-reduced-motion:no-preference){.js section{cursor:grab}.js section [data-solid]{cursor:auto}.js[data-holding] *{cursor:grabbing}}
+section [data-solid]{width:fit-content;max-width:100%}
+h1{font-size:min(calc(1.5rem + 7.6vw),calc(21*var(--vh)),10.5rem);font-weight:500;line-height:.94;letter-spacing:-.053em;margin-left:-.055em}
+h1 span{display:block}
+h2{font-size:clamp(2.75rem,min(6vw,calc(9.5*var(--vh))),5.5rem);line-height:1;letter-spacing:-.045em;margin-left:-.04em}
+h3,dt{font-weight:500;letter-spacing:-.01em}
+.lead{font-size:clamp(1.25rem,1.41em,1.75rem);line-height:1.32;letter-spacing:-.022em;text-wrap:balance}
+p,dd{text-wrap:pretty}
+.col>*+*{margin-top:1.18em}
+.col>.lead{margin-top:.85em}
+
+/* ---- the menu: one black bed across the foot of the screen, and the only set of links on the site ------ */
+#menu{position:fixed;left:0;right:0;bottom:0;z-index:20;height:var(--rock);padding:0 var(--edge) var(--foot);background:var(--black);color:var(--white);font-size:var(--text)}
+#menu::before{content:"";position:absolute;left:0;right:0;bottom:calc(100% - 1px);height:9px;background:inherit;
+  clip-path:polygon(0 42%,6% 20%,11% 38%,19% 8%,27% 30%,33% 52%,41% 34%,47% 0,55% 24%,63% 56%,69% 40%,76% 12%,84% 34%,90% 60%,95% 28%,100% 46%,100% 100%,0 100%)}
+#menu ul{display:flex;justify-content:space-between;margin:0 -12px}
+#menu a{display:flex;align-items:center;height:4rem;padding:0 12px;font-weight:500;letter-spacing:-.012em;text-decoration:none;white-space:nowrap;-webkit-tap-highlight-color:transparent}
+#menu span{padding:5px 0;background:linear-gradient(var(--marigold),var(--marigold)) 0 100%/0 3px no-repeat;transition:background-size .22s var(--ease)}
+#menu [aria-current] span,#menu a:focus-visible span{background-size:100% 3px}
+#menu a:focus-visible{outline-offset:-9px}
+#menu a:active span{transition-duration:0s;background-size:100% 3px}
+@media(hover:hover) and (pointer:fine){#menu a:hover span{background-size:100% 3px}}
+#menu .short,[data-now=home] #menu .long{display:none}
+[data-now=home] #menu .short{display:inline}
+
+/* ---- home: his name stands on the menu, and everything else stands over it ------------------------------ */
+#home{--top:1rem;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;padding-bottom:calc(var(--rock) + 2rem)}
+.role{font-size:clamp(1.25rem,1.41em,1.75rem);line-height:1.32;letter-spacing:-.022em;margin-top:.8em}
+
+/* ---- about: right of the break ---------------------------------------------------------------------------- */
+#about .col{width:min(47vw,37em);margin-left:auto}
+#about p+p{margin-top:.8em}#about .lead+p{margin-top:1.25em}
+#about .facts{display:grid;gap:.5em;margin-top:1.45em}
+.facts>div{display:grid;grid-template-columns:7.9em minmax(0,1fr)}
+
+/* ---- expertise: one narrow column, pressed from both sides ------------------------------------------------- */
+#expertise .col{width:min(100%,28.25em);margin-inline:auto}
+#expertise .point{margin-top:1.7em}
+.point p{margin-top:.15em}
+
+/* ---- skills: every row lies in a bed of its own --------------------------------------------------------------- */
+#skills .col,.beds{width:min(49vw,40em)}
+.beds{margin-top:2.1em;display:grid;grid-auto-rows:1fr}
+.beds>div{display:grid;grid-template-columns:8.5em minmax(0,1fr);align-content:center;align-items:start;min-height:clamp(6.1rem,calc(12.6*var(--vh)),9rem);padding:1.3em 0}
+
+/* ---- projects: three slabs ---------------------------------------------------------------------------------------- */
+article{width:min(45vw,38em)}
+article h3{font-size:1.12em}
+.question{font-size:clamp(1.75rem,min(3.1vw,calc(5*var(--vh))),3.25rem);line-height:1.08;letter-spacing:-.042em;margin:.14em 0 .5em;text-wrap:balance}
+.made{margin-top:.8em}
+.words .made{max-width:32em}
+
+/* pictures sit in the ground like something found there, with a heavy, uneven black edge */
+section .shots{display:grid;gap:14px 12px;width:100%;margin-top:1.9em}
+.shots a{display:block;position:relative;height:100%;padding:6px;-webkit-tap-highlight-color:transparent}
+.shots a::before{content:"";position:absolute;inset:0;background:var(--black);clip-path:polygon(1px 2px,30% 0,68% 2px,calc(100% - 1px) 0,100% 46%,calc(100% - 2px) 100%,61% calc(100% - 2px),22% 100%,0 calc(100% - 1px),2px 58%)}
+.shots li:nth-child(even) a::before{transform:rotate(180deg)}
+.shots a{cursor:zoom-in}
+@media(hover:hover) and (pointer:fine){.shots a:hover::before{inset:-4px}}
+.shots img{position:relative;width:100%;height:100%;object-fit:cover}
+/* a tile that shows only the part of the screen that says something; pressed, it opens whole */
+.shots .part{display:block;position:relative;height:100%;overflow:hidden;background:var(--white)}
+.shots .part img{position:absolute;left:50%;top:50%;width:calc(var(--z)*100%);height:auto;max-width:none;transform:translate(calc(var(--x)*-100%),calc(var(--y)*-100%))}
+.shots .top img{top:0;transform:translateX(calc(var(--x)*-100%))}
+#p1 .shots{grid-template-columns:278fr 288fr;grid-template-rows:repeat(3,minmax(0,1fr))}
+#p1 li:first-child{grid-row:span 3}
+#p2 .shots{grid-template-columns:1.259fr .8874fr}
+
+/* ---- contact: nothing left above, and what stood over his name lies flat below --------------------------------------- */
+#contact{padding-bottom:calc(45*var(--vh) + var(--rock))}
+#contact .mail{margin-top:2.3em}
+.mail a{font-size:max(1.0625rem,min(calc((100vw - 2*var(--edge))/15.7),calc(1rem + 2.9vw),4.25rem));letter-spacing:-.045em;line-height:1.15;text-decoration-thickness:.06em;text-underline-offset:.16em}
+#contact .also{display:flex;flex-wrap:wrap;gap:.3em 2em;margin-top:1.4em;font-size:1.12em}
+.also a{display:inline-block;padding:.5em 0;font-weight:500;letter-spacing:-.012em;text-decoration-thickness:2px;text-underline-offset:.3em}
+@media(hover:hover) and (pointer:fine){.mail a:hover{text-decoration-thickness:.11em}.also a:hover{text-decoration-thickness:4px}}
+
+/* ---- a picture, large ------------------------------------------------------------------------------------------------- */
+#look{width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;padding:24px var(--edge) 0;background:var(--black);color:var(--white);overscroll-behavior:contain}
+#look[open]{display:grid;grid-template-rows:minmax(0,1fr) auto;place-items:center}
+#look::backdrop{background:var(--black)}
+#look img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}
+#look form{display:flex;justify-content:center;gap:.5rem 1.5rem;padding:12px 0 calc(12px + var(--foot))}
+#look button{font:500 1.0625rem/1.2 var(--sans);letter-spacing:-.012em;color:inherit;background:none;border:0;min-height:48px;padding:0 12px;cursor:pointer;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.35em}
+#look button[hidden]{display:none}
+
+/* ---- wide: the words keep to their side, and the rest is picture --------------------------------------------------------- */
+@media(min-width:900px){
+  #menu li:first-child{min-width:calc(8.7em + 24px)}
+  #menu a{transform-origin:12px 50%;transition:transform .35s var(--ease)}
+  #menu li:last-child a{transform-origin:calc(100% - 12px) 50%}
+  #projects{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);row-gap:var(--air)}
+  #projects .col{grid-area:1/1;width:37vw}
+  #p1{grid-area:1/2;justify-self:end}
+  #p2{grid-area:2/1}
+  #p3{grid-area:3/2;justify-self:end}
+}
+
+/* On the first screen the links are as present as his name. In em, so it stops where large text needs the room. */
+@media(min-width:62em){[data-now=home] #menu a{transform:scale(1.2)}}
+
+/* ---- narrower: the picture first, the words under it ------------------------------------------------------------------------ */
+@media(max-width:899px){
+  :root{--rock:calc(3.5rem + var(--foot));--top:calc(38*var(--vh));--air:calc(55*var(--vh))}
+  #menu ul{margin:0 -6px}
+  #menu a{height:3.5rem;padding:0 6px;font-size:.875rem}
+  #menu .long{display:none}#menu .short{display:inline}
+  h1{font-size:min(calc((100vw - 2*var(--edge))/4.4),calc(21*var(--vh)))}
+  #home{padding-bottom:calc(var(--rock) + 1.6rem)}
+  .lead,.role{font-size:1.25em}
+  #about .col,#expertise .col,#skills .col,.beds,article{width:min(100%,36em);margin-inline:0}
+  #projects .col+article{margin-top:3em}
+  article+article{margin-top:var(--air)}
+  .facts>div{grid-template-columns:7.1em minmax(0,1fr)}
+  .beds>div{grid-template-columns:1fr;min-height:0;padding:1.9em 0}
+  #contact{--top:calc(12*var(--vh))}
+}
+@media(max-width:600px){#contact .also{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,6.9em),1fr));gap:.1em .8em;max-width:min(100%,18em)}}
+@media(max-width:380px){#menu{padding-inline:12px}#menu ul{margin:0 -3px}#menu a{padding:0 3px;font-size:.8125rem}}
+/* very large text on a phone: the links keep to one row and slide */
+@media(max-width:19.9em){#menu ul{overflow-x:auto;scrollbar-width:none}}
+@media(max-height:480px){:root{--rock:calc(3rem + var(--foot))}#menu a{height:3rem}#home{padding-bottom:calc(var(--rock) + 1.3rem)}}
+
+/* ---- without the world the sections keep its colours --------------------------------------------------------------------------- */
+html:not(.js) :is(#home,#skills){background:var(--sky)}
+html:not(.js) #expertise{background:var(--teal)}
+
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
+@media(forced-colors:active){#menu{border-top:2px solid}.shots a::before{display:none}}
+@media print{#world,#menu{display:none}}

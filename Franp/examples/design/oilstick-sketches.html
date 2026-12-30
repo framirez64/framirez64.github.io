@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Oilstick sketches</title>
+<!-- Rough still drawings, not a build. ?f=a1 | a2 | b1 | b2 shows one frame; no query shows all four. -->
+<style>body{margin:0;background:#141210}canvas{display:block;width:1280px;height:800px;margin:0 0 24px}body.one canvas{margin:0}</style>
+<body><script>
+const INK='#15120f',BONE='#ece2c8',SKY='#2f9fdc',TEAL='#168a86',MARI='#f6ab1a',RED='#d9341f',KHAKI='#c9bd8f',BLUE='#1f3f9c',WHITE='#fbf6e9',PINK='#f08fa8'
+let g,seed=1
+const R=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296},J=a=>(R()*2-1)*a
+// ---- strokes
+function spline(p,closed){const o=[],n=p.length;if(n<3)return p;for(let i=0;i<(closed?n:n-1);i++){const a=p[closed?(i-1+n)%n:Math.max(0,i-1)],b=p[i],c=p[(i+1)%n],d=p[closed?(i+2)%n:Math.min(n-1,i+2)]
+ for(let k=0;k<12;k++){const t=k/12,q=t*t,r=q*t;o.push([0,1].map(j=>.5*(2*b[j]+(c[j]-a[j])*t+(2*a[j]-5*b[j]+4*c[j]-d[j])*q+(3*b[j]-a[j]-3*c[j]+d[j])*r)))}}
+ o.push(closed?p[0]:p[n-1]);return o}
+function resample(p,s){const o=[p[0]];let c=p[0],i=1,left=s;while(i<p.length){const d=Math.hypot(p[i][0]-c[0],p[i][1]-c[1]);if(d>=left){const t=left/d;c=[c[0]+(p[i][0]-c[0])*t,c[1]+(p[i][1]-c[1])*t];o.push(c);left=s}else{left-=d;c=p[i++]}}o.push(p[p.length-1]);return o}
+// one flat ribbon whose width and path waver like an oilstick
+function line(p,w,col,o={}){let q=resample(o.c||o.closed?spline(p,o.closed):p,w>200?120:Math.max(2,Math.min(26,w*.3)));if(q.length<2)return
+ const wob=o.wob??w*.16,L=[],Rr=[],f1=R()*9,f2=R()*9,f3=R()*9,sp=.16+R()*.08
+ q.forEach((a,i)=>{const b=q[Math.min(i+1,q.length-1)],z=q[Math.max(i-1,0)];let dx=b[0]-z[0],dy=b[1]-z[1],m=Math.hypot(dx,dy)||1;dx/=m;dy/=m
+  const off=Math.sin(i*sp+f1)*wob+Math.sin(i*sp*2.7+f2)*wob*.5,e=w>200?1:Math.min(1,.62+Math.min(i,q.length-1-i)*.2)
+  const h=w/2*e*(1+(w>200?.03:.2)*Math.sin(i*.33+f3)+J(w>200?.01:.1)),x=a[0]-dy*off,y=a[1]+dx*off;L.push([x-dy*h,y+dx*h]);Rr.push([x+dy*h,y-dx*h])})
+ g.fillStyle=col;const P=L.concat(Rr.reverse()),n=P.length,mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];g.beginPath();g.moveTo(...mid(P[n-1],P[0]));for(let i=0;i<n;i++)g.quadraticCurveTo(...P[i],...mid(P[i],P[(i+1)%n]));g.closePath();g.fill('nonzero')}
+function shape(p,col,o={}){let q=o.c?spline(p,true):p.concat([p[0]]);q=resample(q,14).map(a=>[a[0]+J(o.j??2),a[1]+J(o.j??2)]);g.fillStyle=col;g.beginPath();q.forEach((a,i)=>i?g.lineTo(...a):g.moveTo(...a));g.closePath();g.fill()}
+// a field laid down in wide flat strokes, with ragged ends and slivers of what is underneath
+function field(x,y,w,h,col,o={}){const b=o.b||46,v=o.v;const n=Math.ceil((v?w:h)/b);for(let i=0;i<n;i++){const r=o.rag??22,c=(i+.5)*(v?w:h)/n,s=J(r),e=J(r),t=J(4),W=(v?w:h)/n*1.13
+  line(v?[[x+c,y+s],[x+c+t,y+h/2],[x+c+t,y+h+e]]:[[x+s,y+c],[x+w/2,y+c+t],[x+w+e,y+c+t]],W,col,{wob:1.5})}}
+// ---- hand lettering: capitals as strokes in a unit box
+const G={A:[.8,[[0,1],[.42,0],[.8,1]],[[.14,.64],[.68,.62]]],B:[.66,[[.04,0],[.04,1]],'c',[[.02,.02],[.5,.06],[.56,.26],[.4,.44],[.08,.47]],'c',[[.08,.47],[.56,.54],[.64,.78],[.44,.97],[.02,.99]]],C:[.7,'c',[[.68,.16],[.44,0],[.12,.16],[.02,.5],[.12,.86],[.42,1],[.7,.85]]],D:[.74,[[.05,0],[.05,1]],'c',[[.0,.02],[.45,.06],[.72,.34],[.7,.68],[.42,.96],[.0,.99]]],E:[.58,[[.05,0],[.05,1]],[[0,.02],[.56,0]],[[.05,.48],[.46,.47]],[[0,.98],[.58,.98]]],F:[.56,[[.05,0],[.05,1]],[[0,.02],[.56,0]],[[.05,.48],[.44,.46]]],G:[.74,'c',[[.68,.14],[.42,0],[.12,.16],[.02,.5],[.12,.86],[.42,1],[.66,.86],[.7,.6]],[[.42,.58],[.76,.57]]],H:[.7,[[.05,0],[.05,1]],[[.66,0],[.66,1]],[[.05,.5],[.66,.48]]],I:[.12,[[.06,0],[.06,1]]],J:[.5,'c',[[.44,0],[.45,.6],[.38,.92],[.18,1],[0,.8]]],K:[.66,[[.05,0],[.05,1]],[[.62,0],[.07,.56]],[[.22,.42],[.66,1]]],L:[.54,[[.05,0],[.05,.98],[.54,.97]]],M:[.9,[[.04,1],[.1,0],[.45,.66],[.8,0],[.88,1]]],N:[.74,[[.05,1],[.05,0],[.68,1],[.68,0]]],O:[.78,'o',[[.39,0],[.08,.2],[.04,.62],[.3,.98],[.64,.86],[.75,.44],[.62,.1]]],P:[.62,[[.05,0],[.05,1]],'c',[[0,.03],[.48,.04],[.62,.27],[.44,.52],[.05,.55]]],Q:[.8,'o',[[.39,0],[.08,.2],[.04,.62],[.3,.98],[.64,.86],[.75,.44],[.62,.1]],[[.48,.7],[.82,1.06]]],R:[.68,[[.05,0],[.05,1]],'c',[[0,.03],[.48,.04],[.6,.26],[.44,.49],[.05,.53]],[[.26,.52],[.68,1]]],S:[.62,'c',[[.58,.14],[.34,0],[.06,.14],[.1,.38],[.48,.56],[.6,.8],[.34,1],[.02,.86]]],T:[.68,[[0,.02],[.68,0]],[[.34,.01],[.34,1]]],U:[.72,'c',[[.05,0],[.05,.6],[.18,.94],[.44,.98],[.64,.8],[.67,.4],[.67,0]]],V:[.74,[[0,0],[.36,1],[.74,0]]],W:[1,[[0,0],[.24,1],[.5,.3],[.74,1],[1,0]]],X:[.7,[[0,0],[.7,1]],[[.68,0],[.02,1]]],Y:[.7,[[0,0],[.34,.5]],[[.7,0],[.3,1]]],Z:[.66,[[.02,.02],[.64,0],[.02,.98],[.66,.97]]],' ':[.38],'·':[.2,[[.06,.5],[.14,.52]]],',':[.16,[[.1,.9],[.04,1.12]]],'-':[.4,[[.02,.52],[.38,.5]]],'+':[.5,[[.25,.25],[.25,.75]],[[0,.5],[.5,.5]]]}
+const AC={'É':'E','Ó':'O','Ñ':'N','Í':'I'}
+function measure(s,h,tr=.2){let w=0;for(const c of s)w+=(G[AC[c]||c][0]+tr)*h;return w-tr*h}
+function write(s,x,y,h,w,col,o={}){const tr=o.tr??.2;s=s.toUpperCase();for(const ch of s){const d=G[AC[ch]||ch],dy=J(h*(o.jy??.03)),sc=1+J(.035),sl=J(.03);let m='';for(const p of d.slice(1)){if(typeof p==='string'){m=p;continue}
+   line(p.map(a=>[x+(a[0]+sl*(1-a[1]))*h+J(h*.012),y+dy+a[1]*h*sc+J(h*.012)]),w,col,{c:m==='c',closed:m==='o'});m=''}
+  if(AC[ch]){if(ch==='Ñ')line([[x+.1*h,y-.16*h],[x+.3*h,y-.25*h],[x+.42*h,y-.16*h],[x+.62*h,y-.24*h]],w*.9,col,{c:1});else line([[x+d[0]*.4*h,y-.12*h],[x+(d[0]*.4+.2)*h,y-.32*h]],w,col)}
+  x+=(d[0]+tr)*h}return x}
+// ---- marks
+const strike=(x,y,w,t,col)=>line([[x-10,y+J(4)],[x+w*.5,y+J(5)],[x+w+12,y+J(6)]],t,col)
+function ring(x,y,w,h,t,col,turns=2){const p=[];for(let i=0;i<=turns*12;i++){const a=i/12*6.283-2.2,k=1+i*.004+J(.02);p.push([x+w/2+Math.cos(a)*w/2*k,y+h/2+Math.sin(a)*h/2*k])}line(p,t,col,{c:1,wob:1})}
+function loops(x,y,n,w,h,t,col){const p=[];for(let i=0;i<=n*8;i++){const a=i/8*6.283;p.push([x+i/8*w+Math.sin(a)*w*.75,y-Math.cos(a)*h/2+J(1.5)])}line(p,t,col,{c:1,wob:.6})}
+function arrow(p,t,col,s=16){line(p,t,col,{c:p.length>2});const e=p[p.length-1],z=p[p.length-2],a=Math.atan2(e[1]-z[1],e[0]-z[0]);for(const k of[2.55,-2.55])line([[e[0],e[1]],[e[0]+Math.cos(a+k)*s,e[1]+Math.sin(a+k)*s]],t,col)}
+const waves=(x,y,n,w,h,t,col)=>{const p=[];for(let i=0;i<=n;i++)p.push([x+i*w,y+(i%2?h:0)+J(2)]);line(p,t,col,{c:1})}
+const hatch=(x,y,n,d,h,t,col,s=0)=>{for(let i=0;i<n;i++)line([[x+i*d+J(2),y+J(4)],[x+i*d+s+J(2),y+h+J(5)]],t,col)}
+function grid(x,y,c,r,s,col,on){for(let i=0;i<=c;i++)line([[x+i*s,y+J(3)],[x+i*s+J(3),y+r*s+J(3)]],3,col);for(let i=0;i<=r;i++)line([[x+J(3),y+i*s],[x+c*s+J(3),y+i*s+J(3)]],3,col);on&&on.forEach(([a,b,k])=>shape([[x+a*s+5,y+b*s+5],[x+a*s+s-5,y+b*s+6],[x+a*s+s-6,y+b*s+s-5],[x+a*s+5,y+b*s+s-6]],k,{j:1.5}))}
+
+const F={}
+// ================= A. CROSSED OUT
+F.a1=()=>{seed=77
+ g.fillStyle=BONE;g.fillRect(0,0,1280,800)
+ field(0,0,560,150,KHAKI);field(520,-20,780,330,SKY,{b:56});field(-20,150,470,190,TEAL,{b:50});field(430,250,870,150,SKY,{b:52})
+ field(-20,395,640,430,MARI,{b:60});field(600,420,370,400,BONE);field(985,415,330,400,TEAL,{b:58,rag:14})
+ field(596,412,330,96,RED,{b:48})
+ // earlier tries at the name, painted out but still showing
+ write('FRANCISCO',612,34,54,6,BLUE,{tr:.24});strike(612,62,470,7,BLUE)
+ loops(1160,190,4,24,46,4,WHITE)
+ // name
+ write('FRANCISCO',52,118,146,21,INK,{tr:.21})
+ write('RAMIREZ',330,300,146,22,INK,{tr:.25})
+ write('AI ENGINEER',56,300,24,4.5,INK,{tr:.32});write('OMAHA, NE',56,346,24,4.5,INK,{tr:.32})
+ // the four links; one is being looked at
+ const Y=488
+ write('ABOUT',60,Y+18,66,10,INK);strike(60,Y+56,measure('ABOUT',66),8,RED)
+ write('EXPERTISE',60,Y+178,58,9,INK);strike(60,Y+212,measure('EXPERTISE',58),8,RED)
+ write('SKILLS',652,Y+72,68,12,INK);ring(610,Y+34,362,146,8,RED,2)
+ write('PROJECTS',1012,Y+196,38,7,WHITE);strike(1012,Y+217,measure('PROJECTS',38),7,INK)
+ // what the looked-at word touches
+ arrow([[612,Y+100],[520,Y+70],[430,Y+58]],5,INK,20);arrow([[640,Y+176],[585,Y+215],[525,Y+214]],5,INK,20);arrow([[976,Y+120],[1070,Y+122],[1110,Y+172]],5,WHITE,20)
+ write('PYTHON',648,Y+216,22,4.2,INK);write('REACT',794,Y+212,22,4.2,INK);write('C',916,Y+216,22,4.2,INK)
+ waves(64,Y+118,14,22,14,5,INK);hatch(420,Y+104,8,14,44,4,INK,6)
+ grid(1040,Y-14,6,3,34,WHITE,[[1,0,MARI],[4,1,RED],[2,2,MARI],[0,1,WHITE]])
+ write('ESPAÑOL',1130,42,21,4,INK);write('ENGLISH',1130,80,21,4,WHITE)
+}
+F.a2=()=>{seed=41
+ g.fillStyle=RED;g.fillRect(0,0,1280,800);field(-20,-10,1320,820,RED,{b:70})
+ // everything else squeezed to the edge
+ field(-10,-10,96,300,MARI,{v:1,b:50});field(-10,290,96,260,TEAL,{v:1,b:50});field(-10,548,96,270,SKY,{v:1,b:50})
+ const side=(s,cy,c)=>{g.save();g.translate(28,cy);g.rotate(-Math.PI/2);const w=measure(s,30);write(s,-w/2,0,30,5,c);g.restore()}
+ side('ABOUT',146,INK);side('EXPERTISE',418,INK);side('PROJECTS',682,INK)
+ field(150,60,800,235,BONE,{b:60});write('SKILLS',190,96,160,25,INK,{tr:.25})
+ write('FRANCISCO RAMIREZ',1000,40,17,3.4,INK,{tr:.26})
+ write('THE TOOLS AND FOUNDATIONS I USE',154,330,25,4.6,WHITE,{tr:.26})
+ const W=[['PYTHON',160,404,74,1],['REACT',650,412,48],['C',910,404,58],['LINUX',1010,418,44],['DJANGO',160,540,46],['PYTORCH',444,538,48],['DOCKER',790,556,42],['CUDA',1080,556,42],['SQL',160,650,58],['ESPAÑOL',345,668,46],['ENGLISH',650,660,46],['DEUTSCH',950,664,36]]
+ for(const[s,x,y,h,on]of W)write(s,x,y,h,h*.15,on?INK:WHITE)
+ ring(132,376,470,130,8,MARI,2)
+ arrow([[596,462],[618,496],[600,526]],6,MARI,20);arrow([[300,506],[290,520],[285,534]],6,MARI,18);arrow([[606,450],[620,488],[860,498],[1106,540]],6,MARI,20)
+ strike(1010,442,measure('LINUX',44),6,INK);strike(790,579,measure('DOCKER',42),6,INK);strike(650,437,measure('REACT',48),6,INK);strike(160,682,measure('SQL',58),6,INK)
+ waves(1000,120,10,24,18,6,INK);waves(1000,156,10,24,18,6,INK);loops(1010,230,8,28,46,4,WHITE)
+}
+// ================= B. THE CRANE
+function crane(){
+ // far wing
+ const far=[[[630,366],[676,240],[690,96]],[[676,358],[745,225],[790,84]],[[720,348],[812,230],[886,110]]];far.forEach(p=>line(p,46,BLUE,{c:1}));far.forEach(p=>line(p,5,INK,{c:1}))
+ // legs trail behind
+ line([[470,470],[330,560],[120,640]],8,INK,{c:1});line([[480,486],[350,592],[150,690]],8,INK,{c:1})
+ for(const[x,y]of[[120,640],[150,690]]){line([[x,y],[x-52,y+2]],7,INK);line([[x,y],[x-42,y+28]],7,INK);line([[x,y],[x-36,y-20]],7,INK)}
+ // body and neck, one line from tail to bill
+ shape([[430,480],[520,392],[650,350],[770,330],[800,358],[740,430],[620,490],[500,512]],WHITE,{c:1})
+ line([[770,346],[860,316],[930,268],[1010,236]],44,WHITE,{c:1});line([[768,328],[856,298],[926,250],[1004,220]],7,INK,{c:1});line([[790,372],[874,338],[944,290],[1012,256]],7,INK,{c:1})
+ line([[430,480],[520,392],[650,350],[770,328]],8,INK,{c:1});line([[430,480],[500,516],[620,494],[740,432],[792,370]],8,INK,{c:1})
+ shape([[992,214],[1040,196],[1084,208],[1090,232],[1050,254],[1004,256]],WHITE,{c:1});line([[992,214],[1040,196],[1084,208],[1090,232],[1050,254],[1004,256]],7,INK,{closed:1})
+ shape([[1010,206],[1044,192],[1086,206],[1086,222],[1040,222]],RED,{c:1});line([[1086,214],[1160,196],[1222,186]],7,INK);line([[1088,234],[1160,210],[1222,188]],7,INK);ring(1044,222,13,13,4,INK,1)
+ hatch(560,392,9,20,58,4,INK,-16);loops(560,470,6,24,26,4,TEAL)
+}
+F.b1=()=>{seed=19
+ g.fillStyle=BONE;g.fillRect(0,0,1280,800)
+ field(-20,-20,1320,300,SKY,{b:60});field(-20,250,700,240,PINK,{b:56});field(660,265,640,180,MARI,{b:54});field(-20,470,330,350,KHAKI,{b:54});field(880,430,420,390,TEAL,{b:58})
+ // the river, and the two ends of the trip
+ for(let i=0;i<4;i++)waves(912,650+i*36,14,28,16,6,i%2?WHITE:INK)
+ crane();
+ // near wing: four feathers, four links
+ [[[540,452],[400,560],[250,752],MARI],[[610,456],[540,600],[455,790],RED],[[680,440],[680,600],[655,800],WHITE],[[740,408],[810,560],[850,790],SKY]].forEach(([a,b,c,k])=>{line([a,b,c],98,INK,{c:1,wob:2});line([a,b,c],84,k,{c:1,wob:2})})
+ const along=(s,p,h,col,from)=>{const q=resample(spline(p),2);let d=from,x=0;for(const ch of s){const w=G[ch][0]*h,i=Math.min(q.length-3,Math.round((d+w/2)/2)),a=q[i],b=q[i+2];g.save();g.translate(...a);g.rotate(Math.atan2(b[1]-a[1],b[0]-a[0]));write(ch,-w/2,-h/2,h,h*.16,col,{jy:.01});g.restore();d+=w+h*.24}}
+ // read outward from the body
+ g.save();const up=(s,p,h,col,from)=>along(s,p.slice().reverse(),h,col,from)
+ up('ABOUT',[[540,452],[400,560],[250,752]],44,INK,70);up('EXPERTISE',[[610,456],[540,600],[455,790]],37,WHITE,34)
+ up('SKILLS',[[680,440],[680,600],[655,800]],46,INK,60);up('PROJECTS',[[740,408],[810,560],[850,790]],40,INK,40);g.restore()
+ line([[520,440],[610,452],[700,430],[770,384]],16,INK,{c:1})
+ write('FRANCISCO',40,42,82,13,INK,{tr:.2});write('RAMIREZ',40,150,82,13,INK,{tr:.24});write('AI ENGINEER',42,276,25,4.6,INK,{tr:.3})
+ write('MÉXICO',28,750,31,5.6,INK);write('OMAHA',1034,96,42,7,INK)
+}
+F.b2=()=>{seed=63
+ g.fillStyle=RED;g.fillRect(0,0,1280,800);field(-20,-20,1320,840,TEAL,{b:70})
+ // inside the wing: the pressed feather is now the page
+ line([[1330,60],[700,330],[-60,900]],590,INK,{c:1,wob:4});line([[1330,60],[700,330],[-60,900]],562,RED,{c:1,wob:4})
+ line([[1330,-250],[640,10],[-60,420]],120,INK,{c:1});line([[1330,-250],[640,10],[-60,420]],104,WHITE,{c:1})
+ line([[1340,500],[960,680],[740,880]],120,INK,{c:1});line([[1340,500],[960,680],[740,880]],104,MARI,{c:1})
+ line([[1330,150],[720,400],[-20,900]],9,INK,{c:1})
+ g.save();g.translate(150,425);g.rotate(-.43);write('EXPERTISE',0,-10,118,18,WHITE,{tr:.2});g.restore()
+ const barb=(x,y,s)=>{line([[x,y],[x+74,y+58]],5,INK);write(s,x+88,y+46,26,4.8,WHITE)}
+ barb(900,320,'LOCAL AI');barb(733,394,'LLM EVALS');barb(577,489,'BENCHMARKS');barb(423,592,'PRIVACY-FIRST')
+ const tilt=(t,x,y,a)=>{g.save();g.translate(x,y);g.rotate(a);write(t,0,-17,34,6,INK);g.restore()}
+ tilt('SKILLS',150,300,-.5);tilt('PROJECTS',900,722,-.52)
+ write('ABOUT',40,44,34,6,WHITE);write('FRANCISCO RAMIREZ',1010,764,16,3.3,WHITE,{tr:.24})
+ hatch(58,104,9,20,60,5,INK,-18)
+}
+const f=new URLSearchParams(location.search).get('f'),dpr=Math.min(2,devicePixelRatio||1)
+if(f)document.body.className='one'
+for(const k of f?[f]:Object.keys(F)){const c=document.createElement('canvas');c.width=1280*dpr;c.height=800*dpr;document.body.append(c);g=c.getContext('2d');g.scale(dpr,dpr);F[k]()}
+</script></body></html>

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Francisco Ramirez, AI engineer</title>
+<meta name="theme-color" content="#329bc3">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<canvas id="world" aria-hidden="true"></canvas>
+<main>
+<section id="home" tabindex="-1" aria-label="Francisco Ramirez"><div class="words">
+  <h1>Francisco <br>Ramirez</h1>
+  <p class="role">AI engineer · Omaha, NE</p>
+  <p class="links"><a href="#about">About</a> <a href="#expertise">Expertise</a> <a href="#skills">Skills</a> <a href="#projects">Projects</a> <a href="#contact">Contact</a></p>
+</div></section>
+
+<section id="about" tabindex="-1" aria-labelledby="t-about"><div class="words">
+  <h2 id="t-about">About</h2>
+  <p class="lead">A bilingual computer scientist with roots in México and a home in the Midwest.</p>
+  <p>I’m Francisco, though I usually go by Frank. I was born in México and moved to Omaha, Nebraska when I was six.</p>
+  <p>I studied computer science because I like building things that are not just functional but smart. In class and in my own projects I’ve built full-stack applications, worked through machine learning workflows, and learned how to connect intelligent systems to real software. I want to keep finding ways to make work easier and help growing businesses.</p>
+  <dl>
+    <div><dt>Studied</dt><dd>B.S. in Computer Science with a concentration in Artificial Intelligence, University of Nebraska at Omaha, May 2025.</dd></div>
+    <div><dt>Before that</dt><dd>Omaha Central High School, 2021, with the International Baccalaureate diploma.</dd></div>
+    <div><dt>Scholarships</dt><dd>Susan T. Buffett Scholarship and Jepsen Scholarship.</dd></div>
+    <div><dt>Speaks</dt><dd>English and Spanish. Learning French and German.</dd></div>
+    <div><dt>Off the clock</dt><dd>Rock climbing, working out, and reading about where AI is going.</dd></div>
+  </dl>
+  <p class="next"><a href="#expertise">Expertise</a></p>
+</div></section>
+
+<section id="expertise" tabindex="-1" aria-labelledby="t-expertise"><div class="words">
+  <h2 id="t-expertise">Expertise</h2>
+  <p class="lead">The questions and technical domains I keep returning to.</p>
+  <h3>Evaluating language models</h3>
+  <p>I’ve benchmarked open models, including Meta’s LLaMA 2 and 3, DeepSeek and Mistral, and worked with OpenAI’s GPT through its API. I want to know what a model can really do before I build on it.</p>
+  <h3>Knowledge and reasoning</h3>
+  <p>I was part of the Natural Language Processing and Knowledge Representation Lab, where I learned from experts in the field. I work with Answer Set Programming, a way of stating rules so that a program can reason from them.</p>
+  <h3>Local and private AI</h3>
+  <p>Law offices and clinics could gain a lot from AI but can’t hand over sensitive information. I build systems that run on your own machine and keep your data there.</p>
+  <p class="next"><a href="#skills">Skills</a></p>
+</div></section>
+
+<section id="skills" tabindex="-1" aria-labelledby="t-skills"><div class="words">
+  <h2 id="t-skills">Skills</h2>
+  <p class="lead">The tools and foundations I use to turn ideas into working systems.</p>
+  <dl>
+    <div><dt>Languages</dt><dd>Python, C, Java, JavaScript, TypeScript. Python is where I’m most at home, for web applications and AI work alike.</dd></div>
+    <div><dt>Front end</dt><dd>React, Tailwind CSS, jQuery, HTML and CSS.</dd></div>
+    <div><dt>Back end</dt><dd>Django with SQLite, and Java on Apache Tomcat with MySQL.</dd></div>
+    <div><dt>AI</dt><dd>PyTorch, TensorFlow, CUDA, Jupyter, Answer Set Programming.</dd></div>
+    <div><dt>Systems</dt><dd>Linux, Docker, AWS, Firebase, Git and GitHub.</dd></div>
+  </dl>
+  <p class="next"><a href="#projects">Projects</a></p>
+</div></section>
+
+<section id="projects" tabindex="-1" aria-labelledby="t-projects"><div class="words">
+  <h2 id="t-projects">Projects</h2>
+  <p class="lead">Each project starts with a question and becomes something you can use.</p>
+  <article>
+    <h3>Eidolon, web app</h3>
+    <p class="ask">What if an assistant planned around your goals?</p>
+    <p>An AI assistant that makes daily plans and meals from your goals, interests and hobbies, and helps you track sleep and mood. There’s no email or phone number attached to an account: you sign in with a private key that only you hold. A personal library lets you upload what you’re reading and open it anywhere. Note-taking is in development.</p>
+    <p class="made">Built with React, Vite, Firebase, Google Gemini, NOSTR and Figma. Still being worked on.</p>
+    <div class="shots">
+      <a href="../shared/img/eidolon-4.webp" target="_blank" rel="noopener"><img src="../shared/img/eidolon-4.webp" alt="Meal ideas from the assistant: a Greek salad and a lentil soup, each with its ingredients." style="--y:0%"></a>
+      <a href="../shared/img/eidolon-3.webp" target="_blank" rel="noopener"><img src="../shared/img/eidolon-3.webp" alt="The library: a place to upload a PDF, and one book already there." style="--z:2.1;--y:18%"></a>
+      <a href="../shared/img/eidolon-1.webp" target="_blank" rel="noopener"><img src="../shared/img/eidolon-1.webp" alt="The sign-in page: one field for a username or secret key, and buttons to create an account or sign in with a key." style="--z:2.9;--y:16%"></a>
+    </div>
+  </article>
+  <article>
+    <h3>Eidolon Desktop</h3>
+    <p class="ask">What if none of it left your computer?</p>
+    <p>The web app’s companion: a Windows app that runs a language model on your own machine, so your conversations aren’t tracked by anyone. A chat window has a thinking mode that shows its reasoning steps. A server mode, which will let the web app use your local model, is planned.</p>
+    <p class="made">Built with Ollama and Qt6.</p>
+    <div class="shots two">
+      <a href="../shared/img/desktop-1.webp" target="_blank" rel="noopener"><img src="../shared/img/desktop-1.webp" alt="The chat window. The model writes out its reasoning before it answers a hello." style="--y:78%"></a>
+      <a href="../shared/img/desktop-2.webp" target="_blank" rel="noopener"><img src="../shared/img/desktop-2.webp" alt="A test page for the server, with a health check and the model’s answer to a prompt." style="--y:0%"></a>
+    </div>
+  </article>
+  <article>
+    <h3>HalGPT</h3>
+    <p class="ask">What if you could talk with HAL’s voice?</p>
+    <p>One of my first projects, made after watching <em>2001: A Space Odyssey</em>. I gathered HAL’s lines from the film, cleaned and transcribed the audio, and trained a speech model on them. A desktop app turns any text into that voice.</p>
+    <p class="made">Built with Piper TTS, CUDA and PyQt.</p>
+    <div class="shots one"><a href="../shared/img/halgpt-1.webp" target="_blank" rel="noopener"><img src="../shared/img/halgpt-1.webp" alt="The HalGPT app: HAL’s red eye, a line of text for it to say, and a message box." style="--y:50%"></a></div>
+  </article>
+  <p class="next"><a href="#contact">Contact</a></p>
+</div></section>
+
+<section id="contact" tabindex="-1" aria-labelledby="t-contact"><div class="words">
+  <h2 id="t-contact">Contact</h2>
+  <p class="lead">Get in touch, or see more of my work.</p>
+  <p class="mail"><a href="mailto:franciscojramirezreyna@gmail.com">franciscojramirezreyna@gmail.com</a></p>
+  <p class="reach"><a href="../shared/resume.pdf" target="_blank" rel="noopener">Résumé (PDF)</a> <a href="https://github.com/framirez64" target="_blank" rel="noopener">GitHub</a> <a href="https://www.linkedin.com/in/francisco-ram%C3%ADrez-7482082bb/" target="_blank" rel="noopener">LinkedIn</a> <a href="https://huggingface.co/frank277" target="_blank" rel="noopener">Hugging Face</a></p>
+  <p class="next"><a href="#home">Back to the top</a></p>
+</div></section>
+</main>
+<nav aria-label="Main"><a class="name" href="#home"><span>Francisco Ramirez</span><b>Home</b></a><a href="#about">About</a><a href="#expertise">Expertise</a><a href="#skills">Skills</a><a href="#projects">Projects</a><a href="#contact">Contact</a></nav>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

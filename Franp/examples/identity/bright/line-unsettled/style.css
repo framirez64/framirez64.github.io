@@ -1,0 +1,297 @@
+/* Line, unsettled, the page: words, menu and pictures. The painting is on #world, behind all of it.
+   Every word is oilstick black, because every ground the world puts behind words is light enough for it.
+   Sizes are in rem and the breakpoint in em, so a visitor's own text size carries through. */
+
+:root {
+  --sky: #329bc3;
+  --marigold: #f8b51e;
+  --teal: #13949e;
+  --ink: #101415;
+  --white: #e4e6de;
+
+  --band: 50px;                       /* the menu on narrow screens */
+  --side: clamp(16px, 6.15vw, 40px);  /* left and right margin on narrow screens */
+  --draw: linear;                     /* iron moves at one speed, and stops */
+}
+
+* { box-sizing: border-box; }
+
+/* The ground each section stands on, for the moments before and without the painting. */
+html {
+  overflow-x: clip;
+  background: var(--sky);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+html[data-now="about"], html[data-now="skills"] { background: var(--teal); }
+html[data-now="contact"] { background: var(--white); }
+html:not([data-now]) :is(#about, #skills) { background: var(--teal); }
+html:not([data-now]) #contact { background: var(--white); }
+
+body {
+  margin: 0;
+  overflow-x: clip;
+  font: 400 1rem/1.62 Inter, Arial, sans-serif;
+  color: var(--ink);
+  -webkit-tap-highlight-color: transparent;
+}
+
+#world { position: fixed; inset: 0; z-index: -1; display: block; width: 100%; height: 100%; }
+
+h1, h2, h3, p, ul, dl, dd { margin: 0; padding: 0; }
+ul { list-style: none; }
+cite { font-style: normal; }
+a { color: inherit; }
+img { display: block; width: 100%; height: auto; }
+::selection { background: var(--ink); color: var(--white); }
+
+/* The world hugs these boxes, so they are only as wide as their words. On wide screens they also touch each other
+   (the space between them is padding), so the line can't slip in between a heading and what follows it. */
+main [data-solid] { width: fit-content; }
+
+/* A drag that starts on open paint pulls the line; it doesn't select words. */
+main { -webkit-user-select: none; user-select: none; }
+main [data-solid] { -webkit-user-select: text; user-select: text; }
+
+section { position: relative; min-height: 100vh; min-height: 100svh; }
+section:focus { outline: none; }
+main a { scroll-margin: 100px 0 60px; }
+
+/* ---- type -------------------------------------------------------------------- */
+
+h1 { font-weight: 500; letter-spacing: -.05em; line-height: .98; }
+h2 { font-weight: 400; letter-spacing: -.045em; line-height: 1; }
+h3 { font-size: 1.25rem; font-weight: 500; letter-spacing: -.02em; line-height: 1.3; }
+article h3 { font-weight: 400; letter-spacing: -.04em; line-height: 1.08; }
+p { text-wrap: pretty; }
+.lead { line-height: 1.32; letter-spacing: -.022em; }
+.ask { font-size: 1.25rem; line-height: 1.35; letter-spacing: -.018em; }
+.lead, .ask { text-wrap: balance; }
+b, dt { font-weight: 500; letter-spacing: -.01em; }
+.role { font-size: 1.0625rem; letter-spacing: -.01em; }
+
+/* ---- links ------------------------------------------------------------------- */
+
+/* The site's own: plain words, and a line that draws in from the left. */
+.links a, nav a {
+  display: inline-block;
+  font-weight: 500;
+  letter-spacing: -.012em;
+  text-decoration: none;
+  background: linear-gradient(currentColor, currentColor) 0 calc(100% - var(--under, 0px)) / 0 2px no-repeat;
+  transition: background-size .12s var(--draw);
+}
+.links a:focus-visible, nav a:focus-visible, nav a[aria-current] { background-size: 100% 2px; }
+@media (hover: hover) and (pointer: fine) { .links a:hover, nav a:hover { background-size: 100% 2px; } }
+
+.mail a, .places a { font-weight: 500; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .22em; }
+.mail { letter-spacing: -.035em; line-height: 1.25; }
+@media (hover: hover) and (pointer: fine) { :is(.mail, .places) a:hover { text-decoration-thickness: 4px; } }
+
+a:focus-visible { outline: 3px solid var(--ink); outline-offset: 5px; }
+
+nav { position: fixed; z-index: 2; }
+html[data-now="home"] nav { visibility: hidden; }
+
+/* ---- first screen ------------------------------------------------------------ */
+
+#home > div { display: flex; flex-direction: column; align-items: center; margin: 0 auto; text-align: center; }
+.links { display: flex; flex-wrap: wrap; justify-content: center; }
+.links a { font-size: 1.0625rem; }
+
+/* ---- pictures ---------------------------------------------------------------- */
+
+/* Framed in the line's own black, by hand: no side is quite straight. Each one opens the whole picture. */
+.pictures { display: grid; gap: 14px; }
+.pictures a { display: block; }
+.pictures span {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: #fff;                   /* the screenshots' own page */
+  clip-path: polygon(.5% 1%, 31% .1%, 68% .9%, 99.7% .2%, 99.1% 38%, 100% 99%, 62% 99.3%, 29% 100%, .1% 99.2%, .8% 57%);
+}
+.pictures a:nth-child(even) span { clip-path: polygon(.1% .3%, 44% 1.1%, 99.2% .1%, 100% 46%, 99.3% 100%, 71% 99%, 27% 99.8%, .6% 99.1%, 0 33%); }
+.pictures span::after { content: ""; position: absolute; inset: 0; border: 5px solid var(--ink); transition: border-width .1s var(--draw); }
+.pictures a:focus-visible span::after { border-width: 9px; }
+@media (hover: hover) and (pointer: fine) { .pictures a:hover span::after { border-width: 9px; } }
+
+.pictures.two { grid-template-columns: 1.42fr 1fr; }
+/* The tall one stands beside the other three, which are mostly empty page: shown is the part with something in it. */
+.pictures.four { grid-template-columns: 1.09fr 1fr; }
+.pictures.four a:first-child { grid-row: 1 / span 3; }
+.pictures .tall { height: 100%; }
+.pictures .tall img { position: absolute; left: 0; top: 9px; height: 100%; object-fit: cover; object-position: 0 0; }
+.signin, .menu, .library { aspect-ratio: 1.8; }
+.signin img, .menu img, .library img { position: absolute; width: 272.7%; left: -86.4%; top: -16.4%; }
+/* The rest of this one is dimmed, so it comes last and shows only the menu that dims it. */
+.menu img { width: 363%; left: 5px; top: 5px; }
+.library img { left: -85.7%; top: -21%; }
+
+/* The whole picture, on a field of the same black. */
+dialog {
+  width: 100%; height: 100%; max-width: none; max-height: none;
+  margin: 0; border: 0; padding: 22px max(22px, env(safe-area-inset-right)) max(22px, env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left));
+  background: var(--ink);
+  color: var(--white);
+  overflow: hidden;
+  touch-action: pinch-zoom;
+}
+dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 18px; }
+dialog::backdrop { background: none; }
+dialog button {
+  grid-row: 1; justify-self: end;
+  border: 0; padding: 10px 0; background: none;
+  font: inherit; font-weight: 500; color: inherit;
+  text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .3em; cursor: pointer;
+}
+dialog button:focus-visible { outline: 3px solid var(--marigold); outline-offset: 5px; }
+figure { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; min-width: 0; min-height: 0; margin: 0; }
+figure div { display: flex; min-height: 0; max-width: 100%; outline: none; }
+figure img { width: auto; max-width: 100%; max-height: 100%; object-fit: contain; }
+figcaption { flex: none; max-width: 38rem; text-align: center; text-wrap: balance; }
+@media (max-width: 62.49em) and (orientation: portrait) {
+  figure div { overflow-x: auto; touch-action: pan-x pinch-zoom; }
+  figure .wide { height: min(52svh, 125vw); max-width: none; }
+}
+
+/* ---- wide: the words on one side, the figure on the other --------------------- */
+
+@media (min-width: 62.5em) {
+  :root { --menu: clamp(34px, 3vw, 60px); --left: clamp(196px, 16.5vw, 340px); --right: 53vw; }
+
+  nav { left: var(--menu); top: var(--menu); }
+  nav a { font-size: .9375rem; line-height: 1.6; padding: 2px 0; }
+  nav li:first-child { margin-bottom: 10px; }
+  .short { display: none; }
+
+  #home { padding-top: max(96px, 23svh); }
+  h1 { font-size: 7vw; white-space: nowrap; }
+  .role { margin-top: 20px; }
+  .links { margin-top: 34px; gap: 8px 40px; }
+  .links a { padding: 6px 0; }
+
+  h2 { font-size: clamp(3.75rem, 6vw, 6.75rem); }
+  .lead { font-size: clamp(1.375rem, 1.85vw, 2rem); }
+
+  .left, .right { padding: max(104px, 15svh) 0 250px; }
+  /* below the last words of a section there is room for the iron that parts it from the next */
+  section { min-height: calc(100svh + 232px); }
+  #contact { min-height: 100svh; }
+  .left > * { max-width: min(35.5vw, 600px); margin-left: var(--left); }
+  .right > * { max-width: min(40vw, 620px); margin-left: var(--right); }
+
+  header { padding-bottom: 34px; }
+  p + p { margin-top: 20px; }
+  h2 + .lead { margin-top: 22px; }
+  p + h3 { margin-top: 34px; }
+  h3 + p { margin-top: 8px; }
+
+  .facts { display: grid; gap: 14px; }
+  .facts > div { display: grid; grid-template-columns: 8.2em 1fr; }
+  p + .facts { margin-top: 40px; }
+
+  article { padding-top: 76px; }
+  article + article { padding-top: 110px; }
+  article h3 { font-size: clamp(2.125rem, 3vw, 3.25rem); }
+  article .ask { margin-top: 10px; }
+  .pictures { margin: 28px 0 24px; }
+  article .made { margin-top: 16px; }
+
+  #contact { padding-bottom: 0; }
+  .lead + .mail { font-size: clamp(1.375rem, 2.02vw, 2.125rem); margin-top: 44px; }
+  .places { display: flex; flex-wrap: wrap; gap: 12px 30px; margin-top: 26px; font-size: 1.125rem; }
+}
+@media (min-width: 100em) {
+  body, nav a { font-size: 1.125rem; }
+  h3, .ask, .role, .links a, .places { font-size: 1.4375rem; }
+  :root { --left: clamp(230px, 16.5vw, 340px); }
+}
+
+/* ---- narrow: the heading, then an open space for the figure, then the words ---- */
+
+@media (max-width: 62.49em) {
+  /* A band of the line's black. Its lower edge is drawn, not ruled, and the words slide away under it. */
+  nav {
+    left: 0; right: 0; top: 0;
+    min-height: var(--band);
+    padding: env(safe-area-inset-top) max(var(--side), env(safe-area-inset-right)) 0 max(var(--side), env(safe-area-inset-left));
+    background: var(--ink);
+    color: var(--white);
+  }
+  nav::after {
+    content: "";
+    position: absolute; left: 0; right: 0; top: calc(100% - 1px); height: 9px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 9' preserveAspectRatio='none'%3E%3Cpath d='M0 0H400V4C386 7 371 7.6 352 6 331 4.2 312 2.6 288 3.4 262 4.3 247 7.8 221 8 196 8.2 178 4.6 151 4.2 127 3.8 109 6.4 84 6.2 58 6 47 2.8 26 3 14 3.2 8 4.6 0 5.6Z' fill='%23101415'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+  }
+  nav ul { display: flex; flex-wrap: wrap; justify-content: space-between; }
+  nav a { font-size: clamp(.75rem, 3.6vw, .9375rem); line-height: 24px; margin: 0 -5px; padding: 13px 5px; background-origin: content-box; --under: -2px; }
+  nav a:focus-visible { outline-color: var(--marigold); outline-offset: -4px; }
+  .full { display: none; }
+
+  section { padding: calc(var(--band) + 44px) max(var(--side), env(safe-area-inset-right)) 190px max(var(--side), env(safe-area-inset-left)); }
+  header, section > div, article > * { max-width: 36rem; }
+
+  #home { padding-top: 17svh; padding-bottom: calc(46svh + 150px); }
+  h1 { font-size: 16.6vw; max-width: 5em; }
+  .role { margin-top: 18px; }
+  .links { margin-top: 18px; gap: 0 32px; max-width: 17.5em; }
+  .links a { padding: 11px 0; --under: 9px; }
+
+  /* the figure's place */
+  header { margin-bottom: 44svh; }
+  article + article { margin-top: 44svh; }
+  #contact { padding-bottom: 44svh; }
+
+  h2 { font-size: clamp(3rem, 14vw, 5.25rem); }
+  .lead { font-size: 1.3125rem; }
+  h2 + .lead { margin-top: 14px; }
+  p + p { margin-top: 16px; }
+  p + h3 { margin-top: 32px; }
+  h3 + p { margin-top: 6px; }
+
+  .facts { display: grid; gap: 18px; }
+  p + .facts { margin-top: 32px; }
+
+  article h3 { font-size: 2.25rem; }
+  article .ask { margin-top: 8px; }
+  article .made { margin-top: 14px; }
+
+  /* Side by side, to be pulled along with a finger. The next one shows at the edge. */
+  article .pictures {
+    display: flex; gap: 12px; margin: 16px calc(var(--side) * -1) 12px; padding: 8px var(--side);
+    max-width: none; overflow-x: auto; overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory; scroll-padding: 0 var(--side); scrollbar-width: none;
+  }
+  .pictures::-webkit-scrollbar { display: none; }
+  .pictures a { flex: 0 0 min(82%, 25rem); scroll-snap-align: start; }
+  .pictures.one a { flex: 0 1 36rem; }
+  .pictures.two span { aspect-ratio: 1.26; }
+  .pictures .tall { height: auto; aspect-ratio: 1.8; }
+  .pictures .tall img { height: auto; }
+
+  .lead + .mail { font-size: clamp(1rem, 5.15vw, 1.875rem); margin-top: 30px; }
+  .places { margin-top: 14px; font-size: 1.125rem; }
+  .places a { display: inline-block; padding: 9px 0; }
+}
+
+/* Lying phones and tablets: room for the name on one line. */
+@media (min-width: 37.5em) and (max-width: 62.49em) {
+  #home { padding-top: 13svh; }
+  h1 { font-size: 8.4vw; max-width: none; white-space: nowrap; }
+  .links { max-width: none; }
+  .places { display: flex; flex-wrap: wrap; gap: 0 32px; }
+}
+/* A phone on its side: smaller headings, so that the figure still gets more than half of the screen. */
+@media (max-width: 62.49em) and (max-height: 31em) {
+  section { padding-top: calc(var(--band) + 24px); }
+  h2 { font-size: 3rem; }
+  h2 + .lead { margin-top: 6px; }
+  header { margin-bottom: 57svh; }
+  .lead + .mail { margin-top: 18px; }
+  .places { margin-top: 6px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .links a, nav a, .pictures span::after { transition: none; }
+}

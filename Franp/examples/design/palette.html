@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Palette card</title>
+<!-- Sampled from the New Abnormal cover. "share" is how much of the cover each colour family covers, roughly. -->
+<style>*{box-sizing:border-box;margin:0}body{width:1080px;background:#e9ebe4;color:#101415;font:26px/1.3 Inter,Arial,sans-serif;padding:56px}
+h1{font-size:62px;font-weight:500;letter-spacing:-.045em;line-height:1}p.s{margin:14px 0 34px;color:#3c4143}h2{font-size:30px;font-weight:500;letter-spacing:-.02em;margin:40px 0 16px}
+.g{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}.c{padding:20px 22px;display:flex;flex-direction:column;justify-content:space-between;grid-column:span 3;height:236px}.c.t{grid-column:span 2;height:196px}.c.x{height:150px;grid-column:span 2}
+.c b{font-weight:500;font-size:36px;letter-spacing:-.03em;display:block;line-height:1.1}.c.t b{font-size:32px}.c.x b{font-size:28px}.c i{font-style:normal;font-size:24px}.r{display:flex;justify-content:space-between}.w{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}svg{display:block;width:100%}.w div{font-size:24px;padding-top:10px}</style>
+<h1>Palette</h1><p class="s">Every colour sampled from the New Abnormal cover. % is how much of the cover it takes up.</p>
+<h2 style="margin-top:0">Main: the big fields</h2><div class="g" id="m"></div>
+<h2>Paint: the line, the words and their space</h2><div class="g" id="p"></div>
+<h2>Accents: small amounts only</h2><div class="g" id="a"></div>
+<h2>Also on the cover, left out for now</h2><div class="g" id="x"></div>
+<h2>Three ways to mix them</h2><div class="w" id="w"></div>
+<script>
+const C={sky:['Sky','#329bc3','11%'],teal:['Teal','#13949e','11%'],mari:['Marigold','#f8b51e','9%'],khaki:['Khaki','#c7c29a','13%'],black:['Oilstick black','#101415','14%'],white:['Paint white','#e4e6de','8%'],rust:['Rust red','#bc411f','2%'],navy:['Navy','#263c7b','under 1%'],ochre:['Ochre','#be9846','3%'],pink:['Pink','#ca8e84','1%'],green:['Green','#05934d','1%'],steel:['Dark steel','#153643','6%']}
+const lum=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0),K='#101415',Wt='#ffffff',con=(a,b)=>{const[x,y]=[lum(a),lum(b)].sort((p,q)=>q-p);return(x+.05)/(y+.05)}
+let n=0;const put=(id,cls,ks,roles)=>document.getElementById(id).innerHTML=ks.map((k,i)=>{const[a,h,s]=C[k],t=con(h,K)>=con(h,Wt)?K:Wt;n++;return`<div class="c ${cls}" style="background:${h};color:${t}${k==='white'?';outline:2px solid #b9bcb0;outline-offset:-2px':''}"><div class="r"><b>${n}. ${a}</b>${cls==='x'?'':`<i>${s}</i>`}</div><div><i>${roles?roles[i]+'<br>':''}${h.toUpperCase()}</i></div></div>`}).join('')
+put('m','',['sky','teal','mari','khaki']);put('p','',['black','white'],['The line and all text','Behind the words']);put('a','',['rust','navy'],['One block per section at most','Rarest: one spot on the whole page']);put('x','x',['ochre','pink','green'])
+const v=(...k)=>k.map(k=>C[k][1]),mix=(a,b,c,d)=>`<svg viewBox="0 0 316 230"><path fill="${a}" d="M0 0H316V230H0z"/><path fill="${b}" d="M0 148q60-9 130 0t186-4V230H0z"/><path fill="${c}" d="M0 186q50-8 108-1l5 45H0z"/><path fill="${C.white[1]}" d="M0 62q70-9 128-2t92-4q9 40 1 90-60 7-110 0T0 149z"/><path fill="none" stroke="${K}" stroke-width="7" d="M208-5c-14 40 34 70 30 118s-58 66-110 64S40 172-5 186"/><path fill="${K}" d="M92 92h96v9H92zM112 112h56v5h-56z"/></svg><div>${d}</div>`
+document.getElementById('w').innerHTML=[mix(...v('sky','mari','rust'),'Bright: 1, 3, 7'),mix(...v('khaki','teal','mari'),'Calm: 4, 2, 3'),mix(...v('teal','khaki','navy'),'Cool: 2, 4, 8')].map(s=>`<section>${s}</section>`).join('')
+</script></html>

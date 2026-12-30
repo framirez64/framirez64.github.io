@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Francisco Ramirez, AI engineer</title>
+<meta name="description" content="Francisco Ramirez, AI engineer in Omaha, Nebraska. A bilingual computer scientist with roots in México and a home in the Midwest.">
+<meta name="theme-color" content="#329bc3">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&display=swap">
+<link rel="stylesheet" href="./style.css">
+<!-- The place is known before anything is drawn, so the menu and the ground never flash. Motion keeps data-now right from here on. -->
+<script>
+  (function (h) {
+    var ids = ['home', 'about', 'expertise', 'skills', 'projects', 'contact'], id = location.hash.slice(1)
+    h.dataset.now = ids.indexOf(id) < 0 ? 'home' : id
+  })(document.documentElement)
+</script>
+<script type="module" src="./main.js"></script>
+</head>
+<body>
+
+<canvas id="world" aria-hidden="true"></canvas>
+
+<nav aria-label="Sections">
+  <ul data-solid>
+    <li><a href="#home"><span class="full">Francisco Ramirez</span><span class="short">Home</span></a></li>
+    <li><a href="#about">About</a></li>
+    <li><a href="#expertise">Expertise</a></li>
+    <li><a href="#skills">Skills</a></li>
+    <li><a href="#projects">Projects</a></li>
+    <li><a href="#contact">Contact</a></li>
+  </ul>
+</nav>
+
+<main>
+
+  <section id="home" tabindex="-1" aria-labelledby="home-title">
+    <div data-solid>
+      <h1 id="home-title">Francisco Ramirez</h1>
+      <p class="role">AI engineer · Omaha, NE</p>
+      <ul class="links" aria-label="Sections">
+        <li><a href="#about">About</a></li>
+        <li><a href="#expertise">Expertise</a></li>
+        <li><a href="#skills">Skills</a></li>
+        <li><a href="#projects">Projects</a></li>
+        <li><a href="#contact">Contact</a></li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="about" class="right" tabindex="-1" aria-labelledby="about-title">
+    <header data-solid>
+      <h2 id="about-title">About</h2>
+      <p class="lead">A bilingual computer scientist with roots in México and a home in the Midwest.</p>
+    </header>
+    <div data-solid>
+      <p>I'm Francisco, though I usually go by Frank. I was born in México and moved to Omaha, Nebraska when I was six.</p>
+      <p>I studied computer science because I like building things that are not just functional but smart. In class and in my own projects I've built full-stack applications, worked through machine learning workflows, and learned how to connect intelligent systems to real software. I want to keep finding ways to make work easier and help growing businesses.</p>
+      <dl class="facts">
+        <div><dt>Studied</dt><dd>B.S. in Computer Science with a concentration in Artificial Intelligence, University of Nebraska at Omaha, May 2025.</dd></div>
+        <div><dt>Before that</dt><dd>Omaha Central High School, 2021, with the International Baccalaureate diploma.</dd></div>
+        <div><dt>Scholarships</dt><dd>Susan T. Buffett Scholarship and Jepsen Scholarship.</dd></div>
+        <div><dt>Speaks</dt><dd>English and Spanish. Learning French and German.</dd></div>
+        <div><dt>Off the clock</dt><dd>Rock climbing, working out, and reading about where AI is going.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section id="expertise" class="left" tabindex="-1" aria-labelledby="expertise-title">
+    <header data-solid>
+      <h2 id="expertise-title">Expertise</h2>
+      <p class="lead">The questions and technical domains I keep returning to.</p>
+    </header>
+    <div data-solid>
+      <h3>Evaluating language models</h3>
+      <p>I've benchmarked open models, including Meta's LLaMA 2 and 3, DeepSeek and Mistral, and worked with OpenAI's GPT through its API. I want to know what a model can really do before I build on it.</p>
+      <h3>Knowledge and reasoning</h3>
+      <p>I was part of the Natural Language Processing and Knowledge Representation Lab, where I learned from experts in the field. I work with Answer Set Programming, a way of stating rules so that a program can reason from them.</p>
+      <h3>Local and private AI</h3>
+      <p>Law offices and clinics could gain a lot from AI but can't hand over sensitive information. I build systems that run on your own machine and keep your data there.</p>
+    </div>
+  </section>
+
+  <section id="skills" class="right" tabindex="-1" aria-labelledby="skills-title">
+    <header data-solid>
+      <h2 id="skills-title">Skills</h2>
+      <p class="lead">The tools and foundations I use to turn ideas into working systems.</p>
+    </header>
+    <div data-solid>
+      <dl class="facts">
+        <div><dt>Languages</dt><dd>Python, C, Java, JavaScript, TypeScript. Python is where I'm most at home, for web applications and AI work alike.</dd></div>
+        <div><dt>Front end</dt><dd>React, Tailwind CSS, jQuery, HTML and CSS.</dd></div>
+        <div><dt>Back end</dt><dd>Django with SQLite, and Java on Apache Tomcat with MySQL.</dd></div>
+        <div><dt>AI</dt><dd>PyTorch, TensorFlow, CUDA, Jupyter, Answer Set Programming.</dd></div>
+        <div><dt>Systems</dt><dd>Linux, Docker, AWS, Firebase, Git and GitHub.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section id="projects" class="left" tabindex="-1" aria-labelledby="projects-title">
+    <header data-solid>
+      <h2 id="projects-title">Projects</h2>
+      <p class="lead">Each project starts with a question and becomes something you can use.</p>
+    </header>
+
+    <article data-solid aria-labelledby="eidolon-title">
+      <h3 id="eidolon-title">Eidolon, web app</h3>
+      <p class="ask">What if an assistant planned around your goals?</p>
+      <div class="pictures four">
+        <a href="../shared/img/eidolon-4.webp"><span class="tall"><img src="../shared/img/eidolon-4.webp" width="624" height="1018" alt="Meal ideas the assistant made: Greek salad and lentil soup, each with its ingredients and what it is good for."></span></a>
+        <a href="../shared/img/eidolon-3.webp"><span class="library"><img src="../shared/img/eidolon-3.webp" width="1200" height="564" alt="My Library: a place to upload a PDF, with one programming book already in it."></span></a>
+        <a href="../shared/img/eidolon-1.webp"><span class="signin"><img src="../shared/img/eidolon-1.webp" width="1200" height="635" alt="The sign-in page: one field for a username or secret key, and no email or password."></span></a>
+        <a href="../shared/img/eidolon-2.webp"><span class="menu"><img src="../shared/img/eidolon-2.webp" width="1200" height="604" alt="The side menu, open over the first page, with Edit Profile and Sign Out."></span></a>
+      </div>
+      <p>An AI assistant that makes daily plans and meals from your goals, interests and hobbies, and helps you track sleep and mood. There's no email or phone number attached to an account: you sign in with a private key that only you hold. A personal library lets you upload what you're reading and open it anywhere. Note-taking is in development.</p>
+      <p class="made"><b>Built with</b> React, Vite, Firebase, Google Gemini, NOSTR and Figma. Still being worked on.</p>
+    </article>
+
+    <article data-solid aria-labelledby="desktop-title">
+      <h3 id="desktop-title">Eidolon Desktop</h3>
+      <p class="ask">What if none of it left your computer?</p>
+      <div class="pictures two">
+        <a href="../shared/img/desktop-1.webp"><span><img src="../shared/img/desktop-1.webp" width="792" height="629" alt="The Eidolon Chat window: a first hello, the model's reasoning, and then its answer."></span></a>
+        <a href="../shared/img/desktop-2.webp"><span><img src="../shared/img/desktop-2.webp" width="875" height="986" alt="A test page for the server mode, with a health check, an HTTP request and its reply, and a WebSocket test."></span></a>
+      </div>
+      <p>The web app's companion: a Windows app that runs a language model on your own machine, so your conversations aren't tracked by anyone. A chat window has a thinking mode that shows its reasoning steps. A server mode, which will let the web app use your local model, is planned.</p>
+      <p class="made"><b>Built with</b> Ollama and Qt6.</p>
+    </article>
+
+    <article data-solid aria-labelledby="halgpt-title">
+      <h3 id="halgpt-title">HalGPT</h3>
+      <p class="ask">What if you could talk with HAL's voice?</p>
+      <div class="pictures one">
+        <a href="../shared/img/halgpt-1.webp"><span><img src="../shared/img/halgpt-1.webp" width="1200" height="668" alt="HalGPT's window: HAL's red eye over the words Good afternoon, I am a HAL 9000 computer, and a field to type a message."></span></a>
+      </div>
+      <p>One of my first projects, made after watching <cite>2001: A Space Odyssey</cite>. I gathered HAL's lines from the film, cleaned and transcribed the audio, and trained a speech model on them. A desktop app turns any text into that voice.</p>
+      <p class="made"><b>Built with</b> Piper TTS, CUDA and PyQt.</p>
+    </article>
+  </section>
+
+  <section id="contact" class="left" tabindex="-1" aria-labelledby="contact-title">
+    <div data-solid>
+      <h2 id="contact-title">Contact</h2>
+      <p class="lead">Get in touch, or see more of my work.</p>
+      <p class="mail"><a href="mailto:franciscojramirezreyna@gmail.com">franciscojramirezreyna<wbr>@gmail.com</a></p>
+      <ul class="places">
+        <li><a href="../shared/resume.pdf" type="application/pdf" aria-label="Résumé, PDF">Résumé</a></li>
+        <li><a href="https://github.com/framirez64">GitHub</a></li>
+        <li><a href="https://www.linkedin.com/in/francisco-ram%C3%ADrez-7482082bb/">LinkedIn</a></li>
+        <li><a href="https://huggingface.co/frank277">Hugging Face</a></li>
+      </ul>
+    </div>
+  </section>
+
+</main>
+
+<!-- The whole picture. Without the script the links open the file instead. -->
+<dialog data-solid aria-labelledby="whole-text">
+  <figure><div><img src="data:," alt=""></div><figcaption id="whole-text"></figcaption></figure>
+  <button type="button" autofocus>Close</button>
+</dialog>
+
+<script>
+  // Follows data-now, whoever sets it: marks the current section in the menu, takes the first screen's links out of the
+  // tab order once they are off the screen (the menu has the same ones), and gives a phone's own bar the colour under it.
+  (function (h) {
+    var links = document.querySelectorAll('nav a'), first = document.querySelector('#home .links'), bar = document.querySelector('meta[name="theme-color"]')
+    function follow() {
+      links.forEach(function (a) { if (a.hash === '#' + h.dataset.now) a.setAttribute('aria-current', 'location'); else a.removeAttribute('aria-current') })
+      first.inert = !!h.dataset.now && h.dataset.now !== 'home'
+      bar.content = h.dataset.now === 'home' ? '#329bc3' : '#101415'
+    }
+    new MutationObserver(follow).observe(h, { attributes: true, attributeFilter: ['data-now'] }); follow()
+    // If the painting never starts, the page stands on its own: flat grounds, and the menu always there.
+    addEventListener('load', function () { setTimeout(function () { if (!window.study) h.removeAttribute('data-now') }, 1500) })
+  })(document.documentElement)
+
+  // A picture's frame is the line's black. Pressed, the black runs out over the whole screen with the picture in it; closed, it runs back.
+  ;(function () {
+    var box = document.querySelector('dialog'), img = box.querySelector('img'), text = box.querySelector('figcaption')
+    var calm = matchMedia('(prefers-reduced-motion: reduce)'), from = null, run = null
+    if (!box.showModal) return
+    function pour(back) {
+      var r = from.getBoundingClientRect(), hole = 'inset(' + [r.top, innerWidth - r.right, innerHeight - r.bottom, r.left].map(function (v) { return Math.max(0, v) + 'px' }).join(' ') + ')'
+      var steps = [{ clipPath: hole }, { clipPath: 'inset(0px 0px 0px 0px)' }]
+      run = box.animate(back ? steps.reverse() : steps, { duration: calm.matches ? 0 : back ? 220 : 340, easing: 'cubic-bezier(.3, .9, .3, 1)', fill: 'both' })
+      return run.finished
+    }
+    function close() {
+      if (!box.open || run && run.id === 'back') return
+      pour(true).then(function () { box.close(); run.cancel(); run = null }, function () {})
+      run.id = 'back'
+    }
+    document.addEventListener('click', function (e) {
+      var a = e.target.closest && e.target.closest('.pictures a')
+      if (!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+      e.preventDefault()
+      from = a
+      var small = a.querySelector('img')
+      img.width = small.getAttribute('width')
+      img.height = small.getAttribute('height')
+      img.src = a.href
+      img.className = img.width > img.height * 1.5 ? 'wide' : ''
+      text.textContent = small.alt
+      a.focus({ preventScroll: true })
+      box.showModal()
+      // on a phone the wide ones stand taller than the screen is wide, and start in the middle
+      var pane = img.parentNode
+      pane.scrollLeft = (pane.scrollWidth - pane.clientWidth) / 2
+      pour(false)
+    })
+    box.addEventListener('click', close)
+    box.addEventListener('cancel', function (e) { e.preventDefault(); close() })
+    addEventListener('popstate', function () { if (box.open) box.close() })
+    box.addEventListener('wheel', function (e) { e.preventDefault() }, { passive: false })
+  })()
+</script>
+</body>
+</html>

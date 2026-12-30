@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>The black is a hole: sketches</title>
+<!-- Rough still drawings, not a build. ?f=1 the landing page, 2 the ground goes, 3 looking back up from the bottom. Needs a server (it borrows Strata's hand-cut edges). -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&display=swap">
+<style>body{margin:0;background:#444}canvas{display:block;width:1280px;height:800px;margin-bottom:20px}body.one canvas{margin:0}</style>
+<script type="module">
+import { slab, oilstick, PAL } from './strata/world.js'
+const { sky: SKY, teal: TEAL, gold: GOLD, rust: RUST, ink: INK, white: WHITE } = PAL
+let g
+const flat = p => p.flat()
+const cut = (p, c, seed = 1, line = 9) => { slab(g, flat(p), c, seed); if (line) edge(p, line, seed) }
+const edge = (p, w, seed = 1, shut = true) => { const q = []; const n = p.length; for (let i = 0; i < (shut ? n : n - 1); i++) { const a = p[i], b = p[(i + 1) % n], m = Math.max(2, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 22)); for (let k = 0; k <= m; k++) q.push(a[0] + (b[0] - a[0]) * k / m, a[1] + (b[1] - a[1]) * k / m) } oilstick(g, q, w, seed) }
+const clip = (p, f) => { g.save(); g.beginPath(); p.forEach((a, i) => g[i ? 'lineTo' : 'moveTo'](...a)); g.closePath(); g.clip(); f(); g.restore() }
+const say = (t, x, y, s, w = 400, c = INK, ctx = g, align = 'left') => { ctx.font = `${w} ${s}px Inter, Arial, sans-serif`; ctx.fillStyle = c; ctx.textAlign = align; ctx.letterSpacing = (s > 30 ? -.047 * s : -.01 * s) + 'px'; ctx.fillText(t, x, y) }
+const turn = (p, x, y, a, dx, dy, k = 1) => p.map(([u, v]) => [x + dx + ((u - x) * Math.cos(a) - (v - y) * Math.sin(a)) * k, y + dy + ((u - x) * Math.sin(a) + (v - y) * Math.cos(a)) * k])
+const name = c => { say('Francisco', 84, 300, 112, 500, INK, c); say('Ramirez', 84, 404, 112, 500, INK, c); say('AI engineer · Omaha, NE', 90, 452, 18, 400, INK, c); let x = 90; for (const l of ['About', 'Expertise', 'Skills', 'Projects', 'Contact']) { say(l, x, 516, 17, 500, INK, c); x += c.measureText(l).width + 34 } }
+
+// openings inside openings, each turned a little further than the last: nothing in it agrees about which way is down
+const quad = (P, k, to, a, q) => { const cx = P.reduce((t, p) => t + p[0], 0) / P.length, cy = P.reduce((t, p) => t + p[1], 0) / P.length, z = q ** k, w = 1 - z, r = a * k, X = cx + (to[0] - cx) * w, Y = cy + (to[1] - cy) * w; return P.map(([x, y]) => [X + ((x - cx) * Math.cos(r) - (y - cy) * Math.sin(r)) * z, Y + ((x - cx) * Math.sin(r) + (y - cy) * Math.cos(r)) * z]) }
+function shaft(P, cols, to, a, q, rim = 14) {
+  let up = null
+  cols.forEach((c, k) => { const Q = quad(P, k, to, a, q); slab(g, flat(Q), c, 20 + k)
+    // one wall of every level is lit, so the eye keeps finding a floor and losing it
+    if (k + 1 < cols.length && c === INK && cols[k + 1] !== INK) { const N = quad(P, k + 1, to, a, q), m = (k * 3 + 1) % P.length, n = (m + 1) % P.length; if (k % 4 === 0) slab(g, flat([Q[m], Q[n], N[n], N[m]]), WHITE, 40 + k) }
+    edge(Q, Math.max(3, rim * q ** k), 20 + k); if (up && c !== INK) Q.forEach((p, i) => edge([up[i], p], Math.max(2, rim * .6 * q ** k), 60 + i, false)); up = Q })
+}
+const PIT = [[600, 372], [1010, -70], [1420, 250], [1240, 900], [610, 880]]
+function page() {
+  g.fillStyle = SKY; g.fillRect(0, 0, 1280, 800)
+  shaft(PIT, [INK, TEAL, INK, SKY, INK, TEAL, INK, GOLD], [980, 500], .19, .70, 17)
+  // the ledge: what is left of the ground, already cracked
+  edge([[600, 372], [634, 292], [600, 186], [486, 104], [520, -20]], 9, 3, false); edge([[610, 880], [560, 700], [470, 640], [420, 560], [300, 610], [180, 590], [-20, 660]], 8, 4, false)
+  // a piece that has gone, and one that is going
+  cut([[806, 96], [956, 40], [1010, 150], [872, 210]], SKY, 6, 11)
+  cut([[546, 560], [742, 604], [716, 772], [560, 742]], SKY, 7, 12)
+}
+const F = {
+  1() { page(); name(g) },
+  2() {
+    const o = document.createElement('canvas'); o.width = 2560; o.height = 1600; const keep = g; g = o.getContext('2d'); g.scale(2, 2); g.fillStyle = SKY; g.fillRect(0, 0, 1280, 800); name(g); g = keep
+    g.fillStyle = INK; g.fillRect(0, 0, 1280, 800)
+    shaft([[-160, -120], [760, -260], [1460, 120], [1330, 960], [140, 1010]], [INK, TEAL, INK, SKY, INK, TEAL, INK, GOLD], [900, 500], .21, .70, 18)
+    // the ground goes, and the words with it: this is only ever seen in passing
+    const piece = (P, x, y, a, k, dx, dy, seed) => { const Q = turn(P, x, y, a, dx, dy, k); slab(g, flat(Q.map(([u, v]) => [u + 20, v + 24])), INK, seed); clip(Q, () => { g.translate(x + dx, y + dy); g.rotate(a); g.scale(k, k); g.translate(-x, -y); g.drawImage(o, 0, 0, 1280, 800) }); edge(Q, 12, seed) }
+    piece([[-20, -20], [330, -20], [290, 210], [-20, 180]], 150, 90, -.1, 1, -26, -20, 3)
+    piece([[330, -20], [640, -20], [620, 330], [420, 318], [290, 210]], 470, 150, .34, .9, 60, 40, 4)
+    piece([[-20, 180], [290, 210], [420, 318], [230, 344], [-20, 330]], 200, 260, -.2, .97, 4, -6, 5)
+    piece([[-20, 330], [230, 344], [420, 318], [620, 330], [560, 440], [300, 424], [-20, 470]], 300, 380, .17, .86, 80, 66, 6)
+    piece([[-20, 470], [300, 424], [560, 440], [600, 620], [250, 560], [-20, 640]], 280, 520, -.13, .74, 150, 130, 7)
+  },
+  3() {
+    // the bottom, looking back up: the hole you came through is far overhead, with a piece of your page still in it
+    g.fillStyle = TEAL; g.fillRect(0, 0, 1280, 800)
+    shaft([[640, -160], [1500, -120], [1420, 860], [860, 980], [700, 420]], [INK, TEAL, INK, WHITE, INK, SKY], [1010, 250], -.17, .69, 17)
+    const m = quad([[640, -160], [1500, -120], [1420, 860], [860, 980], [700, 420]], 5, [1010, 250], -.17, .69), cx = m.reduce((t, p) => t + p[0], 0) / 5, cy = m.reduce((t, p) => t + p[1], 0) / 5
+    g.save(); g.translate(cx, cy); g.rotate(-.62); say('Francisco', 0, -4, 17, 500, INK, g, 'center'); say('Ramirez', 0, 12, 17, 500, INK, g, 'center'); g.restore()
+    // what came down with you lies against the wrong wall
+    cut([[1130, 560], [1310, 470], [1330, 720], [1172, 760]], SKY, 6, 12); cut([[1010, 700], [1150, 655], [1190, 830], [1040, 850]], RUST, 8, 11)
+    say('About', 84, 176, 76); const T = [['A bilingual computer scientist with roots', 25, 226], ['in México and a home in the Midwest.', 25, 258], ['I’m Francisco, though I usually go by Frank. I was born in México', 16, 316], ['and moved to Omaha, Nebraska when I was six.', 16, 341], ['I studied computer science because I like building things that are', 16, 384], ['not just functional but smart. In class and in my own projects I’ve', 16, 409], ['built full-stack applications, worked through machine learning', 16, 434], ['workflows, and learned how to connect intelligent systems to', 16, 459], ['real software.', 16, 484]]; for (const [t, z, y] of T) say(t, 87, y, z)
+    ;[['Studied', 'B.S. in Computer Science, University of Nebraska at Omaha'], ['Speaks', 'English and Spanish. Learning French and German.'], ['Off the clock', 'Rock climbing, working out, reading about AI']].forEach(([a, b], i) => { say(a, 87, 548 + i * 36, 16, 500); say(b, 208, 548 + i * 36, 16) }) }
+}
+const f = new URLSearchParams(location.search).get('f'); if (f) document.body.className = 'one'
+await document.fonts.load('500 40px Inter'); await document.fonts.load('400 16px Inter')
+for (const k of f ? [f] : [1, 2, 3]) { const c = document.createElement('canvas'), d = Math.min(2, devicePixelRatio || 1); c.width = 1280 * d; c.height = 800 * d; document.body.append(c); g = c.getContext('2d'); g.scale(d, d); F[k]() }
+document.body.dataset.ready = 1
+</script><body></body></html>

@@ -3,6 +3,8 @@
 Francisco Ramirez's portfolio site (React 19 + TypeScript + Vite), served by GitHub Pages at
 framirez64.github.io. The app is in `Franp/`, not the repo root.
 
+This repo is public. Whatever is committed, including the design log and these agent files, can be read by anyone.
+
 ## Commands
 
 Run from the repo root:
@@ -10,7 +12,8 @@ Run from the repo root:
 - `npm --prefix Franp ci`: install. A new worktree has no `node_modules`.
 - `npm --prefix Franp run lint`
 - `npm --prefix Franp run build`: type-checks (`tsc -b`), then bundles.
-- Dev server: `franp-dev` in `.claude/launch.json` (port 5173).
+- Dev server: `franp-dev` in `.claude/launch.json` (port 5173). In a cloud session, start it with
+  `npm --prefix Franp run dev` and look at pages with the Playwright and Chromium that are already installed.
 
 There is no test suite. A change is checked by lint, build, and looking at the page.
 
@@ -20,7 +23,7 @@ There is no test suite. A change is checked by lint, build, and looking at the p
 
 - `Franp/src/App.tsx`: routes and the shared header. `/` hides the header because the landing page has its own.
 - `Franp/src/Prototype 2 for something else/`: six sections over a landscape that wears down from mountains to prairie. The user
-  set it aside for another project; `/` still uses it until the alien landing page replaces it.
+  set it aside for another project; `/` still uses it until a new landing page replaces it.
   `Landing.tsx` holds the words, `world.js` the simulation (plain JS on purpose, typed by `world.d.ts`).
 - `Franp/src/Prototype for something else/`: the earlier landing page with the falling drop. Also set aside;
   nothing imports it.
@@ -29,8 +32,11 @@ There is no test suite. A change is checked by lint, build, and looking at the p
   pages the user liked and set aside; nothing imports them, and each has a `README.md`.
 - `Franp/src/components/{About,Projects,Resume,Contact}.tsx`: the other pages, each with a matching `.css`.
 - `Franp/src/index.css`, `Franp/src/tones.ts`: design tokens and shared structure.
-- `Franp/examples/identity/site-planet.html`: the desert planet, the design chosen for the site (it grew out of `site-alien.html`). Not built into `Franp/src` yet.
-- `Franp/examples/`: standalone HTML studies, not part of the build. `identity/` holds the simulations and log from `/explore`.
+- `Franp/examples/`: standalone HTML studies, not part of the build. `identity/` holds the simulations and log from
+  `/explore`, `design/` the prototypes from `designer`.
+- `Franp/examples/identity/site-planet.html`: the desert planet, an earlier choice for the site (it grew out of `site-alien.html`).
+- `Franp/examples/identity/bright/`: the later work from the album cover: Line, Pour, Strata and Pull, their `-unsettled` versions,
+  `shaft/`, and `stone-shaft/`, which combines Shaft and Pour.
 - `Franp/ASP/`: an old experiment the site doesn't use. Leave it alone unless the user brings it up.
 - `Sections`: a written capture of the older live site. Useful for copy, not a spec for the current design.
 
@@ -48,20 +54,24 @@ There is no test suite. A change is checked by lint, build, and looking at the p
 
 ## Working with several agents
 
-The user starts a team with a command. The agents are in `.claude/agents/`:
+No design direction is chosen right now. The user's favourites are Shaft and the set Pour (Prototypes 3 and 4); their sources are in
+`Franp/examples/identity/bright/`, so read its `BRIEF.md` and `UNSETTLING.md` first. The agents are in `.claude/agents/`, and the user starts a team with a command:
 
-- `/planet <change>`: work on the desert planet page. The current focus.
-- `/team <task>`: build a change to the site.
 - `/explore <idea>`: explore the site's identity with live physics simulations.
+- `/team <task>`: build a change to the site.
+- `/planet <change>`: work on the desert planet page.
+
+`designer` has no command: use it when the user asks for looks, layouts or prototypes.
 
 | Agent | Owns | Edits files |
 | --- | --- | --- |
+| `identity-director` | identity directions and critique | no |
+| `sim-builder` | the simulations in `Franp/examples/identity/` | yes |
+| `designer` | clickable prototypes in `Franp/examples/design/` | yes |
+| `site-builder` | `Franp/` except `ASP/`, `examples/identity/` and `examples/design/` | yes |
 | `planet-ground` | the sand and its physics in `site-planet.html` | yes |
 | `planet-sun` | the sun, its eclipse and the sky in `site-planet.html` | yes |
 | `planet-type` | the fonts, lettering and layout in `site-planet.html` | yes |
-| `site-builder` | `Franp/` except `ASP/` and `examples/identity/` | yes |
-| `sim-builder` | the other simulations in `Franp/examples/identity/` | yes |
-| `identity-director` | identity directions and critique | no |
 | `code-reviewer` | reading the diff for bugs | no |
 | `ui-checker` | using the running site in a browser | no |
 
