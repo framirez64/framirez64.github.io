@@ -24,6 +24,9 @@ There is no test suite. A change is checked by lint, build, and looking at the p
   `Landing.tsx` holds the words, `world.js` the simulation (plain JS on purpose, typed by `world.d.ts`).
 - `Franp/src/Prototype for something else/`: the earlier landing page with the falling drop. Also set aside;
   nothing imports it.
+- `Franp/src/Prototype 3 for something else/`: Shaft. Every section is a floor in one shaft, and a link breaks the floor so you fall
+  a level deeper. `Prototype 4 for something else/`: the set Pour, paint turned to stone that cracks and drops. Both are standalone
+  pages the user liked and set aside; nothing imports them, and each has a `README.md`.
 - `Franp/src/components/{About,Projects,Resume,Contact}.tsx`: the other pages, each with a matching `.css`.
 - `Franp/src/index.css`, `Franp/src/tones.ts`: design tokens and shared structure.
 - `Franp/examples/identity/site-planet.html`: the desert planet, the design chosen for the site (it grew out of `site-alien.html`). Not built into `Franp/src` yet.
