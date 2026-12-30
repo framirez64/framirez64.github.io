@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="/tlaloc.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Prototype 1: the falling drop</title>
+  </head>
+  <body>
+    <!-- Opens the set-aside landing page in src/Prototype for something else/. Needs the dev server. -->
+    <div id="root"></div>
+    <script type="module">
+      import { StrictMode, createElement } from 'react'
+      import { createRoot } from 'react-dom/client'
+      import '/src/index.css'
+      import RelationshipField from '/src/Prototype for something else/RelationshipField.tsx'
+
+      createRoot(document.getElementById('root')).render(
+        createElement(StrictMode, null, createElement(RelationshipField)),
+      )
+    </script>
+  </body>
+</html>
